@@ -15,8 +15,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
-    --night: #0A2419; --deep: #0A3D26; --green: #0F6B3E; --yellow: #F2C230;
-    --paper: #F7F6F1; --ink: #10201A; --muted: #A9BBB1; --line: rgba(255,255,255,.12);
+    --night: #082A26; --deep: #0C3D38; --green: #0C3D38; --yellow: #FFB530;
+    --paper: #F8F5EA; --ink: #10201A; --muted: #A9BBB1; --line: rgba(255,255,255,.12);
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
@@ -31,7 +31,7 @@
   .muted { color: var(--muted); }
   .eyebrow { color: var(--yellow); font-weight: 600; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; margin-bottom: 12px; }
 
-  header { position: sticky; top: 0; z-index: 10; background: rgba(10,36,25,.9); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  header { position: sticky; top: 0; z-index: 10; background: rgba(8,42,38,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
   header .wrap { display: flex; align-items: center; justify-content: space-between; height: 68px; }
   .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; font-weight: 700; letter-spacing: .32em; font-size: 15px; }
   .brand img { width: 36px; height: 36px; }
@@ -46,8 +46,9 @@
   .hero .wrap { display: grid; grid-template-columns: 1.15fr .85fr; gap: 56px; align-items: center; }
   .hero p.lead { font-size: 20px; color: #D6E1DA; max-width: 34em; }
   .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 28px; }
-  .phone { justify-self: center; width: 280px; border-radius: 36px; background: var(--paper); color: var(--ink); padding: 22px; box-shadow: 0 30px 80px rgba(0,0,0,.45); border: 8px solid #13281F; }
+  .phone { justify-self: center; width: 280px; border-radius: 36px; background: var(--paper); color: var(--ink); padding: 22px; box-shadow: 0 30px 80px rgba(0,0,0,.45); border: 8px solid #123A35; }
   .phone .row { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #E2E5DF; font-size: 14px; }
+  .phone .row b { white-space: nowrap; }
   .phone .big { font-family: Fraunces, serif; font-size: 30px; font-weight: 700; margin: 4px 0 14px; }
   .phone .pill { display: inline-block; background: #E5F1EA; color: var(--green); font-weight: 600; font-size: 12px; padding: 4px 10px; border-radius: 99px; }
 
@@ -220,8 +221,8 @@
 
 <script>
   // Fill these in from Supabase > Project Settings > API. The publishable key is safe in a web page.
-  const SUPABASE_URL = 'https://YOUR-PROJECT.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_xxx';
+  const SUPABASE_URL = 'https://xuykevtljyotigeyefok.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_cYxPPj6RxNKj09nUwsiChA_p573QO1T';
 
   document.getElementById('yr').textContent = new Date().getFullYear();
 

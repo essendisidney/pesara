@@ -1,0 +1,84 @@
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+
+import { Body, Card, Heading, Pill, ScrollScreen, Segmented } from '@/components/ui';
+import { formatDate, formatKsh } from '@/lib/money';
+import { formatKenyanPhone } from '@/lib/phone';
+import { supabase } from '@/lib/supabase';
+import { STATUS_LABEL, type StockRequest, type StockStatus } from '@/lib/types';
+import { colors } from '@/theme';
+
+type Member = { id: string; phone: string; full_name: string | null; submitted_at: string | null };
+type Tab = 'members' | 'stock';
+
+const STOCK_QUEUE: StockStatus[] = ['requested', 'offered', 'accepted', 'supplier_paid', 'delivered'];
+
+export default function Admin() {
+  const [tab, setTab] = useState<Tab>('members');
+  const [members, setMembers] = useState<Member[]>([]);
+  const [orders, setOrders] = useState<(StockRequest & { profiles: { full_name: string | null } | null })[]>([]);
+  const [waitlist, setWaitlist] = useState<number | null>(null);
+
+  useFocusEffect(useCallback(() => {
+    supabase.from('profiles').select('id, phone, full_name, submitted_at').eq('status', 'under_review')
+      .order('submitted_at').then(({ data }) => setMembers((data as Member[]) ?? []));
+    supabase.from('stock_requests').select('*, profiles!stock_requests_member_id_fkey(full_name)').in('status', STOCK_QUEUE)
+      .order('created_at').then(({ data }) => setOrders((data as never) ?? []));
+    supabase.from('waitlist').select('id', { count: 'exact', head: true }).then(({ count }) => setWaitlist(count ?? 0));
+  }, []));
+
+  return (
+    <ScrollScreen title="Admin">
+      <Segmented<Tab>
+        label=""
+        options={[{ value: 'members', label: `Members to review (${members.length})` }, { value: 'stock', label: `Stock orders (${orders.length})` }]}
+        value={tab}
+        onChange={setTab}
+      />
+      {waitlist != null && <Body muted>{waitlist} people on the website waitlist.</Body>}
+
+      {tab === 'members' && (
+        <>
+          {members.length === 0 && <Body muted>Nobody is waiting for review.</Body>}
+          {members.map((m) => (
+            <Pressable key={m.id} onPress={() => router.push({ pathname: '/admin/member/[id]', params: { id: m.id } })}>
+              <Card>
+                <Text style={{ fontWeight: '800', color: colors.ink }}>{m.full_name ?? 'No name'}</Text>
+                <Body muted>{formatKenyanPhone(m.phone)} · submitted {formatDate(m.submitted_at)}</Body>
+              </Card>
+            </Pressable>
+          ))}
+        </>
+      )}
+
+      {tab === 'stock' && (
+        <>
+          {orders.length === 0 && <Body muted>No open stock orders.</Body>}
+          {STOCK_QUEUE.map((s) => {
+            const list = orders.filter((o) => o.status === s);
+            if (!list.length) return null;
+            return (
+              <View key={s} style={{ gap: 12 }}>
+                <Heading>{STATUS_LABEL[s]}</Heading>
+                {list.map((o) => (
+                  <Pressable key={o.id} onPress={() => router.push({ pathname: '/admin/stock/[id]', params: { id: o.id } })}>
+                    <Card>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                        <Text style={{ fontWeight: '800', color: colors.ink }}>{o.profiles?.full_name ?? 'Member'}</Text>
+                        <Text style={{ color: colors.muted }}>{o.ref}</Text>
+                      </View>
+                      <Body muted>{o.supplier_name} · {formatKsh(o.sale_price_minor ?? o.requested_total_minor)}</Body>
+                      {s === 'requested' && <Pill label="Needs an offer" tone="warn" />}
+                      {s === 'accepted' && <Pill label="Pay the supplier" tone="warn" />}
+                    </Card>
+                  </Pressable>
+                ))}
+              </View>
+            );
+          })}
+        </>
+      )}
+    </ScrollScreen>
+  );
+}

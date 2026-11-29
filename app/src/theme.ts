@@ -1,11 +1,11 @@
 // Pesara brand: green and yellow.
 export const colors = {
-  green: '#0F6B3E',
-  greenDeep: '#0A3D26',
-  yellow: '#F2C230',
+  green: '#0C3D38',
+  greenDeep: '#082A26',
+  yellow: '#FFB530',
   ink: '#10201A',
   muted: '#5B6B63',
-  paper: '#F7F6F1',
+  paper: '#F8F5EA',
   card: '#FFFFFF',
   line: '#E2E5DF',
   danger: '#B3261E',

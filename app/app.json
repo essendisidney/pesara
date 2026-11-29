@@ -12,7 +12,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0F6B3E",
+        "backgroundColor": "#F8F5EA",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -25,12 +25,19 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0F6B3E",
+          "backgroundColor": "#F8F5EA",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 120
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Pesara uses your camera to photograph your ID and take a selfie so we can verify your account.",
+          "photosPermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

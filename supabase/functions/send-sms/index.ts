@@ -1,7 +1,7 @@
 // Supabase "Send SMS" auth hook: delivers login codes through Taifa Mobile.
 // Deploy: supabase functions deploy send-sms --no-verify-jwt
 // Secrets: SEND_SMS_HOOK_SECRET (from Auth > Hooks), TAIFA_SMS_URL, TAIFA_API_KEY, TAIFA_SENDER_ID
-import { Webhook } from 'https://esm.sh/standardwebhooks@1.0.0';
+import { Webhook } from 'npm:standardwebhooks@1.0.0';
 
 type HookPayload = { user: { phone: string }; sms: { otp: string } };
 
