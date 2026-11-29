@@ -1,0 +1,21 @@
+# Local development settings (supabase start). Hosted settings live in the Supabase dashboard.
+project_id = "pesara"
+
+[auth]
+site_url = "pesara://"
+
+[auth.sms]
+enable_signup = true
+enable_confirmations = true
+max_frequency = "60s"
+otp_length = 6
+otp_expiry = 300
+# Local only: lets the admin number sign in without a real SMS. Never set this on the hosted project.
+test_otp = { 254722210711 = "123456" }
+
+[auth.email]
+enable_signup = false
+
+[auth.hook.send_sms]
+enabled = false
+uri = "http://host.docker.internal:54321/functions/v1/send-sms"
