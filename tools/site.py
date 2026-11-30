@@ -284,7 +284,7 @@ PAGES["how-it-works.html"] = ("How Pesara works | Murabaha, savings and Qard Has
     <ol class="flow">
       <li><b>Verify your phone.</b> We send a code by SMS, then you set a 4-digit PIN.</li>
       <li><b>Confirm who you are.</b> Add your ID details and a photo, and tell us about your business or work.</li>
-      <li><b>Pay registration.</b> A one-off KSh 600 over M-Pesa. Add KSh 100 if you want a printed Passbook.</li>
+      <li><b>Pay registration.</b> A one-off KSh 600 over M-Pesa. Add KSh 100 if you want a printed Passbook. Membership is then KSh 200 a month.</li>
       <li><b>Get your member number.</b> Once we check your details you can save, restock and join a group.</li>
     </ol>
   </div>
@@ -474,7 +474,7 @@ PAGES["shariah.html"] = ("Shariah governance | Pesara",
 
 # ------------------------------------------------------------------ fees
 PAGES["fees.html"] = ("Fees and pricing | Pesara",
-"Every Pesara fee in one place: registration, Duka Stock markups and processing fees, and the Qard Hasan fee. No interest and no late penalties.",
+"Every Pesara fee in one place: registration, monthly maintenance, Duka Stock markups and processing fees, and the Qard Hasan fee. No interest and no late penalties.",
 """
 <div class="page-hero">
   <div class="wrap narrow">
@@ -489,13 +489,15 @@ PAGES["fees.html"] = ("Fees and pricing | Pesara",
   <div class="wrap grid2">
     <div>
       <div class="eyebrow">Joining</div>
-      <h2>Registration: KSh 600, once</h2>
-      <p class="muted">Paid once when you join, over M-Pesa. It is not refundable. The Passbook is only for members who want one, and the Group Book only for chamas.</p>
+      <h2>Joining and membership</h2>
+      <p class="muted">Registration is paid once when you join, over M-Pesa, and is not refundable. The Passbook is only for members who want one, and the Group Book only for chamas.</p>
+      <p class="muted">Every member, including each member of a chama, pays KSh 200 a month from the month they join. It covers your account, records, SMS receipts and field officer visits. Unpaid months simply add up. We never add a penalty, and it is the same for every member whatever they owe.</p>
     </div>
     <div class="card"><div class="table-wrap"><table class="table">
-      <tr><td>Registration (every member)</td><td class="num">KSh 600</td></tr>
-      <tr><td>Passbook (optional)</td><td class="num">KSh 100</td></tr>
-      <tr><td>Group Book (chamas only)</td><td class="num">KSh 200</td></tr>
+      <tr><td>Registration (every member, once)</td><td class="num">KSh 600</td></tr>
+      <tr><td>Passbook (optional, once)</td><td class="num">KSh 100</td></tr>
+      <tr><td>Group Book (chamas only, once)</td><td class="num">KSh 200</td></tr>
+      <tr><td>Monthly maintenance (every member)</td><td class="num">KSh 200 / month</td></tr>
     </table></div></div>
   </div>
 </section>
@@ -542,6 +544,7 @@ PAGES["fees.html"] = ("Fees and pricing | Pesara",
         <li>Late-payment penalties</li>
         <li>Fees taken out of what you receive</li>
         <li>Charges for paying early</li>
+        <li>Maintenance fees that rise with what you owe</li>
       </ul>
     </div>
   </div>
@@ -595,6 +598,7 @@ FAQ = [
     ("Is Pesara only for Muslims?", "No. Pesara is open to everyone. Many members simply want fair, fixed prices with no interest and no penalties."),
     ("How is the Duka Stock markup different from interest?", "Interest is charged on money over time and grows when you pay late. Our markup is profit on a sale: we buy the goods first, then sell them to you at a price fixed on day one. It never changes, whatever happens later."),
     ("What happens if I pay late?", "We do not add any charge. We will call you, find out what happened and agree a new payment plan. Your guarantor may also help."),
+    ("What is the monthly maintenance fee?", "KSh 200 a month from every member, including each chama member, from the month you join. It pays for your account, records, SMS receipts and field officer visits. It is the same for everyone and never grows with what you owe. If you miss a month it simply adds up, with no penalty."),
     ("Why do I pay a processing fee?", "It covers the real work: a credit check, paperwork, a field visit and running your payments. It is paid upfront and never taken out of your stock or money."),
     ("Where do I send money?", "Only to Pesara Limited's account at KCB Bank, over M-Pesa. The app shows the exact steps. Never send Pesara money to a person's own phone number."),
     ("Can I see my savings?", "Yes. Every amount you save is recorded in your name and shown in the app, with the M-Pesa code it came from."),

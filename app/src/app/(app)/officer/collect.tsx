@@ -4,7 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { Body, Button, Card, ErrorText, Field, Heading, Loading, Pill, ScrollScreen, Segmented } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
-import { PASSBOOK_MINOR, REGISTRATION_MINOR } from '@/lib/joining-fees';
+import { MAINTENANCE_MINOR, PASSBOOK_MINOR, REGISTRATION_MINOR } from '@/lib/joining-fees';
 import { formatDate, formatKsh, shillingsToMinor } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
@@ -13,8 +13,8 @@ import { colors } from '@/theme';
 const REGISTRATION = REGISTRATION_MINOR;
 const PASSBOOK = PASSBOOK_MINOR;
 
-type Person = { member_id: string | null; full_name: string | null; phone: string; starter_pack: string; has_passbook: boolean; savings_minor: number };
-type Pick = { registration: boolean; passbook: boolean; savings: string };
+type Person = { member_id: string | null; full_name: string | null; phone: string; starter_pack: string; has_passbook: boolean; savings_minor: number; maintenance_due_months: number };
+type Pick = { registration: boolean; passbook: boolean; savings: string; months: string };
 type Payment = { ref: string; amount: string; paid_to: 'kcb' | 'gab' };
 const EMPTY_PAYMENT: Payment = { ref: '', amount: '', paid_to: 'kcb' };
 type Remittance = { id: string; mpesa_ref: string; amount_minor: number; status: string; submitted_at: string; review_note: string | null };
@@ -54,11 +54,12 @@ export default function Collect() {
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  const pick = (id: string) => picks[id] ?? { registration: false, passbook: false, savings: '' };
+  const pick = (id: string) => picks[id] ?? { registration: false, passbook: false, savings: '', months: '' };
   const setPick = (id: string, patch: Partial<Pick>) => setPicks((all) => ({ ...all, [id]: { ...pick(id), ...patch } }));
   const lineTotal = (id: string) => {
     const x = pick(id);
-    return (x.registration ? REGISTRATION : 0) + (x.passbook ? PASSBOOK : 0) + (shillingsToMinor(x.savings || '0') ?? 0);
+    const months = /^\d{1,2}$/.test(x.months.trim()) ? Number(x.months) : 0;
+    return (x.registration ? REGISTRATION : 0) + (x.passbook ? PASSBOOK : 0) + months * MAINTENANCE_MINOR + (shillingsToMinor(x.savings || '0') ?? 0);
   };
   const total = (people ?? []).reduce((s, p) => s + lineTotal(keyOf(p)), 0);
   const sentMinor = payments.reduce((sum, x) => sum + (shillingsToMinor(x.amount || '0') ?? 0), 0);
@@ -69,7 +70,8 @@ export default function Collect() {
     const lines = (people ?? []).filter((p) => lineTotal(keyOf(p)) > 0).map((p) => {
       const x = pick(keyOf(p));
       const who = p.member_id ? { member_id: p.member_id } : { phone: p.phone };
-      return { ...who, registration: x.registration, passbook: x.passbook, savings_minor: shillingsToMinor(x.savings || '0') ?? 0 };
+      const months = /^\d{1,2}$/.test(x.months.trim()) ? Number(x.months) : 0;
+      return { ...who, registration: x.registration, passbook: x.passbook, maintenance_months: months, savings_minor: shillingsToMinor(x.savings || '0') ?? 0 };
     });
     if (lines.length === 0) return setError('Tick what each member paid.');
     const pays = payments.map((x) => ({ mpesa_ref: x.ref.replace(/\s/g, '').toUpperCase(), amount_minor: shillingsToMinor(x.amount || '0') ?? 0, paid_to: x.paid_to }));
@@ -105,6 +107,8 @@ export default function Collect() {
               onPress={() => setPick(k, { registration: !x.registration })} />
             <Tick on={x.passbook} label={p.has_passbook ? 'Passbook (already has one)' : 'Passbook KSh 100'} disabled={p.has_passbook}
               onPress={() => setPick(k, { passbook: !x.passbook })} />
+            <Field label={`Maintenance: months paid (KSh 200 each)${p.maintenance_due_months > 0 ? ` · ${p.maintenance_due_months} due` : ''}`} value={x.months}
+              onChangeText={(v) => setPick(k, { months: v })} keyboardType="number-pad" placeholder={p.maintenance_due_months > 0 ? String(p.maintenance_due_months) : 'e.g. 1'} />
             <Field label={`Savings (KSh)${p.savings_minor > 0 ? ` · saved so far ${formatKsh(p.savings_minor)}` : ''}`} value={x.savings}
               onChangeText={(v) => setPick(k, { savings: v })} keyboardType="number-pad" placeholder="e.g. 400" />
           </Card>

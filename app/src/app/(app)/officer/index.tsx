@@ -8,7 +8,7 @@ import { supabase } from '@/lib/supabase';
 
 type Registration = {
   member_id: string | null; full_name: string | null; phone: string; status: string; member_type: string | null; starter_pack: string;
-  has_passbook: boolean; savings_minor: number; registered_at: string;
+  has_passbook: boolean; savings_minor: number; registered_at: string; maintenance_due_months: number;
 };
 
 const STATUS: Record<string, { label: string; tone: 'green' | 'yellow' | 'red' }> = {
@@ -53,7 +53,7 @@ export default function OfficerHome() {
                 icon={r.status === 'active' ? 'checkmark-circle' : 'time-outline'}
                 tone={s.tone}
                 title={r.full_name ?? formatKenyanPhone(r.phone)}
-                subtitle={`${s.label}${r.starter_pack === 'paid' || r.starter_pack === 'waived' ? '' : r.starter_pack === 'checking' ? ' · registration being checked' : ' · registration not paid'}${r.savings_minor > 0 ? ` · saved ${formatKsh(r.savings_minor)}` : ''}`}
+                subtitle={`${s.label}${r.starter_pack === 'paid' || r.starter_pack === 'waived' ? '' : r.starter_pack === 'checking' ? ' · registration being checked' : ' · registration not paid'}${r.savings_minor > 0 ? ` · saved ${formatKsh(r.savings_minor)}` : ''}${r.maintenance_due_months > 0 ? ` · maintenance ${r.maintenance_due_months} month${r.maintenance_due_months > 1 ? 's' : ''} due` : ''}`}
                 right={formatDate(r.registered_at)}
               />
             );

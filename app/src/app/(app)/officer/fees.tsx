@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { Body, Card, Heading, Loading, Pill, Row, ScrollScreen } from '@/components/ui';
-import { GROUP_BOOK_MINOR, PASSBOOK_MINOR, REGISTRATION_MINOR } from '@/lib/joining-fees';
+import { GROUP_BOOK_MINOR, MAINTENANCE_MINOR, PASSBOOK_MINOR, REGISTRATION_MINOR } from '@/lib/joining-fees';
 import { formatKsh } from '@/lib/money';
 import { offerNumbers } from '@/lib/offer';
 import { supabase } from '@/lib/supabase';
@@ -55,7 +55,8 @@ export default function FeeGuide() {
         <Row label="Registration (every member, once)" value={formatKsh(REGISTRATION_MINOR)} strong />
         <Row label="Passbook (only if they want one)" value={formatKsh(PASSBOOK_MINOR)} />
         <Row label="Group Book (chamas only)" value={formatKsh(GROUP_BOOK_MINOR)} />
-        <Body muted>Paid on the day they join. Not refundable. Savings are separate and stay the member's.</Body>
+        <Row label="Maintenance, every month (each chama member too)" value={formatKsh(MAINTENANCE_MINOR)} />
+        <Body muted>Registration, Passbook and Group Book are paid once when they join and are not refundable. Maintenance is KSh 200 every month from the month they joined. Unpaid months add up, with no penalty. Staff do not pay it. Savings are separate and stay the member's.</Body>
       </Card>
 
       <Heading>2. Duka Stock (Murabaha)</Heading>

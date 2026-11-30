@@ -12,7 +12,7 @@ import { colors } from '@/theme';
 type Overview = {
   members: number; members_active: number; members_review: number; members_unfinished: number; members_this_week: number;
   by_type: Record<string, number>; officers: number;
-  kcb_minor: number; gab_minor: number; registration_minor: number; books_minor: number; processing_minor: number; markup_minor: number;
+  kcb_minor: number; gab_minor: number; maintenance_minor: number; maintenance_due_minor: number; registration_minor: number; books_minor: number; processing_minor: number; markup_minor: number;
   savings_minor: number; deposits_held_minor: number;
   registration_unpaid: number; registration_unpaid_minor: number;
   pending_collections: number; pending_collections_minor: number;
@@ -40,7 +40,7 @@ export function OverviewPanel() {
   }, []));
   if (err) return <Body muted>{err}</Body>;
   if (!o) return <Loading />;
-  const income = Number(o.registration_minor) + Number(o.books_minor) + Number(o.processing_minor) + Number(o.markup_minor);
+  const income = Number(o.registration_minor) + Number(o.books_minor) + Number(o.maintenance_minor ?? 0) + Number(o.processing_minor) + Number(o.markup_minor);
   return (
     <>
       <Heading>Members</Heading>
@@ -65,6 +65,7 @@ export function OverviewPanel() {
       <Card>
         <Row label="Registration fees" value={formatKsh(o.registration_minor)} />
         <Row label="Passbooks and Group Books" value={formatKsh(o.books_minor)} />
+        <Row label="Monthly maintenance fees" value={formatKsh(o.maintenance_minor ?? 0)} />
         <Row label="Processing fees" value={formatKsh(o.processing_minor)} />
         <Row label="Murabaha markup earned" value={formatKsh(o.markup_minor)} />
         <Row label="Deposits held for orders" value={formatKsh(o.deposits_held_minor)} />
@@ -74,6 +75,7 @@ export function OverviewPanel() {
       <Card>
         <Row label="Collections waiting to be checked" value={`${o.pending_collections} · ${formatKsh(o.pending_collections_minor)}`} />
         <Row label="Registrations not paid" value={`${o.registration_unpaid} · ${formatKsh(o.registration_unpaid_minor)}`} />
+        <Row label="Maintenance not yet paid (members on the app)" value={formatKsh(o.maintenance_due_minor ?? 0)} />
         <Row label="Stock orders in progress" value={String(o.stock_waiting)} />
         <Row label="Website enquiries" value={`${o.enquiries} (${o.enquiries_this_week} this week)`} />
       </Card>

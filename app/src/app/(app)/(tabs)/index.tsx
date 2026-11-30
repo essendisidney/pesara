@@ -29,6 +29,7 @@ export default function Home() {
   const [reviewNote, setReviewNote] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [starter, setStarter] = useState<MemberFee | null>(null);
+  const [maint, setMaint] = useState<MemberFee[]>([]);
   const [savings, setSavings] = useState(0);
 
   const load = useCallback(async () => {
@@ -40,6 +41,9 @@ export default function Home() {
     setReviewNote(last && last.decision !== 'approve' ? last.note : null);
     const { data: fee } = await supabase.from('member_fees').select('*').eq('member_id', session.user.id).eq('kind', 'registration').maybeSingle();
     setStarter(fee as MemberFee | null);
+    const { data: mf } = await supabase.from('member_fees').select('*').eq('member_id', session.user.id).eq('kind', 'maintenance')
+      .eq('status', 'due').order('period');
+    setMaint((mf as MemberFee[]) ?? []);
     const { data: sv } = await supabase.from('member_savings').select('balance_minor').eq('member_id', session.user.id).maybeSingle();
     setSavings(Number((sv as { balance_minor: number } | null)?.balance_minor ?? 0));
   }, [session, refreshProfile, reload]);
@@ -109,6 +113,10 @@ export default function Home() {
         )}
         {starter?.status === 'due' && (
           <FeeCard fee={starter} intro="A one-off KSh 600 to join Pesara." onPaid={load} />
+        )}
+        {starter?.status !== 'due' && maint.length > 0 && (
+          <FeeCard fee={maint[0]} onPaid={load}
+            intro={`KSh 200 a month keeps your Pesara account, records and SMS receipts running.${maint.length > 1 ? ` ${maint.length} months are due (${formatKsh(maint.length * 20000)}). Pay the oldest first, or give your field officer the total.` : ''} No penalty is ever added.`} />
         )}
         {(profile?.status === 'rejected' || profile?.status === 'suspended') && (
           <Card>

@@ -5,7 +5,7 @@ import type { Client } from '@/lib/supabase';
 import type { MemberFee } from '@/lib/types';
 import { colors } from '@/theme';
 
-const TITLE = { registration: 'Registration', upfront: 'Upfront payment', passbook: 'Passbook', group_book: 'Group Book' } as const;
+const TITLE = { registration: 'Registration', upfront: 'Upfront payment', passbook: 'Passbook', group_book: 'Group Book', maintenance: 'Monthly maintenance' } as const;
 
 // Shows what a fee is made of and how to pay it by M-Pesa into Pesara's KCB account.
 export function FeeCard({ fee, intro, onPaid, client }: {

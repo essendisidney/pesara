@@ -284,7 +284,7 @@ await denied(otieno, `select submit_remittance('UKU754JAHA', 210000, '${lines(40
 const rem = (await one(irene, `select submit_remittance('UKU754JAHA', 210000, '${lines(40000)}'::jsonb) id`)).id;
 await denied(rosaita, `select review_remittance('${rem}', true, null)`, 'members cannot confirm collections', 'Only admins');
 await as(admin, `select review_remittance('${rem}', true, null)`);
-const rf = (await service(`select kind, status, amount_minor from member_fees where member_id='${rosaita}' order by kind`)).rows;
+const rf = (await service(`select kind, status, amount_minor from member_fees where member_id='${rosaita}' and kind <> 'maintenance' order by kind`)).rows;
 rf.length === 2 && rf.every((x) => x.status === 'paid') && rf.find((x) => x.kind === 'passbook').amount_minor === 10000 && rf.find((x) => x.kind === 'registration').amount_minor === 60000
   ? pass('Rosaita: registration 600 and Passbook 100 paid') : fail('rosaita fees ' + JSON.stringify(rf));
 (await service(`select count(*)::int n from member_fees where member_id='${mosud}' and kind='passbook'`)).rows[0].n === 0 ? pass('Mosud: no Passbook charged') : fail('mosud passbook');
@@ -343,7 +343,7 @@ pass('a second admin confirms it');
 const off2 = await newUser('254795881657');
 (await service(`select officer_id from remittances where id='${rc}'`)).rows[0].officer_id === off2 ? pass('officer takes over the collection when they sign up') : fail('officer link');
 const alex = await newUser('254711500001');
-const af = (await service(`select kind, status from member_fees where member_id='${alex}' order by kind`)).rows;
+const af = (await service(`select kind, status from member_fees where member_id='${alex}' and kind <> 'maintenance' order by kind`)).rows;
 const as2 = (await service(`select sum(amount_minor)::int s from savings_deposits where member_id='${alex}'`)).rows[0].s;
 af.length === 2 && af.every((f) => f.status === 'paid') && as2 === 40000 ? pass('member signing up later gets registration, Passbook and KSh 400 savings') : fail('alex link ' + JSON.stringify(af) + as2);
 (await service(`select registered_by from profiles where id='${alex}'`)).rows[0].registered_by === off2 ? pass('and is tagged to the officer') : fail('alex officer');
@@ -453,6 +453,22 @@ await denied(admin2, `select make_offer('${sreq}','duka_30_staff',5000000,null,n
 await as(admin, `select make_offer('${sreq}','duka_30_staff',5000000,null,null,'Staff pilot')`);
 const so = (await service(`select deposit_minor d, markup_minor m, sale_price_minor s, instalment_count n, processing_fee_minor f from stock_requests where id='${sreq}'`)).rows[0];
 Number(so.d) === 0 && Number(so.m) === 600000 && Number(so.s) === 5600000 && so.n === 4 && Number(so.f) === 300000 ? pass('staff offer: no deposit, markup KSh 6,000, price KSh 56,000 in 4 weekly payments, fee KSh 3,000 by the grid') : fail('staff offer ' + JSON.stringify(so));
+
+// ---------- monthly maintenance fee (KSh 200, staff exempt)
+const wm = (await service(`select count(*)::int n, min(period)::text p from member_fees where member_id='${wanjiku}' and kind='maintenance'`)).rows[0];
+wm.n >= 1 && wm.p.endsWith('-01') ? pass('existing members owe maintenance from the month they joined') : fail('maint accrue ' + JSON.stringify(wm));
+(await service(`select count(*)::int n from member_fees where member_id in ('${admin}','${mary}','${ops}') and kind='maintenance'`)).rows[0].n === 0 ? pass('staff do not pay maintenance') : fail('staff maint');
+const dueBefore = (await service(`select count(*)::int n from member_fees where member_id='${gw}' and kind='maintenance' and status='due'`)).rows[0].n;
+const mc3 = (await one(mary, `select submit_collection('[{"mpesa_ref":"QWE888NNNN","amount_minor":40000}]'::jsonb, '[{"member_id":"${gw}","maintenance_months":2}]'::jsonb) id`)).id;
+await denied(mary, `select submit_collection('[{"mpesa_ref":"QWE888PPPP","amount_minor":20000}]'::jsonb, '[{"member_id":"${mary}","maintenance_months":1}]'::jsonb)`, 'officers cannot be charged maintenance');
+await as(admin, `select review_remittance('${mc3}', true, null)`);
+const gwm = (await service(`select status, count(*)::int n from member_fees where member_id='${gw}' and kind='maintenance' group by status`)).rows;
+const paidN = gwm.find((x) => x.status === 'paid')?.n ?? 0;
+paidN === 2 ? pass('KSh 400 maintenance pays 2 months (extra months are paid ahead)') : fail('maint pay ' + JSON.stringify(gwm) + ' before ' + dueBefore);
+const mb = (await service(`select a.code, sum(l.credit_minor - l.debit_minor)::bigint b from journal_lines l join ledger_accounts a on a.id=l.account_id join journal_entries e on e.id=l.entry_id where e.source_id='${mc3}' group by a.code`)).rows;
+mb.find((x) => x.code === '4130')?.b == 40000 ? pass('maintenance booked to its own income line') : fail('maint books ' + JSON.stringify(mb));
+const msms = (await service(`select message from sms_outbox where source_id='${mc3}'`)).rows.map((x) => x.message).join(' | ');
+msms.includes('maintenance KSh 400') ? pass('SMS receipt names the maintenance payment') : fail('maint sms ' + msms);
 
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
