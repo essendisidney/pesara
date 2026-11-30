@@ -6,6 +6,7 @@ import { Body, Button, Card, ErrorText, Field, Heading, IconCircle, Loading, Row
 import { friendlyError } from '@/lib/errors';
 import { formatKsh, shillingsToMinor } from '@/lib/money';
 import { normalizeKenyanPhone } from '@/lib/phone';
+import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { GUARANTOR_LABEL, PRODUCT_ICON, type FinancingProduct, type GuarantorRole } from '@/lib/types';
 import { colors } from '@/theme';
@@ -22,6 +23,9 @@ const GUARANTOR_HINT: Record<GuarantorRole, string> = {
 
 export default function Apply() {
   const { product: code } = useLocalSearchParams<{ product: string }>();
+  const { profile } = useAuth();
+  // Staff are backed by salary-deduction consent, so they do not need product guarantors.
+  const staff = ['admin', 'operations', 'officer'].includes(profile?.role ?? '');
   const [product, setProduct] = useState<FinancingProduct | null>(null);
   const [supplierName, setSupplierName] = useState('');
   const [supplierPhone, setSupplierPhone] = useState('');
@@ -51,7 +55,7 @@ export default function Apply() {
   const total = items.reduce((s, l) => s + l.qty * l.unit_cost_minor, 0);
   const inRange = total >= product.min_minor && total <= product.max_minor;
 
-  const roles = product.guarantor_roles ?? [];
+  const roles = staff ? [] : product.guarantor_roles ?? [];
   const g = (role: GuarantorRole) => guarantors[role] ?? { full_name: '', phone: '', relationship: '' };
   const setG = (role: GuarantorRole, patch: Partial<GuarantorInput>) => setGuarantors((all) => ({ ...all, [role]: { ...g(role), ...patch } }));
 

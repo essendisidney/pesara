@@ -444,5 +444,15 @@ await as(admin, `select record_facilitation('254723243871', current_date, 250000
 const ff2 = Object.fromEntries((await service(`select a.code, sum(l.debit_minor - l.credit_minor)::bigint b from journal_lines l join ledger_accounts a on a.id=l.account_id join journal_entries e on e.id=l.entry_id join facilitation_payments f on f.id::text=e.source_id where f.mpesa_ref='QWE777MMMM' group by a.code`)).rows.map((x) => [x.code, Number(x.b)]));
 ff2['5100'] === 250000 && ff2['5110'] === 3300 && ff2['2400'] === -253300 && !ff2['1100'] ? pass('KSh 2,500 + KSh 33 charge booked as owed to staff, KCB untouched') : fail('fee books ' + JSON.stringify(ff2));
 
+// ---------- staff Duka Restock (deposit waived), and no admin acting on their own request
+await as(admin2, `select save_duka('Jamila Duka','General shop','Mombasa','Likoni',1,5000000,null,'Wholesaler')`);
+const sItems = JSON.stringify([{ name: 'Mixed stock', qty: 1, unit_cost_minor: 5000000 }]);
+const sreq = (await one(admin2, `select create_financing_request('duka_stock','Likoni Wholesalers','0711000077','Till 777777','${sItems}'::jsonb,'[]'::jsonb,'Staff pilot') id`)).id;
+pass('staff member requests KSh 50,000 of stock without a chama guarantor');
+await denied(admin2, `select make_offer('${sreq}','duka_30_staff',5000000,null,null,null)`, 'an admin cannot make an offer on their own request', 'another admin must');
+await as(admin, `select make_offer('${sreq}','duka_30_staff',5000000,null,null,'Staff pilot')`);
+const so = (await service(`select deposit_minor d, markup_minor m, sale_price_minor s, instalment_count n, processing_fee_minor f from stock_requests where id='${sreq}'`)).rows[0];
+Number(so.d) === 0 && Number(so.m) === 600000 && Number(so.s) === 5600000 && so.n === 4 && Number(so.f) === 300000 ? pass('staff offer: no deposit, markup KSh 6,000, price KSh 56,000 in 4 weekly payments, fee KSh 3,000 by the grid') : fail('staff offer ' + JSON.stringify(so));
+
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

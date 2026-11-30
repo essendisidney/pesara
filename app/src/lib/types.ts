@@ -41,6 +41,7 @@ export type FinancingPlan = {
   markup_bps: number;
   deposit_bps: number;
   sort: number;
+  staff_only?: boolean;
 };
 
 export type GuarantorRole = 'chama' | 'treasurer' | 'household';

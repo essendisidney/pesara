@@ -51,14 +51,15 @@ export default function AdminStock() {
     const [{ data: fp }, { data: pl }, { data: o }, { data: d }, { data: g }, { data: f }, { data: i }, { data: p }] = await Promise.all([
       supabase.from('financing_products').select('*').eq('code', request.product_code).single(),
       supabase.from('financing_plans').select('*').eq('product_code', request.product_code).eq('active', true).order('sort'),
-      supabase.from('profiles').select('full_name, phone').eq('id', request.member_id).single(),
+      supabase.from('profiles').select('full_name, phone, role').eq('id', request.member_id).single(),
       supabase.from('dukas').select('*').eq('owner_id', request.member_id).maybeSingle(),
       supabase.from('request_guarantors').select('role, full_name, phone, relationship').eq('request_id', id),
       supabase.from('member_fees').select('*').eq('request_id', id).maybeSingle(),
       supabase.from('stock_instalments').select('*').eq('request_id', id).order('seq'),
       supabase.from('stock_payments').select('*').eq('request_id', id).order('received_at'),
     ]);
-    const planList = (pl as FinancingPlan[]) ?? [];
+    const staff = ['admin', 'operations', 'officer'].includes((o as { role?: string } | null)?.role ?? '');
+    const planList = ((pl as FinancingPlan[]) ?? []).filter((x) => staff ? true : !x.staff_only);
     setProduct(fp as FinancingProduct);
     setPlans(planList);
     setOwner(o as Owner);
@@ -107,7 +108,7 @@ export default function AdminStock() {
     if (!plan) return setError('Choose a plan.');
     if (c <= 0) return setError('Enter the confirmed cost in whole shillings.');
     if (product?.requires_3_months && saved3 !== 'yes') return setError(`${product.name} needs 3 months of saving.`);
-    if (product && product.savings_multiple > 0 && s <= 0) return setError('Enter the member’s total savings with their chama.');
+    if (product && product.savings_multiple > 0 && !plan.staff_only && s <= 0) return setError('Enter the member’s total savings with their chama.');
     run('offer', 'make_offer', {
       p_request: id, p_plan: plan.code, p_cost_minor: c,
       p_saved_3_months: saved3 === 'yes', p_savings_minor: s > 0 ? s : null, p_note: note,
@@ -125,7 +126,7 @@ export default function AdminStock() {
 
   const qard = product.structure === 'qard';
   const limit = savingsLimit(s, product.savings_multiple);
-  const overLimit = s > 0 && c > limit;
+  const overLimit = !plan?.staff_only && s > 0 && c > limit;
   const outstanding = (req.sale_price_minor ?? 0) - req.paid_minor;
   const upfrontDue = upfront?.status === 'due';
 
@@ -174,7 +175,7 @@ export default function AdminStock() {
           )}
           {plans.length === 1 && <Body>{plans[0].name}</Body>}
           <Field label={qard ? 'Amount (KSh)' : 'Confirmed stock cost (KSh)'} value={cost} onChangeText={setCost} keyboardType="number-pad" />
-          {product.savings_multiple > 0 && (
+          {product.savings_multiple > 0 && !plan?.staff_only && (
             <Field label="Member’s total chama savings (KSh)" value={savings} onChangeText={setSavings} keyboardType="number-pad"
               hint={s > 0 ? `Qualifies for up to ${formatKsh(limit)} (${product.savings_multiple}x savings)` : `They can get up to ${product.savings_multiple}x their savings.`} />
           )}
