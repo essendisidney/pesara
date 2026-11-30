@@ -1,10 +1,12 @@
+import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { PinDots, PinPad } from '@/components/pin-pad';
-import { Avatar, Screen } from '@/components/ui';
+import { Avatar, Mark, Screen } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
+import { confirmAction } from '@/lib/confirm';
 import { useLock } from '@/lib/lock';
 import { colors } from '@/theme';
 
@@ -37,10 +39,7 @@ export default function Unlock() {
   }, [pin, unlockWithPin]);
 
   function forgot() {
-    Alert.alert('Forgot your PIN?', 'You will sign in again with an SMS code and choose a new PIN.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Continue', onPress: forgetPinAndSignOut },
-    ]);
+    confirmAction('Forgot your PIN?', 'You will sign in again with an SMS code and choose a new PIN.', 'Continue', forgetPinAndSignOut);
   }
 
   const first = profile?.full_name?.split(' ')[0];
@@ -49,9 +48,17 @@ export default function Unlock() {
     <Screen dark>
       <StatusBar style="light" />
       <View style={{ alignItems: 'center', gap: 12, marginTop: 40 }}>
-        <Avatar name={profile?.full_name ?? 'P'} size={64} />
+        {profile?.full_name ? <Avatar name={profile.full_name} size={64} /> : <Mark size={64} />}
         <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>{first ? `Karibu tena, ${first}` : 'Karibu tena'}</Text>
-        <Text style={{ color: 'rgba(255,255,255,0.75)' }}>Enter your PIN</Text>
+        <Text style={{ color: 'rgba(255,255,255,0.75)' }}>{biometricAvailable ? 'Touch the fingerprint sensor, or enter your PIN' : 'Enter your PIN'}</Text>
+        {biometricAvailable && (
+          <Pressable onPress={() => unlockWithBiometrics()} accessibilityRole="button" accessibilityLabel="Unlock with fingerprint"
+            style={({ pressed }) => [{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 22, paddingVertical: 14,
+              borderRadius: 999, backgroundColor: colors.yellow }, pressed && { transform: [{ scale: 0.96 }] }]}>
+            <Ionicons name="finger-print" size={22} color={colors.greenDeep} />
+            <Text style={{ color: colors.greenDeep, fontWeight: '800', fontSize: 16 }}>Unlock with fingerprint</Text>
+          </Pressable>
+        )}
       </View>
       <PinDots value={pin} error={!!error} />
       <Text style={{ color: colors.yellow, textAlign: 'center', minHeight: 22 }}>{error ?? ''}</Text>

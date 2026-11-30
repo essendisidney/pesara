@@ -10,6 +10,7 @@ import { SavingsCard } from '@/components/savings-card';
 import { PullScrollView } from '@/components/refresh';
 import { Avatar, Button, Card, Heading, IconCircle, ListItem, Pill, type IconName } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
+import { useLock } from '@/lib/lock';
 import { isOpen, useFinancing } from '@/lib/financing';
 import { formatKsh } from '@/lib/money';
 import { supabase } from '@/lib/supabase';
@@ -38,6 +39,10 @@ function WorkTile({ icon, label, onPress }: { icon: IconName; label: string; onP
 export default function Home() {
   const { session, profile, refreshProfile } = useAuth();
   const { products, requests, summary, reload } = useFinancing();
+  const { canEnableFingerprint, enableFingerprint } = useLock();
+  const [bioDismissed, setBioDismissed] = useState(() => {
+    try { return typeof window !== 'undefined' && window.localStorage?.getItem('pesara.bio.later') === '1'; } catch { return false; }
+  });
   const [reviewNote, setReviewNote] = useState<string | null>(null);
   const [starter, setStarter] = useState<MemberFee | null>(null);
   const [maint, setMaint] = useState<MemberFee[]>([]);
@@ -84,6 +89,27 @@ export default function Home() {
             </Pressable>
           )}
         </View>
+
+        {canEnableFingerprint && !bioDismissed && (
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <View style={{ width: 46, height: 46, borderRadius: 15, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="finger-print" size={24} color={colors.yellow} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontWeight: '800', color: colors.ink, fontSize: 15 }}>Open Pesara with your fingerprint</Text>
+              <Text style={{ color: colors.muted, fontSize: 13 }}>No more typing your PIN on this phone.</Text>
+            </View>
+            <View style={{ gap: 6, alignItems: 'flex-end' }}>
+              <Pressable onPress={async () => { if (await enableFingerprint()) setBioDismissed(true); }} accessibilityRole="button"
+                style={{ backgroundColor: colors.green, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 }}>
+                <Text style={{ color: '#fff', fontWeight: '700' }}>Turn on</Text>
+              </Pressable>
+              <Pressable onPress={() => { setBioDismissed(true); try { window.localStorage.setItem('pesara.bio.later', '1'); } catch { /* fine */ } }} hitSlop={8}>
+                <Text style={{ color: colors.muted, fontSize: 12, fontWeight: '600' }}>Not now</Text>
+              </Pressable>
+            </View>
+          </Card>
+        )}
 
         {(profile?.role === 'officer' || profile?.role === 'admin' || profile?.role === 'operations') && (
           <View style={styles.workRow}>

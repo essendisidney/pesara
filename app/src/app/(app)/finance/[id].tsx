@@ -1,10 +1,11 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { FeeCard } from '@/components/fee-card';
 import { PayToBank } from '@/components/pay-to-bank';
 import { Body, Button, Card, ErrorText, Heading, ListItem, Loading, Pill, ProgressBar, Row, ScrollScreen } from '@/components/ui';
+import { confirmAction } from '@/lib/confirm';
 import { useAuth } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
 import { formatDate, formatKsh, todayIso } from '@/lib/money';
@@ -67,10 +68,10 @@ export default function FinanceDetail() {
 
   function confirmAccept() {
     if (!req) return;
-    Alert.alert(
+    confirmAction(
       'Accept this offer?',
       `You agree to buy at this price: ${formatKsh(req.deposit_minor + (req.processing_fee_minor ?? 0))} now, then ${formatKsh(req.sale_price_minor)} in ${req.instalment_count} weekly payments. The price will not change.`,
-      [{ text: 'Not yet', style: 'cancel' }, { text: 'Accept', onPress: () => call('accept', 'respond_to_stock_offer', { p_request: id, p_accept: true }) }],
+      'Accept', () => call('accept', 'respond_to_stock_offer', { p_request: id, p_accept: true }), 'Not yet',
     );
   }
 

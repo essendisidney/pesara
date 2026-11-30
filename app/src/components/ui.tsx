@@ -11,6 +11,7 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors, fonts, radius, shadow, space } from '@/theme';
@@ -53,16 +54,33 @@ export function ScrollScreen({ children, title, back = true, onRefresh }: {
 // ---------------------------------------------------------------- brand
 export function Mark({ size = 56 }: { size?: number }) {
   // The locked Pesara P (23 Nov 2026), in a 96-unit grid: a yellow ring tucked behind a dark green
-  // rounded stem, with a thin cream gap around the stem. The mark is centred on its own bounds.
+  // rounded stem, with a thin cream gap around the stem. The shape is unchanged; the finish is premium:
+  // an ivory enamel tile with a brass hairline, a gold-leaf gradient on the ring, a lacquered emerald
+  // stem with a light edge, and a soft glass sheen over the top.
   const k = (size * 0.66) / 96;
   const ox = size / 2 - 65 * k; // mark spans x 22..108, centre 65
   const oy = size / 2 - 60 * k; // mark spans y 12..108, centre 60
   const box = (x: number, y: number, w: number, h: number) => ({ position: 'absolute' as const, left: ox + x * k, top: oy + y * k, width: w * k, height: h * k });
+  const ivory = '#F8F6EF';
   return (
-    <View style={[styles.mark, { width: size, height: size, borderRadius: size / 4 }]}>
-      <View style={[box(40, 12, 68, 68), { borderRadius: 34 * k, borderWidth: 20 * k, borderColor: colors.yellow }]} />
-      <View style={[box(18, 8, 32, 104), { borderRadius: 16 * k, backgroundColor: colors.paper }]} />
-      <View style={[box(22, 12, 24, 96), { borderRadius: 12 * k, backgroundColor: colors.green }]} />
+    <View style={{ width: size, height: size, borderRadius: size / 4, ...styles.markShadow }}>
+      <View style={[styles.mark, { width: size, height: size, borderRadius: size / 4, backgroundColor: ivory }]}>
+        {/* ring: gold-leaf gradient disc with the ivory centre cut out */}
+        <LinearGradient colors={['#FFD47A', '#FFB530', '#E2930F']} start={{ x: 0.15, y: 0 }} end={{ x: 0.85, y: 1 }}
+          style={[box(40, 12, 68, 68), { borderRadius: 34 * k }]} />
+        <View style={[box(60, 32, 28, 28), { borderRadius: 14 * k, backgroundColor: ivory }]} />
+        {/* cream gap around the stem */}
+        <View style={[box(18, 8, 32, 104), { borderRadius: 16 * k, backgroundColor: ivory }]} />
+        {/* stem: lacquered emerald with a light left edge */}
+        <LinearGradient colors={['#1A5E56', '#0C3D38', '#062420']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+          style={[box(22, 12, 24, 96), { borderRadius: 12 * k, overflow: 'hidden' }]}>
+          <View style={{ position: 'absolute', left: 3 * k, top: 8 * k, bottom: 8 * k, width: 2.5 * k, borderRadius: 2 * k, backgroundColor: 'rgba(255,255,255,0.22)' }} />
+        </LinearGradient>
+        {/* glass sheen and brass hairline */}
+        <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 0.55 }}
+          style={[StyleSheet.absoluteFill, { borderRadius: size / 4 }]} />
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: size / 4, borderWidth: Math.max(1, size / 64), borderColor: 'rgba(176,141,87,0.45)' }]} />
+      </View>
     </View>
   );
 }
@@ -314,7 +332,8 @@ const styles = StyleSheet.create({
   backBtn: { width: 40, height: 40, borderRadius: 14, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', ...shadow, shadowOpacity: 0.05 },
   headerTitle: { fontSize: 26, fontFamily: fonts.display, color: colors.ink, flexShrink: 1, letterSpacing: -0.6 },
   scroll: { padding: space.lg, paddingTop: space.sm, gap: 14, paddingBottom: 72 },
-  mark: { backgroundColor: colors.paper, overflow: 'hidden' },
+  mark: { overflow: 'hidden' },
+  markShadow: { shadowColor: '#000', shadowOpacity: 0.28, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
   title: { fontSize: 32, lineHeight: 36, fontFamily: fonts.display, color: colors.ink, letterSpacing: -0.9 },
   text: { fontSize: 16, lineHeight: 23, color: colors.ink },
   headingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: space.md },

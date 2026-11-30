@@ -1,13 +1,15 @@
 // Admin-only panels: business totals, field officers and website enquiries.
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 
-import { Body, Button, Card, Empty, Field, Heading, Loading, Pill, Row, Segmented } from '@/components/ui';
+import { Body, Button, Card, Empty, Field, Heading, Loading, Mark, Pill, Row, Segmented, type IconName } from '@/components/ui';
 import { formatDate, formatKsh } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
-import { colors } from '@/theme';
+import { colors, fonts, shadow } from '@/theme';
 
 type Overview = {
   members: number; members_active: number; members_review: number; members_unfinished: number; members_this_week: number;
@@ -22,13 +24,82 @@ type Overview = {
 
 const TYPE_LABEL: Record<string, string> = { duka: 'Duka owners', rider: 'Riders', trader: 'Traders', chama: 'Chama members', 'not set': 'Not set yet' };
 
-function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
+function Stat({ label, value, note, icon, dark }: { label: string; value: string; note?: string; icon?: IconName; dark?: boolean }) {
+  const fg = dark ? '#fff' : colors.ink;
   return (
-    <View style={{ flexBasis: '47%', flexGrow: 1, backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.line, padding: 14, gap: 2 }}>
-      <Text style={{ fontSize: 13, color: colors.muted, fontWeight: '600' }}>{label}</Text>
-      <Text style={{ fontSize: 22, fontWeight: '800', color: colors.ink }}>{value}</Text>
-      {note ? <Text style={{ fontSize: 12, color: colors.muted }}>{note}</Text> : null}
+    <View style={{ flexBasis: '46%', flexGrow: 1, backgroundColor: dark ? colors.green : colors.card, borderRadius: 22, padding: 16, gap: 6, ...shadow }}>
+      {icon && (
+        <View style={{ width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center',
+          backgroundColor: dark ? 'rgba(255,181,48,0.16)' : colors.greenSoft }}>
+          <Ionicons name={icon} size={18} color={dark ? colors.yellow : colors.green} />
+        </View>
+      )}
+      <Text style={{ fontSize: 12, color: dark ? 'rgba(255,255,255,0.7)' : colors.muted, fontWeight: '600', letterSpacing: 0.2 }}>{label}</Text>
+      <Text style={{ fontSize: 24, fontFamily: fonts.display, color: fg, letterSpacing: -0.6, fontVariant: ['tabular-nums'] }} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      {note ? <Text style={{ fontSize: 12, color: dark ? 'rgba(255,255,255,0.65)' : colors.muted }}>{note}</Text> : null}
     </View>
+  );
+}
+
+/** The top of Admin: who is signed in, what needs doing, one tap to each queue. */
+export function AdminHero({ name, role, counts, onOpen }: {
+  name: string; role: string;
+  counts: { key: string; label: string; value: number; icon: IconName }[];
+  onOpen: (key: string) => void;
+}) {
+  const h = new Date().getHours();
+  const greet = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  return (
+    <LinearGradient colors={['#11504A', colors.green, colors.greenDeep]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+      style={{ borderRadius: 28, padding: 20, gap: 16, overflow: 'hidden' }}>
+      <View pointerEvents="none" style={{ position: 'absolute', right: -60, top: -70, width: 200, height: 200, borderRadius: 100, borderWidth: 30, borderColor: 'rgba(255,181,48,0.14)' }} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Mark size={44} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13 }}>{greet}</Text>
+          <Text style={{ color: '#fff', fontSize: 22, fontFamily: fonts.display, letterSpacing: -0.5 }} numberOfLines={1}>{name}</Text>
+        </View>
+        <View style={{ backgroundColor: 'rgba(255,181,48,0.18)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}>
+          <Text style={{ color: colors.yellow, fontWeight: '700', fontSize: 12, letterSpacing: 0.3 }}>{role}</Text>
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {counts.map((c) => (
+          <Pressable key={c.key} onPress={() => onOpen(c.key)} accessibilityRole="button"
+            style={({ pressed }) => [{ flex: 1, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 18, padding: 12, gap: 4,
+              borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' }, pressed && { transform: [{ scale: 0.96 }] }]}>
+            <Ionicons name={c.icon} size={18} color={c.value > 0 ? colors.yellow : 'rgba(255,255,255,0.6)'} />
+            <Text style={{ color: '#fff', fontSize: 22, fontFamily: fonts.display, fontVariant: ['tabular-nums'] }}>{c.value}</Text>
+            <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 11, fontWeight: '600' }} numberOfLines={1}>{c.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </LinearGradient>
+  );
+}
+
+/** Horizontal tabs with counts, in a soft track. */
+export function AdminTabs<T extends string>({ tabs, value, onChange }: {
+  tabs: { value: T; label: string; count?: number }[]; value: T; onChange: (v: T) => void;
+}) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, padding: 5, backgroundColor: colors.fill, borderRadius: 999 }}>
+      {tabs.map((t) => {
+        const on = t.value === value;
+        return (
+          <Pressable key={t.value} onPress={() => onChange(t.value)} accessibilityRole="tab" accessibilityState={{ selected: on }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999,
+              backgroundColor: on ? colors.card : 'transparent', ...(on ? shadow : {}) }}>
+            <Text style={{ fontWeight: '700', fontSize: 14, color: on ? colors.ink : colors.muted }}>{t.label}</Text>
+            {!!t.count && (
+              <View style={{ minWidth: 20, paddingHorizontal: 6, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.yellow : colors.line }}>
+                <Text style={{ fontSize: 11, fontWeight: '800', color: colors.ink }}>{t.count}</Text>
+              </View>
+            )}
+          </Pressable>
+        );
+      })}
+    </ScrollView>
   );
 }
 
@@ -45,10 +116,10 @@ export function OverviewPanel() {
     <>
       <Heading>Members</Heading>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        <Stat label="Members" value={String(o.members)} note={`${o.members_this_week} this week`} />
-        <Stat label="Approved" value={String(o.members_active)} note={`${o.members_review} waiting for review`} />
-        <Stat label="Details not finished" value={String(o.members_unfinished)} />
-        <Stat label="Field officers" value={String(o.officers)} />
+        <Stat icon="people" label="Members" value={String(o.members)} note={`${o.members_this_week} this week`} />
+        <Stat icon="checkmark-circle" label="Approved" value={String(o.members_active)} note={`${o.members_review} waiting for review`} />
+        <Stat icon="create" label="Details not finished" value={String(o.members_unfinished)} />
+        <Stat icon="walk" label="Field officers" value={String(o.officers)} />
       </View>
       <Card>
         {Object.entries(o.by_type).map(([t, n]) => <Row key={t} label={TYPE_LABEL[t] ?? t} value={String(n)} />)}
@@ -56,11 +127,11 @@ export function OverviewPanel() {
 
       <Heading>Money</Heading>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        <Stat label="KCB account (per books)" value={formatKsh(o.kcb_minor)} />
-        {Number(o.gab_minor) > 0 && <Stat label="Still in the old GAB account" value={formatKsh(o.gab_minor)} note="Collected before the move to KCB" />}
-        <Stat label="Old savings to refund" value={formatKsh(o.savings_minor)} note="Pesara no longer holds savings" />
-        <Stat label="Income so far" value={formatKsh(income)} />
-        <Stat label="Stock still to be paid back" value={formatKsh(o.stock_outstanding_minor)} note={`${o.stock_open} open orders`} />
+        <Stat dark icon="trending-up" label="Income so far" value={formatKsh(income)} />
+        <Stat dark icon="business" label="KCB account (per books)" value={formatKsh(o.kcb_minor)} />
+        <Stat icon="cube" label="Stock still to be paid back" value={formatKsh(o.stock_outstanding_minor)} note={`${o.stock_open} open orders`} />
+        {Number(o.gab_minor) > 0 && <Stat icon="swap-horizontal" label="Still in the old GAB account" value={formatKsh(o.gab_minor)} note="Collected before the move to KCB" />}
+        {Number(o.savings_minor) > 0 && <Stat icon="return-down-back" label="Old savings to refund" value={formatKsh(o.savings_minor)} note="Pesara no longer holds savings" />}
       </View>
       <Card>
         <Row label="Registration fees" value={formatKsh(o.registration_minor)} />

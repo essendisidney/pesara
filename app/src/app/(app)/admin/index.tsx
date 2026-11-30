@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { EnquiriesPanel, FacilitationPanel, OfficersPanel, OverviewPanel } from '@/components/admin-panels';
+import { AdminHero, AdminTabs, EnquiriesPanel, FacilitationPanel, OfficersPanel, OverviewPanel } from '@/components/admin-panels';
 import { Body, Button, Card, ErrorText, Field, Heading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { formatDate, formatKsh } from '@/lib/money';
@@ -31,6 +31,7 @@ export default function Admin() {
   const me = session?.user.id;
   const [dualMin, setDualMin] = useState(1000000);
   const [owner, setOwner] = useState(false);
+  const [late, setLate] = useState(0);
   type Withdrawal = { id: string; amount_minor: number; requested_at: string; profiles: { full_name: string | null; phone: string } | null };
   const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
   const [payoutRef, setPayoutRef] = useState<Record<string, string>>({});
@@ -171,6 +172,7 @@ export default function Admin() {
       if (a) setDualMin(a.dual_approval_minor);
     }),
     supabase.rpc('is_owner').then(({ data }) => setOwner(data === true)),
+    supabase.rpc('repayment_watchlist').then(({ data }) => setLate(((data as { overdue_minor: number }[] | null) ?? []).filter((x) => Number(x.overdue_minor) > 0).length)),
     loadClaims(),
     loadRemits(),
     loadWithdrawals(),
@@ -179,37 +181,50 @@ export default function Admin() {
 
   return (
     <ScrollScreen title={finance ? 'Admin' : 'Operations'} onRefresh={loadAll}>
-      <Segmented<Tab>
-        label=""
-        options={[
+      <AdminHero
+        name={profile?.full_name ?? 'Pesara'}
+        role={owner ? 'Owner' : finance ? 'Finance' : 'Operations'}
+        counts={[
+          { key: 'payments', label: finance ? 'To check' : 'Collections', value: finance ? claims.length + remits.length + withdrawals.length : remits.length, icon: 'cash' },
+          { key: 'members', label: 'To approve', value: members.length, icon: 'person-add' },
+          ...(finance ? [{ key: 'stock', label: 'Orders', value: orders.length, icon: 'cube' as const }] : []),
+          { key: 'repayments', label: 'Late', value: late, icon: 'calendar' },
+        ]}
+        onOpen={(k) => (k === 'repayments' ? router.push('/officer/repayments') : setTab(k as Tab))}
+      />
+      <AdminTabs<Tab>
+        value={tab}
+        onChange={setTab}
+        tabs={[
           { value: 'overview', label: 'Overview' },
-          { value: 'members', label: `Members (${members.length})` },
-          { value: 'payments', label: finance ? `Payments to check (${claims.length + remits.length + withdrawals.length})` : `Collections (${remits.length})` },
-          ...(finance ? [{ value: 'stock' as Tab, label: `Stock orders (${orders.length})` }] : []),
+          { value: 'members', label: 'Members', count: members.length },
+          { value: 'payments', label: finance ? 'Payments' : 'Collections', count: finance ? claims.length + remits.length + withdrawals.length : remits.length },
+          ...(finance ? [{ value: 'stock' as Tab, label: 'Stock orders', count: orders.length }] : []),
           { value: 'officers', label: 'Field officers' },
           { value: 'enquiries', label: 'Enquiries' },
         ]}
-        value={tab}
-        onChange={setTab}
       />
+      {tab === 'overview' && <OverviewPanel />}
+      {tab === 'officers' && (
       <Card>
         <Field label="Add a field officer by phone" value={officer} onChangeText={setOfficer} keyboardType="phone-pad" placeholder="0712 345 678" />
         {officerError && <ErrorText>{officerError}</ErrorText>}
         {officerMsg && <Body>{officerMsg}</Body>}
         <Button label="Add field officer" variant="ghost" icon="person-add-outline" onPress={addOfficer} />
       </Card>
+      )}
+      {tab === 'officers' && <><FacilitationPanel finance={finance} /><Heading>All-time activity</Heading><OfficersPanel /></>}
+      {tab === 'enquiries' && <EnquiriesPanel />}
+      {waitlist != null && waitlist > 0 && tab === 'overview' && <Body muted>{waitlist} people joined the old website waitlist.</Body>}
+
+      {tab === 'members' && (
       <Card>
         <Field label="Find a member by phone" value={find} onChangeText={setFind} keyboardType="phone-pad" placeholder="0712 345 678" />
         {findError && <ErrorText>{findError}</ErrorText>}
         <Button label="Find" variant="ghost" icon="search" onPress={findMember} />
       </Card>
 
-      {tab === 'overview' && <Button label="Repayments: due and late" variant="ghost" icon="calendar-outline" onPress={() => router.push('/officer/repayments')} />}
-      {tab === 'overview' && <OverviewPanel />}
-      {tab === 'officers' && <><FacilitationPanel finance={finance} /><Heading>All-time activity</Heading><OfficersPanel /></>}
-      {tab === 'enquiries' && <EnquiriesPanel />}
-      {waitlist != null && waitlist > 0 && tab === 'overview' && <Body muted>{waitlist} people joined the old website waitlist.</Body>}
-
+      )}
       {tab === 'members' && (
         <>
           {members.length === 0 && <Body muted>Nobody is waiting for review.</Body>}

@@ -1,10 +1,11 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Avatar, Card, ListItem, Pill, Title } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
+import { confirmAction } from '@/lib/confirm';
 import { useLock } from '@/lib/lock';
 import { formatKsh } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
@@ -22,7 +23,9 @@ const STATUS = {
 
 export default function Profile() {
   const { session, profile } = useAuth();
-  const { forgetPinAndSignOut } = useLock();
+  const { forgetPinAndSignOut, canEnableFingerprint, enableFingerprint, disableFingerprint, biometricAvailable } = useLock();
+  const [bioMsg, setBioMsg] = useState<string | null>(null);
+  const webBio = Platform.OS === 'web';
   const [duka, setDuka] = useState<Duka | null>(null);
 
   useFocusEffect(useCallback(() => {
@@ -31,17 +34,11 @@ export default function Profile() {
   }, [session]));
 
   function signOut() {
-    Alert.alert('Sign out?', 'Next time you will sign in with an SMS code and choose your PIN again.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign out', style: 'destructive', onPress: forgetPinAndSignOut },
-    ]);
+    confirmAction('Sign out?', 'Next time you will sign in with an SMS code and choose your PIN again.', 'Sign out', forgetPinAndSignOut);
   }
 
   function changePin() {
-    Alert.alert('Change PIN', 'Confirm your phone with an SMS code, then choose a new PIN.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Continue', onPress: forgetPinAndSignOut },
-    ]);
+    confirmAction('Change PIN', 'Confirm your phone with an SMS code, then choose a new PIN.', 'Continue', forgetPinAndSignOut);
   }
 
   const s = profile ? STATUS[profile.status] : null;
@@ -76,6 +73,15 @@ export default function Profile() {
         <Card>
           {profile?.status === 'pending_kyc' && <ListItem icon="id-card-outline" tone="yellow" title="Finish opening your account" onPress={() => router.push('/onboarding')} />}
           <ListItem icon="keypad-outline" title="Change PIN" onPress={changePin} />
+          {canEnableFingerprint && (
+            <ListItem icon="finger-print" title="Unlock with fingerprint" subtitle="Use this phone's fingerprint or face instead of typing your PIN"
+              onPress={async () => setBioMsg((await enableFingerprint()) ? 'Fingerprint unlock is on for this phone.' : 'Fingerprint was not set up. Try again.')} />
+          )}
+          {webBio && biometricAvailable && (
+            <ListItem icon="finger-print" tone="green" title="Fingerprint unlock is on" subtitle="Tap to turn it off on this phone"
+              onPress={() => confirmAction('Turn off fingerprint?', 'You will unlock Pesara with your PIN.', 'Turn off', () => { disableFingerprint(); setBioMsg('Fingerprint unlock is off.'); })} />
+          )}
+          {bioMsg && <Text style={{ color: colors.good, fontWeight: '700' }}>{bioMsg}</Text>}
           <ListItem icon="call-outline" title="Call Pesara" subtitle="0722 210 711" onPress={() => Linking.openURL('tel:+254722210711')} />
           <ListItem icon="globe-outline" title="pesara.ke" onPress={() => Linking.openURL('https://pesara.ke')} />
           {(profile?.role === 'officer' || profile?.role === 'admin' || profile?.role === 'operations') && (
