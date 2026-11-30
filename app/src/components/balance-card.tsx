@@ -17,7 +17,7 @@ export function BalanceCard({ summary, memberNo, onPay }: { summary: Summary; me
   return (
     <LinearGradient colors={[colors.green, colors.greenDeep]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.card}>
       <View style={styles.top}>
-        <Text style={styles.label}>Left to pay</Text>
+        <Text style={styles.label}>You owe Pesara</Text>
         <Pressable onPress={() => setHidden(!hidden)} hitSlop={12} accessibilityLabel={hidden ? 'Show amounts' : 'Hide amounts'}>
           <Ionicons name={hidden ? 'eye-off-outline' : 'eye-outline'} size={20} color="rgba(255,255,255,0.8)" />
         </Pressable>

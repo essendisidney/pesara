@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BalanceCard } from '@/components/balance-card';
 import { FeeCard } from '@/components/fee-card';
+import { SavingsCard } from '@/components/savings-card';
 import { Avatar, Button, Card, Heading, IconCircle, ListItem, Pill, type IconName } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { isOpen, useFinancing } from '@/lib/financing';
@@ -106,11 +107,7 @@ export default function Home() {
             </Text>
           </Card>
         )}
-        {savings > 0 && (
-          <Card>
-            <ListItem icon="wallet-outline" tone="yellow" title={`Your savings: ${formatKsh(savings)}`} subtitle="Held for you by Pesara. Not Pesara's money." />
-          </Card>
-        )}
+        {savings > 0 && session && <SavingsCard memberId={session.user.id} balance={savings} onChanged={load} />}
         {starter?.status === 'due' && (
           <FeeCard fee={starter} intro="A one-off KSh 600 to join Pesara." onPaid={load} />
         )}

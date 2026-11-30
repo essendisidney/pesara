@@ -112,6 +112,7 @@ export default function FeeGuide() {
       <Card>
         <Body>Members with savings and no overdue payments can order on the spot. First order up to 5 times their savings, at most KSh 15,000. After one order is paid off, up to KSh 30,000. After three, up to KSh 50,000.</Body>
         <Body muted>A member cannot start a new order while a weekly payment is overdue, or if maintenance is unpaid after the 5th of the month. Nothing extra is charged. They clear it and order again.</Body>
+        <Body muted>The deposit is the member's first payment for the stock, so it is not returned. Her savings are different: they stay hers. While an order is open, savings equal to the order ÷ 5 are held as security (KSh 3,000 for KSh 15,000). When she finishes she chooses: withdraw them, keep saving for a bigger next order, or use them to pay the next order's deposit and fee. If payments are 3 weeks late, finance can use her savings to pay what is owed, never more.</Body>
         <Row label="Pay to" value="Paybill 522522, Account 1358798931" strong />
       </Card>
 

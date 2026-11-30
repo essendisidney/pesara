@@ -272,6 +272,15 @@ export default function AdminStock() {
         </>
       )}
 
+      {(req.status === 'supplier_paid' || req.status === 'delivered') && outstanding > 0
+        && inst.some((i) => i.paid_minor < i.amount_minor && new Date(`${i.due_date}T00:00:00`).getTime() <= Date.now() - 21 * 86400000) && (
+        <Card>
+          <Heading>Payments 3 weeks late</Heading>
+          <Body muted>You can apply the member's savings to what is still owed. Only the debt is taken; anything left stays theirs. They get an SMS.</Body>
+          <Button label="Apply savings to this order" variant="ghost" onPress={() => run('savings', 'apply_savings_to_debt', { p_request: id })} loading={busy === 'savings'} />
+        </Card>
+      )}
+
       {inst.length > 0 && (
         <>
           <Heading>Schedule</Heading>

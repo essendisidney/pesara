@@ -30,6 +30,23 @@ export default function Admin() {
   const { profile, session } = useAuth();
   const me = session?.user.id;
   const [dualMin, setDualMin] = useState(1000000);
+  const [owner, setOwner] = useState(false);
+  type Withdrawal = { id: string; amount_minor: number; requested_at: string; profiles: { full_name: string | null; phone: string } | null };
+  const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
+  const [payoutRef, setPayoutRef] = useState<Record<string, string>>({});
+  const loadWithdrawals = useCallback(() => {
+    supabase.from('savings_withdrawals').select('id, amount_minor, requested_at, profiles!savings_withdrawals_member_id_fkey(full_name, phone)')
+      .eq('status', 'requested').order('requested_at').then(({ data }) => setWithdrawals((data as unknown as Withdrawal[]) ?? []));
+  }, []);
+  async function decideWithdrawal(w: Withdrawal, pay: boolean) {
+    setClaimError(null);
+    setClaimBusy(w.id + pay);
+    const { error } = await supabase.rpc('decide_savings_withdrawal', { p_id: w.id, p_pay: pay, p_ref: payoutRef[w.id] ?? '', p_note: rejectNote[w.id] ?? null });
+    setClaimBusy(null);
+    if (error) return setClaimError(error.message);
+    if (pay) flushSms();
+    loadWithdrawals();
+  }
   // Segregation of duties: only finance admins confirm money; operations oversees people.
   const finance = profile?.role === 'admin';
   const [tab, setTab] = useState<Tab>('overview');
@@ -153,9 +170,11 @@ export default function Admin() {
       const a = data as { dual_approval_minor: number } | null;
       if (a) setDualMin(a.dual_approval_minor);
     });
+    supabase.rpc('is_owner').then(({ data }) => setOwner(data === true));
     loadClaims();
     loadRemits();
-  }, [loadClaims, loadRemits]));
+    loadWithdrawals();
+  }, [loadClaims, loadRemits, loadWithdrawals]));
 
   return (
     <ScrollScreen title={finance ? 'Admin' : 'Operations'}>
@@ -164,7 +183,7 @@ export default function Admin() {
         options={[
           { value: 'overview', label: 'Overview' },
           { value: 'members', label: `Members (${members.length})` },
-          { value: 'payments', label: finance ? `Payments to check (${claims.length + remits.length})` : `Collections (${remits.length})` },
+          { value: 'payments', label: finance ? `Payments to check (${claims.length + remits.length + withdrawals.length})` : `Collections (${remits.length})` },
           ...(finance ? [{ value: 'stock' as Tab, label: `Stock orders (${orders.length})` }] : []),
           { value: 'officers', label: 'Field officers' },
           { value: 'enquiries', label: 'Enquiries' },
@@ -229,9 +248,9 @@ export default function Admin() {
                   value={formatKsh(l.amount_minor)} />
               ))}
               {r.first_approved_by && <Pill label={r.first_approved_by === me ? 'You approved this. A second admin must confirm it' : 'Approved once. Needs your second approval'} tone="warn" />}
-              {finance && r.entered_by === me && <Pill label="You recorded this, so another admin must confirm it" tone="warn" />}
-              {finance && r.entered_by !== me && r.first_approved_by !== me && (
-                <Button label={r.amount_minor >= dualMin && !r.first_approved_by ? 'Approve (1 of 2): it is on the statement'
+              {finance && r.entered_by === me && !owner && <Pill label="You recorded this, so another admin must confirm it" tone="warn" />}
+              {finance && (owner || (r.entered_by !== me && r.first_approved_by !== me)) && (
+                <Button label={r.amount_minor >= dualMin && !r.first_approved_by && !owner ? 'Approve (1 of 2): it is on the statement'
                   : r.remittance_payments.some((p) => p.paid_to === 'gab') ? 'Confirm, every payment is on the statements' : 'Confirm, it is on the KCB statement'}
                   onPress={() => reviewRemit(r, true)} loading={claimBusy === r.id + 'true'} />
               )}
@@ -249,12 +268,23 @@ export default function Admin() {
               <Body>{`${formatKsh(c.amount_minor)} · ${c.mpesa_ref}`}</Body>
               <Body muted>{`For: ${c.member_fees ? (c.member_fees.kind === 'registration' ? 'Registration' : 'Upfront payment') : `Instalment, order ${c.stock_requests?.ref ?? ''}`} · sent ${formatDate(c.submitted_at)}`}</Body>
               {c.first_approved_by && <Pill label={c.first_approved_by === me ? 'You approved this. A second admin must confirm it' : 'Approved once. Needs your second approval'} tone="warn" />}
-              {c.first_approved_by !== me && (
-                <Button label={c.amount_minor >= dualMin && !c.first_approved_by ? 'Approve (1 of 2): it is on the KCB statement' : 'Confirm, it is on the KCB statement'}
+              {(owner || c.first_approved_by !== me) && (
+                <Button label={c.amount_minor >= dualMin && !c.first_approved_by && !owner ? 'Approve (1 of 2): it is on the KCB statement' : 'Confirm, it is on the KCB statement'}
                   onPress={() => reviewClaim(c, true)} loading={claimBusy === c.id + 'true'} />
               )}
               <Field label="Reason (to reject)" value={rejectNote[c.id] ?? ''} onChangeText={(v) => setRejectNote((n) => ({ ...n, [c.id]: v }))} placeholder="e.g. not found on the KCB statement" />
               <Button label="Reject" variant="ghost" onPress={() => reviewClaim(c, false)} loading={claimBusy === c.id + 'false'} />
+            </Card>
+          ))}
+          {finance && withdrawals.map((w) => (
+            <Card key={w.id}>
+              <Text style={{ fontWeight: '800', color: colors.ink }}>{w.profiles?.full_name ?? (w.profiles ? formatKenyanPhone(w.profiles.phone) : 'Member')}</Text>
+              <Body>{`Savings withdrawal: ${formatKsh(w.amount_minor)} to ${w.profiles ? formatKenyanPhone(w.profiles.phone) : 'their M-Pesa'}`}</Body>
+              <Body muted>{`Asked ${formatDate(w.requested_at)}. Send it from KCB to their M-Pesa, then enter the reference.`}</Body>
+              <Field label="Payout reference" value={payoutRef[w.id] ?? ''} onChangeText={(v) => setPayoutRef((n) => ({ ...n, [w.id]: v }))} autoCapitalize="characters" />
+              <Button label="Paid out" onPress={() => decideWithdrawal(w, true)} loading={claimBusy === w.id + 'true'} />
+              <Field label="Reason (to reject)" value={rejectNote[w.id] ?? ''} onChangeText={(v) => setRejectNote((n) => ({ ...n, [w.id]: v }))} />
+              <Button label="Reject" variant="ghost" onPress={() => decideWithdrawal(w, false)} loading={claimBusy === w.id + 'false'} />
             </Card>
           ))}
           {claimError && <ErrorText>{claimError}</ErrorText>}

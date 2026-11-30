@@ -524,5 +524,44 @@ await service(`delete from member_fees where member_id='${late}' and kind='maint
 await service(`insert into member_fees (member_id, kind, amount_minor, period, breakdown) values ('${late}','maintenance',20000,(date_trunc('month', current_date) - interval '1 month')::date,'[]'::jsonb)`);
 (await one(late, `select member_hold_reason('${late}') h`)).h?.includes('maintenance') ? pass('freeze: unpaid maintenance blocks new orders (no extra charge)') : fail('freeze maint');
 
+// ---------- savings options (lock, withdraw, pay upfront, apply on default)
+const sp = async (m) => (await one(mary, `select savings_position('${m}') p`)).p;
+let pos = await sp(ex);
+pos.balance_minor === 300000 && pos.locked_minor === 300000 && pos.available_minor === 0 ? pass('savings: KSh 3,000 locked as security for the KSh 15,000 order') : fail('lock ' + JSON.stringify(pos));
+await denied(mary, `select request_savings_withdrawal('${ex}', 10000)`, 'savings: cannot withdraw the security while the order is open', 'security');
+await service(`insert into savings_deposits (member_id, amount_minor, reference) values ('${ex}', 200000, 'TEST2')`);
+const wd = (await one(mary, `select request_savings_withdrawal('${ex}', 50000) id`)).id;
+await denied(mary, `select decide_savings_withdrawal('${wd}', true, 'KCBPAY0001')`, 'savings: officers cannot pay out', 'finance');
+await as(admin2, `select decide_savings_withdrawal('${wd}', true, 'KCBPAY0001')`);
+pos = await sp(ex);
+pos.balance_minor === 450000 && pos.available_minor === 150000 ? pass('savings: option A, KSh 500 above the security paid out') : fail('withdraw ' + JSON.stringify(pos));
+await denied(admin2, `select apply_savings_to_debt('${xo}')`, 'savings: not applied until 3 weeks overdue', '3 weeks');
+await service(`update stock_instalments set due_date = current_date - 25 where request_id='${xo}' and seq=1`);
+const applied = Number((await one(admin2, `select apply_savings_to_debt('${xo}') a`)).a);
+const xo2 = (await service(`select paid_minor from stock_requests where id='${xo}'`)).rows[0];
+pos = await sp(ex);
+applied === 450000 && Number(xo2.paid_minor) === 450000 && pos.balance_minor === 0 ? pass('savings: on default only what is owed is taken (KSh 4,500 of KSh 14,280)') : fail('default ' + applied + JSON.stringify(xo2) + JSON.stringify(pos));
+
+const ex2 = await newUser('254711700003');
+await service(`update profiles set status='active', full_name='Zawadi Saver' where id='${ex2}'`);
+await service(`select open_member_account('${ex2}')`);
+await as(ex2, `select save_duka('Zawadi Duka','General shop','Nairobi','Pumwani',2,600000,null,null)`);
+await service(`update member_fees set status='waived' where member_id='${ex2}' and kind='maintenance'`);
+await service(`insert into savings_deposits (member_id, amount_minor, reference) values ('${ex2}', 1000000, 'TEST3')`);
+const yo = (await one(mary, `select officer_express_order('${ex2}','Bidco Pumwani','Till 777777',${xitems(15000)},'duka_30',${gx}) id`)).id;
+await as(mary, `select officer_accept_express('${yo}')`);
+const yfee = (await service(`select id from member_fees where request_id='${yo}' and kind='upfront'`)).rows[0].id;
+await as(mary, `select pay_upfront_from_savings('${yfee}')`);
+pos = await sp(ex2);
+(await service(`select status, method from member_fees where id='${yfee}'`)).rows[0].method === 'savings' && pos.balance_minor === 675000 && pos.locked_minor === 300000
+  ? pass('savings: option C, upfront KSh 3,250 paid from savings above the security') : fail('upfront savings ' + JSON.stringify(pos));
+await as(admin2, `select mark_supplier_paid('${yo}','BANKREF002')`);
+await as(admin2, `select record_stock_payment('${yo}', 1428000, 'FULLPAY001', 'bank')`);
+(await service(`select count(*)::int n from sms_outbox where source_type='order_completed' and source_id='${yo}'`)).rows[0].n === 1 ? pass('savings: paid-off order sends the three choices by SMS') : fail('completed sms');
+pos = await sp(ex2);
+pos.locked_minor === 0 && pos.available_minor === 675000 ? pass('savings: security unlocks when the order is paid off') : fail('unlock ' + JSON.stringify(pos));
+const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coalesce(sum(credit_minor),0)::bigint c from journal_lines`)).rows[0];
+tb.d === tb.c ? pass('books still balance') : fail('trial balance ' + JSON.stringify(tb));
+
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
