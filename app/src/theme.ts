@@ -1,35 +1,40 @@
-// Pesara brand: emerald, saffron and porcelain, with brass for fine rules.
-// Newsreader carries the voice (titles, headings, amounts); the system sans does the work.
+// Pesara in the app: a calm, modern money app. Brand emerald and saffron stay; surfaces are cool and
+// light, cards float without borders, controls are soft pills. Bricolage Grotesque gives titles and
+// amounts their character; the system sans does the reading.
 export const colors = {
   green: '#0C3D38',
   greenDeep: '#072B27',
-  greenSoft: '#E4ECE7',
+  greenSoft: '#E3F0EA', // mint tint for icon tiles and selected states
   yellow: '#FFB530',
-  yellowSoft: '#FFF3DA',
+  yellowSoft: '#FFF1D4',
   brass: '#B08D57',
-  ink: '#0F1F1B',
-  muted: '#5E6E68',
-  paper: '#F4F5F1',
+  ink: '#0B1714',
+  muted: '#66756F',
+  paper: '#F2F5F3', // cool, slightly green-grey canvas
   card: '#FFFFFF',
-  line: '#DDE2DA',
+  fill: '#EDF1EF', // filled inputs and quiet buttons
+  line: '#E3E9E6',
   danger: '#B3261E',
-  dangerSoft: '#FBE4E2',
+  dangerSoft: '#FCE8E6',
   good: '#1E7A4C',
 } as const;
 
 export const fonts = {
-  serif: 'Newsreader_400Regular',
-  serifMedium: 'Newsreader_500Medium',
-  serifItalic: 'Newsreader_400Regular_Italic',
+  display: 'BricolageGrotesque_700Bold',
+  displayMedium: 'BricolageGrotesque_600SemiBold',
+  // Older names kept so every screen picks up the new type without edits.
+  serif: 'BricolageGrotesque_700Bold',
+  serifMedium: 'BricolageGrotesque_600SemiBold',
+  serifItalic: 'BricolageGrotesque_600SemiBold',
 } as const;
 
-export const space = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
-export const radius = { sm: 8, md: 10, lg: 16, xl: 22 } as const;
+export const space = { xs: 4, sm: 8, md: 16, lg: 20, xl: 32 } as const;
+export const radius = { sm: 10, md: 14, lg: 22, xl: 28, pill: 999 } as const;
 
 export const shadow = {
-  shadowColor: '#072B27',
-  shadowOpacity: 0.06,
-  shadowRadius: 24,
-  shadowOffset: { width: 0, height: 10 },
-  elevation: 1,
+  shadowColor: '#0B2A24',
+  shadowOpacity: 0.07,
+  shadowRadius: 22,
+  shadowOffset: { width: 0, height: 8 },
+  elevation: 2,
 } as const;

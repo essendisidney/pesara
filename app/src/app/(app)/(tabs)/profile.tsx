@@ -48,7 +48,7 @@ export default function Profile() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.paper }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ padding: space.lg, gap: 14, paddingBottom: 120 }}>
         <Title>Profile</Title>
         <Card style={{ backgroundColor: colors.green }}>
           <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>

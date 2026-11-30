@@ -23,7 +23,7 @@ export default function Finance() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.paper }} edges={['top']}>
-      <PullScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 40 }} onRefresh={reload}>
+      <PullScrollView contentContainerStyle={{ padding: space.lg, gap: 14, paddingBottom: 120 }} onRefresh={reload}>
         <Title>Finance</Title>
         <Text style={styles.lead}>No interest. One fixed price, agreed before you say yes, and no penalties if you pay late.</Text>
 

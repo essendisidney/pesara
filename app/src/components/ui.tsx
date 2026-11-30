@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import type { ComponentProps, ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -40,7 +40,7 @@ export function ScrollScreen({ children, title, back = true, onRefresh }: {
               <Ionicons name="chevron-back" size={22} color={colors.ink} />
             </Pressable>
           )}
-          {title && <Text style={styles.headerTitle} numberOfLines={1}>{title}</Text>}
+          {title && <Text style={styles.headerTitle} numberOfLines={1} accessibilityRole="header">{title}</Text>}
         </View>
       )}
       <PullScrollView contentContainerStyle={styles.scroll} onRefresh={onRefresh}>
@@ -117,7 +117,7 @@ export function Button({
   const v = {
     primary: { bg: colors.green, fg: '#fff', border: colors.green },
     accent: { bg: colors.yellow, fg: colors.ink, border: colors.yellow },
-    ghost: { bg: 'transparent', fg: colors.green, border: colors.line },
+    ghost: { bg: colors.fill, fg: colors.green, border: colors.fill },
     light: { bg: 'rgba(255,255,255,0.14)', fg: '#fff', border: 'transparent' },
   }[variant];
   return (
@@ -129,7 +129,7 @@ export function Button({
         styles.button,
         { backgroundColor: v.bg, borderColor: v.border },
         (disabled || loading) && { opacity: 0.45 },
-        pressed && { opacity: 0.85, transform: [{ scale: 0.99 }] },
+        pressed && { opacity: 0.9, transform: [{ scale: 0.97 }] },
       ]}>
       {loading ? (
         <ActivityIndicator color={v.fg} />
@@ -143,11 +143,16 @@ export function Button({
   );
 }
 
-export function Field({ label, hint, ...props }: TextInputProps & { label: string; hint?: string }) {
+export function Field({ label, hint, onFocus, onBlur, ...props }: TextInputProps & { label: string; hint?: string }) {
+  const [focused, setFocused] = useState(false);
   return (
     <View style={{ gap: 6 }}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput placeholderTextColor="#A3AEA8" style={[styles.input, props.multiline && { minHeight: 90, textAlignVertical: 'top' }]} {...props} />
+      <TextInput placeholderTextColor="#9AA8A2"
+        style={[styles.input, focused && styles.inputFocus, props.multiline && { minHeight: 96, textAlignVertical: 'top' }]}
+        onFocus={(e) => { setFocused(true); onFocus?.(e); }}
+        onBlur={(e) => { setFocused(false); onBlur?.(e); }}
+        {...props} />
       {hint && <Text style={styles.hint}>{hint}</Text>}
     </View>
   );
@@ -187,7 +192,7 @@ export function Segmented<T extends string>({
 export function Card({ children, style, onPress }: { children: ReactNode; style?: ViewStyle; onPress?: () => void }) {
   if (onPress) {
     return (
-      <Pressable onPress={onPress} style={({ pressed }) => [styles.card, style, pressed && { opacity: 0.9 }]}>
+      <Pressable onPress={onPress} style={({ pressed }) => [styles.card, style, pressed && { transform: [{ scale: 0.985 }], opacity: 0.96 }]}>
         {children}
       </Pressable>
     );
@@ -206,8 +211,8 @@ export function Row({ label, value, strong }: { label: string; value: ReactNode;
 
 export function Pill({ label, tone = 'neutral' }: { label: string; tone?: 'neutral' | 'good' | 'warn' | 'bad' }) {
   const t = {
-    neutral: { bg: '#EEEDE6', fg: colors.ink },
-    good: { bg: '#DCEFE3', fg: colors.good },
+    neutral: { bg: colors.fill, fg: colors.ink },
+    good: { bg: colors.greenSoft, fg: colors.good },
     warn: { bg: colors.yellowSoft, fg: '#8A5A00' },
     bad: { bg: colors.dangerSoft, fg: colors.danger },
   }[tone];
@@ -226,8 +231,8 @@ export function IconCircle({ name, tone = 'green', size = 44 }: { name: IconName
     light: { bg: 'rgba(255,255,255,0.14)', fg: '#fff' },
   }[tone];
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center' }}>
-      <Ionicons name={name} size={size * 0.48} color={t.fg} />
+    <View style={{ width: size, height: size, borderRadius: size * 0.32, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center' }}>
+      <Ionicons name={name} size={size * 0.46} color={t.fg} />
     </View>
   );
 }
@@ -262,11 +267,11 @@ export function ListItem({
           {rightSub && <Text style={styles.listSub}>{rightSub}</Text>}
         </View>
       )}
-      {onPress && <Ionicons name="chevron-forward" size={18} color="#B5BEB9" />}
+      {onPress && <Ionicons name="chevron-forward" size={18} color="#A9B5AF" />}
     </View>
   );
   return onPress ? (
-    <Pressable onPress={onPress} style={({ pressed }) => pressed && { opacity: 0.7 }}>{content}</Pressable>
+    <Pressable onPress={onPress} style={({ pressed }) => pressed && { opacity: 0.6 }}>{content}</Pressable>
   ) : content;
 }
 
@@ -283,7 +288,7 @@ export function Avatar({ name, size = 44 }: { name?: string | null; size?: numbe
   const initials = (name ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || '?';
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ fontWeight: '800', color: colors.ink, fontSize: size * 0.38 }}>{initials}</Text>
+      <Text style={{ fontFamily: fonts.display, color: colors.green, fontSize: size * 0.4 }}>{initials}</Text>
     </View>
   );
 }
@@ -305,46 +310,47 @@ export function Empty({ icon, title, body }: { icon: IconName; title: string; bo
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
   body: { flex: 1, padding: space.lg, gap: space.md },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm },
-  backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line },
-  headerTitle: { fontSize: 24, fontFamily: fonts.serif, color: colors.ink, flexShrink: 1, letterSpacing: -0.3 },
-  scroll: { padding: space.lg, paddingTop: space.sm, gap: space.md, paddingBottom: 64 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.sm },
+  backBtn: { width: 40, height: 40, borderRadius: 14, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', ...shadow, shadowOpacity: 0.05 },
+  headerTitle: { fontSize: 26, fontFamily: fonts.display, color: colors.ink, flexShrink: 1, letterSpacing: -0.6 },
+  scroll: { padding: space.lg, paddingTop: space.sm, gap: 14, paddingBottom: 72 },
   mark: { backgroundColor: colors.paper, overflow: 'hidden' },
-  title: { fontSize: 34, lineHeight: 39, fontFamily: fonts.serif, color: colors.ink, letterSpacing: -0.6 },
+  title: { fontSize: 32, lineHeight: 36, fontFamily: fonts.display, color: colors.ink, letterSpacing: -0.9 },
   text: { fontSize: 16, lineHeight: 23, color: colors.ink },
-  headingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: space.sm },
-  heading: { fontSize: 22, fontFamily: fonts.serif, color: colors.ink, letterSpacing: -0.2 },
+  headingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: space.md },
+  heading: { fontSize: 19, fontFamily: fonts.display, color: colors.ink, letterSpacing: -0.3 },
   headingAction: { fontSize: 14, fontWeight: '700', color: colors.green },
-  errorBox: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', backgroundColor: colors.dangerSoft, padding: 12, borderRadius: radius.sm },
+  errorBox: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', backgroundColor: colors.dangerSoft, padding: 12, borderRadius: radius.md },
   error: { fontSize: 14, color: colors.danger, flex: 1, lineHeight: 20 },
-  label: { fontSize: 14, fontWeight: '600', color: colors.muted },
+  label: { fontSize: 13, fontWeight: '600', color: colors.muted, letterSpacing: 0.1 },
   hint: { fontSize: 13, color: colors.muted },
   input: {
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.card,
+    borderWidth: 1.5,
+    borderColor: colors.fill,
+    backgroundColor: colors.fill,
     borderRadius: radius.md,
     paddingHorizontal: space.md,
-    paddingVertical: 15,
+    paddingVertical: 14,
     fontSize: 17,
     color: colors.ink,
   },
-  button: { borderRadius: radius.md, paddingVertical: 16, alignItems: 'center', borderWidth: 1 },
-  buttonText: { fontSize: 16, fontWeight: '600', letterSpacing: 0.1 },
-  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.lg, gap: space.sm, borderWidth: 1, borderColor: colors.line, ...shadow },
-  row: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  inputFocus: { borderColor: colors.green, backgroundColor: colors.card },
+  button: { borderRadius: radius.pill, paddingVertical: 16, paddingHorizontal: 20, alignItems: 'center', borderWidth: 1 },
+  buttonText: { fontSize: 16, fontWeight: '700', letterSpacing: 0.1 },
+  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.lg, gap: 10, ...shadow },
+  row: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md, paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   rowLabel: { fontSize: 15, color: colors.muted, flexShrink: 1 },
-  rowValue: { fontSize: 15, color: colors.ink, fontWeight: '600', textAlign: 'right', flexShrink: 1 },
-  pill: { alignSelf: 'flex-start', borderRadius: 99, paddingHorizontal: 10, paddingVertical: 4 },
-  pillText: { fontSize: 12, fontWeight: '700' },
-  segmented: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  segment: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 9 },
+  rowValue: { fontSize: 15, color: colors.ink, fontWeight: '600', textAlign: 'right', flexShrink: 1, fontVariant: ['tabular-nums'] },
+  pill: { alignSelf: 'flex-start', borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5 },
+  pillText: { fontSize: 12, fontWeight: '700', letterSpacing: 0.1 },
+  segmented: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  segment: { borderWidth: 1.5, borderColor: colors.fill, backgroundColor: colors.fill, borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 10 },
   segmentOn: { backgroundColor: colors.green, borderColor: colors.green },
   segmentText: { fontSize: 14, fontWeight: '600', color: colors.ink },
   listItem: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
   listTitle: { fontSize: 16, fontWeight: '700', color: colors.ink },
   listSub: { fontSize: 13, color: colors.muted },
-  listRight: { fontSize: 16, fontWeight: '700', color: colors.ink },
-  track: { height: 6, borderRadius: 3, backgroundColor: colors.greenSoft, overflow: 'hidden' },
+  listRight: { fontSize: 16, fontFamily: fonts.displayMedium, color: colors.ink, fontVariant: ['tabular-nums'] },
+  track: { height: 8, borderRadius: 4, backgroundColor: colors.greenSoft, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 4, backgroundColor: colors.yellow },
 });

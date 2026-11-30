@@ -50,7 +50,7 @@ export default function Activity() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.paper }} edges={['top']}>
-      <PullScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 40 }} onRefresh={load}>
+      <PullScrollView contentContainerStyle={{ padding: space.lg, gap: 14, paddingBottom: 120 }} onRefresh={load}>
         <Title>Activity</Title>
         {profile?.member_no && <Text style={styles.sub}>Statement for member {profile.member_no}. This matches your account in Pesara’s books.</Text>}
         {entries.length === 0 && (

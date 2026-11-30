@@ -14,13 +14,23 @@ import { isOpen, useFinancing } from '@/lib/financing';
 import { formatKsh } from '@/lib/money';
 import { supabase } from '@/lib/supabase';
 import { PRODUCT_ICON, STATUS_LABEL, type MemberFee } from '@/lib/types';
-import { colors, space } from '@/theme';
+import { colors, fonts, shadow, space } from '@/theme';
 
 function QuickAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.quick, pressed && { opacity: 0.7 }]} accessibilityRole="button">
-      <IconCircle name={icon} size={52} />
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.quick, pressed && { transform: [{ scale: 0.95 }] }]} accessibilityRole="button">
+      <View style={styles.quickTile}><Ionicons name={icon} size={24} color={colors.green} /></View>
       <Text style={styles.quickLabel}>{label}</Text>
+    </Pressable>
+  );
+}
+
+// Field officer shortcuts: dark tiles so the work tools stand apart from the member's own money.
+function WorkTile({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.workTile, pressed && { transform: [{ scale: 0.95 }] }]}>
+      <Ionicons name={icon} size={22} color={colors.yellow} />
+      <Text style={styles.workLabel} numberOfLines={1}>{label}</Text>
     </Pressable>
   );
 }
@@ -61,7 +71,7 @@ export default function Home() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.paper }} edges={['top']}>
-      <PullScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 40 }} onRefresh={load}>
+      <PullScrollView contentContainerStyle={{ padding: space.lg, gap: 14, paddingBottom: 120 }} onRefresh={load}>
         <View style={styles.header}>
           <Avatar name={profile?.full_name ?? profile?.phone} />
           <View style={{ flex: 1 }}>
@@ -76,11 +86,12 @@ export default function Home() {
         </View>
 
         {(profile?.role === 'officer' || profile?.role === 'admin' || profile?.role === 'operations') && (
-          <Card style={{ backgroundColor: colors.greenSoft }}>
-            <ListItem icon="person-add-outline" title="Register a member" subtitle="Field officer: sign up a new member on this phone"
-              onPress={() => router.push('/officer/quick')} />
-            <ListItem icon="people-outline" title="People I registered" onPress={() => router.push('/officer')} />
-          </Card>
+          <View style={styles.workRow}>
+            <WorkTile icon="person-add" label="Register" onPress={() => router.push('/officer/quick')} />
+            <WorkTile icon="cart" label="Express" onPress={() => router.push('/officer/express')} />
+            <WorkTile icon="calendar" label="Repayments" onPress={() => router.push('/officer/repayments')} />
+            <WorkTile icon="people" label="My people" onPress={() => router.push('/officer')} />
+          </View>
         )}
 
         {profile?.status === 'pending_kyc' && (
@@ -178,14 +189,18 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 },
-  hello: { fontSize: 20, fontWeight: '800', color: colors.ink },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 2 },
+  hello: { fontSize: 24, fontFamily: fonts.display, color: colors.ink, letterSpacing: -0.6 },
   sub: { fontSize: 14, color: colors.muted },
-  adminBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.greenSoft, alignItems: 'center', justifyContent: 'center' },
-  quickRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 },
-  quick: { alignItems: 'center', gap: 6, width: 76 },
+  adminBtn: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', ...shadow },
+  quickRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
+  quick: { alignItems: 'center', gap: 8, flex: 1 },
+  quickTile: { width: '100%', aspectRatio: 1.15, maxHeight: 72, borderRadius: 20, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', ...shadow },
   quickLabel: { fontSize: 12, fontWeight: '700', color: colors.ink },
-  cardTitle: { fontSize: 18, fontWeight: '800', color: colors.ink },
+  workRow: { flexDirection: 'row', gap: 10 },
+  workTile: { flex: 1, backgroundColor: colors.green, borderRadius: 20, paddingVertical: 14, alignItems: 'center', gap: 6 },
+  workLabel: { fontSize: 12, fontWeight: '700', color: '#fff' },
+  cardTitle: { fontSize: 19, fontFamily: fonts.display, color: colors.ink, letterSpacing: -0.3 },
   cardBody: { fontSize: 15, color: colors.muted, lineHeight: 22 },
-  note: { backgroundColor: colors.yellowSoft, borderRadius: 12, padding: 12, gap: 2 },
+  note: { backgroundColor: colors.yellowSoft, borderRadius: 14, padding: 12, gap: 2 },
 });

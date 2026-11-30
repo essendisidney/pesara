@@ -15,7 +15,10 @@ export function BalanceCard({ summary, memberNo, onPay }: { summary: Summary; me
   const progress = summary.totalMinor ? summary.paidMinor / summary.totalMinor : 0;
 
   return (
-    <LinearGradient colors={[colors.green, colors.greenDeep]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.card}>
+    <LinearGradient colors={['#11504A', colors.green, colors.greenDeep]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.card}>
+      {/* The saffron ring from the Pesara P, drifting off the corner. */}
+      <View pointerEvents="none" style={styles.ring} />
+      <View pointerEvents="none" style={styles.ringSmall} />
       <View style={styles.top}>
         <Text style={styles.label}>You owe Pesara</Text>
         <Pressable onPress={() => setHidden(!hidden)} hitSlop={12} accessibilityLabel={hidden ? 'Show amounts' : 'Hide amounts'}>
@@ -48,12 +51,15 @@ export function BalanceCard({ summary, memberNo, onPay }: { summary: Summary; me
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.xl, padding: 22, gap: 14 },
+  card: { borderRadius: radius.xl, padding: 22, gap: 14, overflow: 'hidden' },
+  ring: { position: 'absolute', right: -70, top: -80, width: 220, height: 220, borderRadius: 110, borderWidth: 34, borderColor: 'rgba(255,181,48,0.16)' },
+  ringSmall: { position: 'absolute', right: 38, top: 92, width: 34, height: 34, borderRadius: 17, borderWidth: 6, borderColor: 'rgba(255,181,48,0.22)' },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  label: { color: 'rgba(255,255,255,0.8)', fontSize: 14, fontWeight: '600' },
-  amount: { color: '#fff', fontSize: 44, lineHeight: 50, fontFamily: fonts.serif, letterSpacing: -0.8 },
-  small: { color: 'rgba(255,255,255,0.75)', fontSize: 13 },
-  next: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: radius.md, padding: 12 },
-  nextAmount: { color: '#fff', fontSize: 22, fontFamily: fonts.serif, marginTop: 2 },
-  memberNo: { color: 'rgba(210,178,124,0.9)', fontSize: 14, fontFamily: fonts.serifItalic },
+  label: { color: 'rgba(255,255,255,0.72)', fontSize: 13, fontWeight: '600', letterSpacing: 0.2 },
+  amount: { color: '#fff', fontSize: 44, lineHeight: 50, fontFamily: fonts.display, letterSpacing: -1.4, fontVariant: ['tabular-nums'] },
+  small: { color: 'rgba(255,255,255,0.72)', fontSize: 13 },
+  next: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: 'rgba(255,255,255,0.09)', borderRadius: 20, padding: 14,
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
+  nextAmount: { color: '#fff', fontSize: 22, fontFamily: fonts.display, marginTop: 2, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  memberNo: { color: 'rgba(255,214,140,0.85)', fontSize: 13, fontFamily: fonts.displayMedium, letterSpacing: 0.4 },
 });
