@@ -58,12 +58,12 @@ FOOT = """</main>
     <div class="cols">
       <div>
         <a class="brand" href="index.html" style="margin-bottom:14px"><img src="logo.svg" alt="">PESARA</a>
-        <p>Shariah-compliant trade finance and savings for small businesses and savings groups. Starting in Kenya.</p>
+        <p>Shariah-compliant trade finance for small businesses and savings groups. Starting in Kenya.</p>
       </div>
       <div>
         <h4>Products</h4>
         <a href="how-it-works.html#duka">Duka Stock (Murabaha)</a>
-        <a href="how-it-works.html#savings">Savings and chamas</a>
+        <a href="how-it-works.html#savings">Chamas</a>
         <a href="how-it-works.html#qard">Qard Hasan</a>
         <a href="zakat.html">Zakat calculator</a>
       </div>
@@ -119,13 +119,13 @@ PAGES = {}
 
 # ------------------------------------------------------------------ home
 PAGES["index.html"] = ("Pesara | Shariah-compliant trade finance for small businesses",
-"Pesara helps shopkeepers, traders and savings groups restock and save on fixed, interest-free terms. Murabaha trade finance, Qard Hasan and savings, paid over M-Pesa. Starting in Kenya.",
+"Pesara helps shopkeepers, traders and savings groups restock on fixed, interest-free terms. Murabaha trade finance and Qard Hasan, paid over M-Pesa. Starting in Kenya.",
 """
 <div class="hero">
   <div class="wrap">
     <div>
       <div class="eyebrow">Islamic finance for everyday business</div>
-      <h1>Stock for your shop. Savings for your future. No interest.</h1>
+      <h1>Stock for your shop. A fixed price. No interest.</h1>
       <p class="lead">Pesara buys the stock your business needs and sells it to you at a price fixed on day one. Pay weekly over M-Pesa. The price never grows, even if you pay late.</p>
       <div class="actions">
         <a class="btn" href="{app}">Open the app</a>
@@ -165,7 +165,7 @@ PAGES["index.html"] = ("Pesara | Shariah-compliant trade finance for small busin
     <div class="grid4" style="margin-top:32px">
       <div class="card"><h3>Shop owners</h3><p class="muted">Neighbourhood shops (<i>dukas</i>) restocking flour, sugar, cooking oil and household goods.</p></div>
       <div class="card"><h3>Market traders</h3><p class="muted">Stall holders selling fresh produce, clothes and everyday goods in open markets.</p></div>
-      <div class="card"><h3>Riders</h3><p class="muted">Motorbike taxi (<i>boda boda</i>) and tuk-tuk riders building savings and a record.</p></div>
+      <div class="card"><h3>Riders</h3><p class="muted">Motorbike taxi (<i>boda boda</i>) and tuk-tuk riders building a record of paying on time.</p></div>
       <div class="card"><h3>Savings groups</h3><p class="muted">Members of <i>chamas</i>, the community savings groups that millions of Kenyans already trust.</p></div>
     </div>
   </div>
@@ -187,14 +187,14 @@ PAGES["index.html"] = ("Pesara | Shariah-compliant trade finance for small busin
         <a class="more" href="how-it-works.html#duka">How Duka Stock works</a>
       </div>
       <div class="card">
-        <span class="tag">Savings</span>
-        <h3>Savings and chamas</h3>
+        <span class="tag">Chamas</span>
+        <h3>Built around your chama</h3>
         <ul>
-          <li>Save small amounts every week</li>
-          <li>Every shilling is recorded in your name and shown in the app</li>
-          <li>Your saving record decides how much stock you can get</li>
+          <li>Your savings stay with your chama. Pesara never holds them</li>
+          <li>Your treasurer confirms your savings and your chama stands behind you</li>
+          <li>Pay on time and the stock you can order grows</li>
         </ul>
-        <a class="more" href="how-it-works.html#savings">How savings work</a>
+        <a class="more" href="how-it-works.html#savings">How it works with chamas</a>
       </div>
       <div class="card">
         <span class="tag">Qard Hasan</span>
@@ -238,7 +238,7 @@ PAGES["index.html"] = ("Pesara | Shariah-compliant trade finance for small busin
         <li>Double-entry books: every shilling recorded once, on both sides</li>
         <li>A permanent history that cannot be edited or deleted</li>
         <li>Personal data encrypted and never sold</li>
-        <li>Each member sees their own payments, savings and balance in the app</li>
+        <li>Each member sees their own payments and balance in the app</li>
       </ul>
     </div>
   </div>
@@ -264,8 +264,8 @@ PAGES["index.html"] = ("Pesara | Shariah-compliant trade finance for small busin
 """)
 
 # ------------------------------------------------------------------ how it works
-PAGES["how-it-works.html"] = ("How Pesara works | Murabaha, savings and Qard Hasan",
-"How Pesara's Duka Stock (Murabaha), savings and Qard Hasan work, step by step, with worked examples in Kenyan shillings.",
+PAGES["how-it-works.html"] = ("How Pesara works | Murabaha, chamas and Qard Hasan",
+"How Pesara's Duka Stock (Murabaha), chamas and Qard Hasan work, step by step, with worked examples in Kenyan shillings.",
 """
 <div class="page-hero">
   <div class="wrap narrow">
@@ -306,7 +306,7 @@ PAGES["how-it-works.html"] = ("How Pesara works | Murabaha, savings and Qard Has
           <li>Your supplier delivers and you confirm in the app.</li>
           <li>You pay weekly, every Friday by 6pm.</li>
         </ol>
-        <p class="note small" style="margin-top:24px">You can get stock worth up to 5 times your savings. Your chama or another guarantor stands behind you.</p>
+        <p class="note small" style="margin-top:24px">You can get stock worth up to 5 times your chama savings, starting at KSh 5,000 and growing as you pay on time. Your chama stands behind you.</p>
       </div>
       <div class="card">
         <h3>Example: Mary's 30-day restock</h3>
@@ -328,17 +328,17 @@ PAGES["how-it-works.html"] = ("How Pesara works | Murabaha, savings and Qard Has
 <section id="savings">
   <div class="wrap grid2">
     <div>
-      <div class="eyebrow">Savings and chamas</div>
-      <h2>Save a little every week, and see every shilling</h2>
-      <p class="muted">Pay your savings over M-Pesa into Pesara's bank account, or hand them to a field officer who sends them in the same day. Each amount is recorded in your name and shown in the app.</p>
+      <div class="eyebrow">Chamas</div>
+      <h2>Your savings stay with your chama</h2>
+      <p class="muted">Pesara is a trade finance company. We do not take or hold savings. Keep saving with your chama, or with a licensed bank or SACCO. Your treasurer confirms how much you have saved, and that, with your record of paying on time, decides how much stock you can get.</p>
     </div>
     <div class="card">
       <ul>
-        <li>Your savings balance is always visible in the app</li>
-        <li>Chamas keep one clear record every member can see</li>
-        <li>Roles for chair, treasurer and secretary</li>
+        <li>Your chama keeps your savings, as it always has</li>
+        <li>Your treasurer confirms your savings figure and gets an SMS each time it is recorded</li>
+        <li>Your chama stands behind your Duka Stock</li>
         <li>Group Book for chamas that want a printed record</li>
-        <li>Your saving record decides how much Duka Stock or Qard Hasan you can get</li>
+        <li>Each order paid on time raises your next limit</li>
       </ul>
     </div>
   </div>
@@ -352,12 +352,12 @@ PAGES["how-it-works.html"] = ("How Pesara works | Murabaha, savings and Qard Has
     <div class="grid2" style="margin-top:32px">
       <div>
         <ol class="flow">
-          <li>Show 3 months of saving.</li>
+          <li>Show 3 months of saving with your chama, confirmed by the treasurer.</li>
           <li>Name two guarantors: your chama treasurer and a member of your household.</li>
           <li>Pay the flat processing fee upfront. It is the same for every amount.</li>
           <li>Receive the money and pay it back in 12 weekly payments.</li>
         </ol>
-        <p class="note small" style="margin-top:24px">You can ask for up to 5 times your savings. KSh 4,000 saved qualifies for up to KSh 20,000.</p>
+        <p class="note small" style="margin-top:24px">You can ask for up to 5 times your chama savings, as confirmed by your treasurer. KSh 4,000 saved qualifies for up to KSh 20,000.</p>
       </div>
       <div class="card">
         <h3>Example: KSh 20,000 over 12 weeks</h3>
@@ -515,7 +515,7 @@ PAGES["fees.html"] = ("Fees and pricing | Pesara",
         <tr><td>30 days</td><td class="num">12%</td><td class="num">4 weekly</td></tr>
       </table></div>
       <p class="muted small" style="margin-top:12px">The markup is worked out on the amount we finance: the stock cost minus your deposit. Example: KSh 15,000 of stock on 30 days is a KSh 2,250 deposit and KSh 1,000 fee today, then 4 weekly payments of KSh 3,570.</p>
-      <p class="muted small">Members with savings and a clean record can order on the spot with a field officer (Duka Stock Express): up to 5 times their savings, KSh 15,000 on a first order, rising to KSh 50,000 as orders are paid off.</p>
+      <p class="muted small">Members with a clean record can order on the spot with a field officer (Duka Stock Express): up to 5 times their chama savings, KSh 5,000 on a first order, rising to KSh 50,000 as orders are paid off.</p>
     </div>
     <div class="card">
       <h3>Processing fee by amount financed</h3>
@@ -603,8 +603,8 @@ FAQ = [
     ("What is the monthly maintenance fee?", "KSh 200 a month from every member, including each chama member, from the month you join. It pays for your account, records, SMS receipts and field officer visits. It is the same for everyone and never grows with what you owe. If you miss a month it simply adds up, with no penalty."),
     ("Why do I pay a processing fee?", "It covers the real work: a credit check, paperwork, a field visit and running your payments. It is paid upfront and never taken out of your stock or money."),
     ("Where do I send money?", "Only to Pesara Limited's account at KCB Bank, over M-Pesa. The app shows the exact steps. Never send Pesara money to a person's own phone number."),
-    ("Can I see my savings?", "Yes. Every amount you save is recorded in your name and shown in the app, with the M-Pesa code it came from."),
-    ("How much stock can I get?", "Up to 5 times your savings. For example, KSh 2,000 saved qualifies for up to KSh 10,000."),
+    ("Does Pesara keep my savings?", "No. Pesara is a trade finance company and does not take or hold savings. Keep your savings with your chama or a licensed bank or SACCO. If you saved with Pesara before, we are returning it to your M-Pesa."),
+    ("How much stock can I get?", "Up to 5 times your chama savings, as confirmed by your treasurer. Your first order can be up to KSh 5,000, then KSh 15,000, KSh 30,000 and KSh 50,000 as you pay orders off on time."),
     ("Who can be a guarantor?", "For Duka Stock, your chama or another guarantor we agree with you. For Qard Hasan, your chama treasurer and a member of your household."),
     ("When are payments due?", "Every Friday by 6pm, over M-Pesa. The app reminds you by SMS."),
     ("Who do you pay for my stock?", "We pay your supplier directly. The money never passes through your hands, and your supplier knows the stock is coming."),
@@ -613,7 +613,7 @@ FAQ = [
 ]
 
 PAGES["faq.html"] = ("Questions about Pesara",
-"Answers to common questions about Pesara: Shariah compliance, Duka Stock markup, late payments, fees, savings, guarantors and data.",
+"Answers to common questions about Pesara: Shariah compliance, Duka Stock markup, late payments, fees, chamas, guarantors and data.",
 """
 <div class="page-hero">
   <div class="wrap narrow">
@@ -629,7 +629,7 @@ PAGES["faq.html"] = ("Questions about Pesara",
 
 # ------------------------------------------------------------------ about
 PAGES["about.html"] = ("About Pesara",
-"Pesara Limited is a Kenyan company building Shariah-compliant trade finance and savings tools for small businesses and savings groups. Founded by Sidney Essendi.",
+"Pesara Limited is a Kenyan company building Shariah-compliant trade finance for small businesses and savings groups. Founded by Sidney Essendi.",
 """
 <div class="page-hero">
   <div class="wrap narrow">
@@ -760,7 +760,7 @@ PAGES["privacy.html"] = ("Privacy notice | Pesara",
       <li>Your name, phone number and, if you choose, a PIN or fingerprint unlock on your own device</li>
       <li>Your national ID details and a photo, to confirm who you are</li>
       <li>Details of your business or work, such as your shop, stall, vehicle or chama</li>
-      <li>Your payments, savings and M-Pesa transaction codes</li>
+      <li>Your payments, the chama savings figure your treasurer confirms, and M-Pesa transaction codes</li>
       <li>For partners: the details you send us through our contact form</li>
     </ul>
     <h2>Why we use it</h2>

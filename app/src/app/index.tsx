@@ -11,7 +11,7 @@ export default function Welcome() {
       <View style={{ flex: 1, justifyContent: 'center', gap: 18 }}>
         <Mark size={84} />
         <Text style={{ color: '#D2B27C', fontWeight: '600', letterSpacing: 5, fontSize: 13 }}>PESARA</Text>
-        <Title light>Stock for your shop. Savings for your future. No interest.</Title>
+        <Title light>Stock for your shop. A fixed price. No interest.</Title>
         <Body light>Pesara buys the stock you need and sells it to you at a price fixed on day one. Pay weekly over M-Pesa.</Body>
       </View>
       <Button label="Get started" variant="accent" onPress={() => router.push('/sign-in')} />

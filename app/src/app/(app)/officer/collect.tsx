@@ -14,7 +14,7 @@ const REGISTRATION = REGISTRATION_MINOR;
 const PASSBOOK = PASSBOOK_MINOR;
 
 type Person = { member_id: string | null; full_name: string | null; phone: string; starter_pack: string; has_passbook: boolean; savings_minor: number; maintenance_due_months: number };
-type Pick = { registration: boolean; passbook: boolean; savings: string; months: string };
+type Pick = { registration: boolean; passbook: boolean; months: string };
 type Payment = { ref: string; amount: string; paid_to: 'kcb' | 'gab' };
 const EMPTY_PAYMENT: Payment = { ref: '', amount: '', paid_to: 'kcb' };
 type Remittance = { id: string; mpesa_ref: string; amount_minor: number; status: string; submitted_at: string; review_note: string | null };
@@ -54,12 +54,12 @@ export default function Collect() {
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  const pick = (id: string) => picks[id] ?? { registration: false, passbook: false, savings: '', months: '' };
+  const pick = (id: string) => picks[id] ?? { registration: false, passbook: false, months: '' };
   const setPick = (id: string, patch: Partial<Pick>) => setPicks((all) => ({ ...all, [id]: { ...pick(id), ...patch } }));
   const lineTotal = (id: string) => {
     const x = pick(id);
     const months = /^\d{1,2}$/.test(x.months.trim()) ? Number(x.months) : 0;
-    return (x.registration ? REGISTRATION : 0) + (x.passbook ? PASSBOOK : 0) + months * MAINTENANCE_MINOR + (shillingsToMinor(x.savings || '0') ?? 0);
+    return (x.registration ? REGISTRATION : 0) + (x.passbook ? PASSBOOK : 0) + months * MAINTENANCE_MINOR;
   };
   const total = (people ?? []).reduce((s, p) => s + lineTotal(keyOf(p)), 0);
   const sentMinor = payments.reduce((sum, x) => sum + (shillingsToMinor(x.amount || '0') ?? 0), 0);
@@ -71,7 +71,7 @@ export default function Collect() {
       const x = pick(keyOf(p));
       const who = p.member_id ? { member_id: p.member_id } : { phone: p.phone };
       const months = /^\d{1,2}$/.test(x.months.trim()) ? Number(x.months) : 0;
-      return { ...who, registration: x.registration, passbook: x.passbook, maintenance_months: months, savings_minor: shillingsToMinor(x.savings || '0') ?? 0 };
+      return { ...who, registration: x.registration, passbook: x.passbook, maintenance_months: months };
     });
     if (lines.length === 0) return setError('Tick what each member paid.');
     const pays = payments.map((x) => ({ mpesa_ref: x.ref.replace(/\s/g, '').toUpperCase(), amount_minor: shillingsToMinor(x.amount || '0') ?? 0, paid_to: x.paid_to }));
@@ -91,7 +91,7 @@ export default function Collect() {
 
   return (
     <ScrollScreen title="Send collections">
-      <Body muted>Send the money you collected to Pesara's KCB account (Paybill 522522, Account 1358798931), ideally in one M-Pesa payment. Then tick what each member paid and enter the M-Pesa code. If the money went in several payments, add each one.</Body>
+      <Body muted>Send the money you collected to Pesara's KCB account (Paybill 522522, Account 1358798931), ideally in one M-Pesa payment. Then tick what each member paid and enter the M-Pesa code. Pesara does not take savings: members keep them with their chama. If the money went in several payments, add each one.</Body>
       {people.length === 0 && <Body muted>Register members first with Register a member. Only people you registered appear here.</Body>}
       {people.map((p) => {
         const k = keyOf(p);
@@ -109,8 +109,6 @@ export default function Collect() {
               onPress={() => setPick(k, { passbook: !x.passbook })} />
             <Field label={`Maintenance: months paid (KSh 200 each)${p.maintenance_due_months > 0 ? ` · ${p.maintenance_due_months} due` : ''}`} value={x.months}
               onChangeText={(v) => setPick(k, { months: v })} keyboardType="number-pad" placeholder={p.maintenance_due_months > 0 ? String(p.maintenance_due_months) : 'e.g. 1'} />
-            <Field label={`Savings (KSh)${p.savings_minor > 0 ? ` · saved so far ${formatKsh(p.savings_minor)}` : ''}`} value={x.savings}
-              onChangeText={(v) => setPick(k, { savings: v })} keyboardType="number-pad" placeholder="e.g. 400" />
           </Card>
         );
       })}

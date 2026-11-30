@@ -58,7 +58,7 @@ export function OverviewPanel() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <Stat label="KCB account (per books)" value={formatKsh(o.kcb_minor)} />
         {Number(o.gab_minor) > 0 && <Stat label="Still in the old GAB account" value={formatKsh(o.gab_minor)} note="Collected before the move to KCB" />}
-        <Stat label="Member savings held" value={formatKsh(o.savings_minor)} note="Owed back to members" />
+        <Stat label="Old savings to refund" value={formatKsh(o.savings_minor)} note="Pesara no longer holds savings" />
         <Stat label="Income so far" value={formatKsh(income)} />
         <Stat label="Stock still to be paid back" value={formatKsh(o.stock_outstanding_minor)} note={`${o.stock_open} open orders`} />
       </View>

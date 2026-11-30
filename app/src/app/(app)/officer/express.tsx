@@ -19,7 +19,8 @@ type Order = {
 type Found = {
   member_id: string; full_name: string | null; phone: string; status: string; is_self: boolean;
   duka: { name: string; town: string; main_supplier: string | null } | null;
-  express: { limit_minor: number; savings_minor: number; orders_completed: number; hold: string | null };
+  express: { limit_minor: number; savings_minor: number; orders_completed: number; cap_minor: number; hold: string | null };
+  chama: { chama_name: string; treasurer_name: string; treasurer_phone: string; amount_minor: number; checked_at: string } | null;
   savings: { balance_minor: number; locked_minor: number; available_minor: number; pending_withdrawal_minor: number };
   guarantor: { full_name: string; phone: string } | null;
   order: Order | null;
@@ -44,7 +45,11 @@ export default function Express() {
   const [gPhone, setGPhone] = useState('');
   const [code, setCode] = useState('');
   const [amount, setAmount] = useState('');
-  const [withdraw, setWithdraw] = useState('');
+  const [cSav, setCSav] = useState('');
+  const [cName, setCName] = useState('');
+  const [tName, setTName] = useState('');
+  const [tPhone, setTPhone] = useState('');
+  const [showChama, setShowChama] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
   const setItem = (i: number, patch: Partial<Item>) => setItems((all) => all.map((x, j) => (j === i ? { ...x, ...patch } : x)));
@@ -68,6 +73,9 @@ export default function Express() {
       setGName(f.guarantor?.full_name ?? '');
       setGPhone(f.guarantor ? formatKenyanPhone(f.guarantor.phone) : '');
       setCode(''); setAmount('');
+      setCName(f.chama?.chama_name ?? ''); setTName(f.chama?.treasurer_name ?? '');
+      setTPhone(f.chama ? formatKenyanPhone(f.chama.treasurer_phone) : ''); setCSav('');
+      setShowChama(!f.chama);
     }
   }
   const refresh = () => found && find(found.phone);
@@ -117,36 +125,41 @@ export default function Express() {
     refresh();
   }
 
-  async function payFromSavings(o: Order) {
-    setError(null); setBusy(true);
-    const { error: e } = await supabase.rpc('pay_upfront_from_savings', { p_fee: o.upfront!.id });
+  async function recordChama() {
+    if (!found) return;
+    setError(null); setMsg(null);
+    const amt = shillingsToMinor(cSav || '');
+    if (amt == null) return setError('Enter her chama savings in whole shillings.');
+    const tp = normalizeKenyanPhone(tPhone);
+    if (!tp) return setError('Enter the treasurer\'s phone number.');
+    setBusy(true);
+    const { error: e } = await supabase.rpc('record_chama_savings', {
+      p_member: found.member_id, p_amount_minor: amt, p_chama: cName, p_treasurer_name: tName, p_treasurer_phone: tp,
+    });
     setBusy(false);
     if (e) return setError(friendlyError(e));
+    setMsg('Recorded. The treasurer gets an SMS to confirm it.');
     refresh();
   }
 
-  async function requestWithdrawal() {
+  async function requestRefund(amt: number) {
     if (!found) return;
-    setError(null); setMsg(null);
-    const amt = shillingsToMinor(withdraw || '0') ?? 0;
-    if (amt <= 0) return setError('Enter the amount to withdraw.');
-    setBusy(true);
+    setError(null); setMsg(null); setBusy(true);
     const { error: e } = await supabase.rpc('request_savings_withdrawal', { p_member: found.member_id, p_amount_minor: amt });
     setBusy(false);
     if (e) return setError(friendlyError(e));
-    setWithdraw('');
-    setMsg(`Sent to finance: ${formatKsh(amt)} to ${formatKenyanPhone(found.phone)}. The member gets an SMS when it is paid.`);
+    setMsg(`Sent to finance: refund ${formatKsh(amt)} to ${formatKenyanPhone(found.phone)}. The member gets an SMS when it is paid.`);
     refresh();
   }
 
   const o = found?.order ?? null;
   const sv = found?.savings;
-  const freeSavings = sv ? Math.max(sv.available_minor - sv.pending_withdrawal_minor, 0) : 0;
+  const refundable = sv ? Math.max(sv.balance_minor - sv.pending_withdrawal_minor, 0) : 0;
   const weekly = o ? Math.ceil(o.sale_price_minor / 100 / o.instalment_count) * 100 : 0;
 
   return (
     <ScrollScreen title="Duka Stock Express">
-      <Body muted>Pesara buys the stock and pays the wholesaler directly. The member pays a 15% deposit and the processing fee now, then weekly. The price is fixed today and nothing is added for paying late.</Body>
+      <Body muted>Pesara buys the stock and pays the wholesaler directly. Limits come from her chama savings (treasurer confirmed, 5 times) and how many orders she has paid off. The member pays a 15% deposit and the processing fee now, then weekly. The price is fixed today and nothing is added for paying late.</Body>
       <Card>
         <Field label="Member's phone number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="0712 345 678"
           onSubmitEditing={() => find()} />
@@ -158,10 +171,23 @@ export default function Express() {
         <Card>
           <Heading>{found.full_name ?? formatKenyanPhone(found.phone)}</Heading>
           {found.duka && <Body muted>{`${found.duka.name} · ${found.duka.town}`}</Body>}
-          <Row label="Savings" value={formatKsh(found.express.savings_minor)} />
-          {sv && sv.locked_minor > 0 && <Row label="Held as security for the open order" value={formatKsh(sv.locked_minor)} />}
-          {sv && sv.pending_withdrawal_minor > 0 && <Row label="Withdrawal waiting for finance" value={formatKsh(sv.pending_withdrawal_minor)} />}
+          {found.chama ? (
+            <Row label={`Chama savings (${found.chama.chama_name}, ${formatDate(found.chama.checked_at)})`} value={formatKsh(found.chama.amount_minor)} />
+          ) : <Row label="Chama savings" value="Not recorded yet" />}
+          <Row label="Cap from repayment record" value={formatKsh(found.express.cap_minor)} />
           <Row label="Orders paid off" value={String(found.express.orders_completed)} />
+          {!showChama && <Button label="Update chama savings" variant="ghost" onPress={() => setShowChama(true)} />}
+          {showChama && (
+            <View style={{ gap: 10 }}>
+              <Body muted>Ask her chama treasurer how much she has saved in the chama. The money stays with the chama; Pesara only records the figure and the treasurer gets an SMS to confirm it.</Body>
+              <Field label="Her chama savings (KSh)" value={cSav} onChangeText={setCSav} keyboardType="number-pad" />
+              <Field label="Chama name" value={cName} onChangeText={setCName} />
+              <Field label="Treasurer: full name" value={tName} onChangeText={setTName} />
+              <Field label="Treasurer: phone" value={tPhone} onChangeText={setTPhone} keyboardType="phone-pad" />
+              <Button label="Record chama savings" variant="accent" onPress={recordChama} loading={busy} />
+            </View>
+          )}
+          {msg && <Text style={{ color: colors.good, fontWeight: '700' }}>{msg}</Text>}
           {found.express.hold ? (
             <Pill label={found.express.hold} tone="warn" />
           ) : (
@@ -230,12 +256,6 @@ export default function Express() {
               <Body>{`The member pays ${formatKsh(o.upfront.amount_minor)} (deposit and fee) to ${PAY_TO}. Enter the M-Pesa code from their message.`}</Body>
               <Field label="M-Pesa code" value={code} onChangeText={setCode} autoCapitalize="characters" placeholder="e.g. UKU754JAHB" maxLength={12} />
               <Button label="Send for checking" variant="accent" onPress={() => sendPayment(o, true)} loading={busy} />
-              {freeSavings >= o.upfront.amount_minor && (
-                <>
-                  <Body muted>{`Or, if the member agrees, pay it from her savings above the security (${formatKsh(freeSavings)} free).`}</Body>
-                  <Button label={`Pay ${formatKsh(o.upfront.amount_minor)} from savings`} variant="ghost" onPress={() => payFromSavings(o)} loading={busy} />
-                </>
-              )}
             </>
           )}
           {o.status === 'accepted' && o.upfront?.checking && <Pill label="Upfront payment waiting for finance to confirm in KCB" tone="warn" />}
@@ -257,13 +277,11 @@ export default function Express() {
           {error && <ErrorText>{error}</ErrorText>}
         </Card>
       )}
-      {found && sv && freeSavings > 0 && (
+      {found && sv && refundable > 0 && (
         <Card>
-          <Heading>Withdraw savings</Heading>
-          <Body muted>{`${formatKsh(freeSavings)} can be withdrawn${sv.locked_minor > 0 ? `. ${formatKsh(sv.locked_minor)} stays as security until the order is paid off` : ''}. Finance sends it to the member's M-Pesa.`}</Body>
-          <Field label="Amount (KSh)" value={withdraw} onChangeText={setWithdraw} keyboardType="number-pad" />
-          <Button label="Ask finance to pay out" variant="ghost" onPress={requestWithdrawal} loading={busy} />
-          {msg && <Text style={{ color: colors.good, fontWeight: '700' }}>{msg}</Text>}
+          <Heading>Refund old savings</Heading>
+          <Body muted>{`Pesara no longer holds savings. This member has ${formatKsh(refundable)} from before, which goes back to her M-Pesa.`}</Body>
+          <Button label={`Ask finance to refund ${formatKsh(refundable)}`} variant="ghost" onPress={() => requestRefund(refundable)} loading={busy} />
         </Card>
       )}
       {error && !found && <ErrorText>{error}</ErrorText>}

@@ -107,7 +107,7 @@ export default function RegisterMember() {
       {step === 'pay' && (
         <>
           <Heading>Registration fee</Heading>
-          <Body muted>Either the member pays KSh 600 from their own phone below, or you collect the registration, Passbook and savings and send them together later under Send collections.</Body>
+          <Body muted>Either the member pays KSh 600 from their own phone below, or you collect the registration and Passbook and send them together later under Send collections.</Body>
           {fee ? <FeeCard fee={fee} client={member} onPaid={loadFee} /> : <Body muted>Loading…</Body>}
           <Button label={fee?.status === 'due' ? 'Finish (I collected it, or they will pay later)' : 'Finish'} variant={fee?.status === 'due' ? 'ghost' : 'primary'} onPress={finish} />
         </>

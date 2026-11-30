@@ -44,6 +44,9 @@ const newUser = async (phone) => (await db.query(`insert into auth.users(phone) 
 const admin = await newUser('254722210711');
 // The rules below are for ordinary admins; the owner override is tested at the end.
 await service(`delete from owner_phones`);
+// Earlier checks use the old savings lines; the no-savings rule is tested at the end.
+const defCap = (await service(`select first_cap_minor c from express_settings`)).rows[0].c;
+await service(`update express_settings set accept_savings = true`);
 const wanjiku = await newUser('254700000001');
 const otieno = await newUser('254700000002');
 (await one(admin, `select role, status from profiles where id='${admin}'`)).role === 'admin' ? pass('admin number becomes admin') : fail('admin role');
@@ -489,10 +492,13 @@ await service(`select open_member_account('${ex}')`);
 await as(ex, `select save_duka('Halima Duka','General shop','Nairobi','Eastleigh',3,800000,null,'Bidco')`);
 await service(`update member_fees set status='waived' where member_id='${ex}' and kind='maintenance'`);
 const f0 = (await one(mary, `select officer_find_member('0711700001') m`)).m;
-f0.member_id === ex && f0.express.hold?.includes('Not enough savings') ? pass('express: no savings, no limit') : fail('express no savings ' + JSON.stringify(f0));
-await service(`insert into savings_deposits (member_id, amount_minor, reference) values ('${ex}', 300000, 'TEST')`);
+f0.member_id === ex && f0.express.hold?.includes('chama savings') ? pass('express: no chama savings record, no limit') : fail('express no savings ' + JSON.stringify(f0));
+Number(defCap) === 500000 ? pass('express: first orders capped at KSh 5,000 by default') : fail('default cap ' + defCap);
+await service(`update express_settings set first_cap_minor = 1500000`);
+await as(mary, `select record_chama_savings('${ex}', 300000, 'Eastleigh Wamama', 'Asha Treasurer', '254711700008')`);
+(await service(`select count(*)::int n from sms_outbox where source_type='chama_savings_check' and phone='254711700008'`)).rows[0].n === 1 ? pass('express: the treasurer gets an SMS to confirm the chama savings') : fail('treasurer sms');
 const f1 = (await one(mary, `select officer_find_member('254711700001') m`)).m;
-f1.express.limit_minor === 1500000 && f1.express.hold === null ? pass('express: KSh 3,000 savings gives a KSh 15,000 first-order limit') : fail('express limit ' + JSON.stringify(f1.express));
+f1.express.limit_minor === 1500000 && f1.express.hold === null ? pass('express: KSh 3,000 chama savings gives a KSh 15,000 limit') : fail('express limit ' + JSON.stringify(f1.express));
 const xitems = (sh) => `'[{"name":"Unga","qty":1,"unit_cost_minor":${sh * 100}}]'::jsonb`;
 const gx = `'{"full_name":"Chama Mwenyekiti","phone":"254711700009"}'::jsonb`;
 await denied(mary, `select officer_express_order('${ex}','Bidco Eastleigh','Till 555555',${xitems(16000)},'duka_30',${gx})`, 'express: order above the limit refused', 'limit');
@@ -524,42 +530,33 @@ await service(`delete from member_fees where member_id='${late}' and kind='maint
 await service(`insert into member_fees (member_id, kind, amount_minor, period, breakdown) values ('${late}','maintenance',20000,(date_trunc('month', current_date) - interval '1 month')::date,'[]'::jsonb)`);
 (await one(late, `select member_hold_reason('${late}') h`)).h?.includes('maintenance') ? pass('freeze: unpaid maintenance blocks new orders (no extra charge)') : fail('freeze maint');
 
-// ---------- savings options (lock, withdraw, pay upfront, apply on default)
+// ---------- no savings held by Pesara
 const sp = async (m) => (await one(mary, `select savings_position('${m}') p`)).p;
-let pos = await sp(ex);
-pos.balance_minor === 300000 && pos.locked_minor === 300000 && pos.available_minor === 0 ? pass('savings: KSh 3,000 locked as security for the KSh 15,000 order') : fail('lock ' + JSON.stringify(pos));
-await denied(mary, `select request_savings_withdrawal('${ex}', 10000)`, 'savings: cannot withdraw the security while the order is open', 'security');
-await service(`insert into savings_deposits (member_id, amount_minor, reference) values ('${ex}', 200000, 'TEST2')`);
-const wd = (await one(mary, `select request_savings_withdrawal('${ex}', 50000) id`)).id;
-await denied(mary, `select decide_savings_withdrawal('${wd}', true, 'KCBPAY0001')`, 'savings: officers cannot pay out', 'finance');
-await as(admin2, `select decide_savings_withdrawal('${wd}', true, 'KCBPAY0001')`);
-pos = await sp(ex);
-pos.balance_minor === 450000 && pos.available_minor === 150000 ? pass('savings: option A, KSh 500 above the security paid out') : fail('withdraw ' + JSON.stringify(pos));
-await denied(admin2, `select apply_savings_to_debt('${xo}')`, 'savings: not applied until 3 weeks overdue', '3 weeks');
-await service(`update stock_instalments set due_date = current_date - 25 where request_id='${xo}' and seq=1`);
-const applied = Number((await one(admin2, `select apply_savings_to_debt('${xo}') a`)).a);
-const xo2 = (await service(`select paid_minor from stock_requests where id='${xo}'`)).rows[0];
-pos = await sp(ex);
-applied === 450000 && Number(xo2.paid_minor) === 450000 && pos.balance_minor === 0 ? pass('savings: on default only what is owed is taken (KSh 4,500 of KSh 14,280)') : fail('default ' + applied + JSON.stringify(xo2) + JSON.stringify(pos));
+await service(`update express_settings set accept_savings = false`);
+await denied(mary, `select submit_collection('[{"mpesa_ref":"NOSAV12345","amount_minor":40000}]'::jsonb, '[{"member_id":"${gw}","savings_minor":40000}]'::jsonb)`, 'no savings: collections cannot include savings', 'does not take savings');
+const legacy = (await sp(rosaita)).balance_minor;
+legacy > 0 && (await sp(rosaita)).locked_minor === 0 ? pass('no savings: old balances are not locked') : fail('legacy ' + legacy);
+const rfw = (await one(mary, `select request_savings_withdrawal('${rosaita}', ${legacy}) id`)).id;
+await as(admin2, `select decide_savings_withdrawal('${rfw}', true, 'REFUND0001')`);
+(await sp(rosaita)).balance_minor === 0 ? pass('no savings: old balance refunded in full') : fail('refund');
+await denied(mary, `select pay_upfront_from_savings(gen_random_uuid())`, 'no savings: cannot pay orders from savings');
+await denied(admin2, `select apply_savings_to_debt('${xo}')`, 'no savings: nothing applied on default');
 
 const ex2 = await newUser('254711700003');
 await service(`update profiles set status='active', full_name='Zawadi Saver' where id='${ex2}'`);
 await service(`select open_member_account('${ex2}')`);
 await as(ex2, `select save_duka('Zawadi Duka','General shop','Nairobi','Pumwani',2,600000,null,null)`);
 await service(`update member_fees set status='waived' where member_id='${ex2}' and kind='maintenance'`);
-await service(`insert into savings_deposits (member_id, amount_minor, reference) values ('${ex2}', 1000000, 'TEST3')`);
+await as(mary, `select record_chama_savings('${ex2}', 1000000, 'Pumwani Group', 'Halima Treasurer', '254711700007')`);
 const yo = (await one(mary, `select officer_express_order('${ex2}','Bidco Pumwani','Till 777777',${xitems(15000)},'duka_30',${gx}) id`)).id;
 await as(mary, `select officer_accept_express('${yo}')`);
 const yfee = (await service(`select id from member_fees where request_id='${yo}' and kind='upfront'`)).rows[0].id;
-await as(mary, `select pay_upfront_from_savings('${yfee}')`);
-pos = await sp(ex2);
-(await service(`select status, method from member_fees where id='${yfee}'`)).rows[0].method === 'savings' && pos.balance_minor === 675000 && pos.locked_minor === 300000
-  ? pass('savings: option C, upfront KSh 3,250 paid from savings above the security') : fail('upfront savings ' + JSON.stringify(pos));
+const yc = (await one(mary, `select officer_submit_claim('${ex2}','${yfee}',null,325000,'EXP7654321') id`)).id;
+await as(admin2, `select review_payment_claim('${yc}', true, null)`);
 await as(admin2, `select mark_supplier_paid('${yo}','BANKREF002')`);
 await as(admin2, `select record_stock_payment('${yo}', 1428000, 'FULLPAY001', 'bank')`);
-(await service(`select count(*)::int n from sms_outbox where source_type='order_completed' and source_id='${yo}'`)).rows[0].n === 1 ? pass('savings: paid-off order sends the three choices by SMS') : fail('completed sms');
-pos = await sp(ex2);
-pos.locked_minor === 0 && pos.available_minor === 675000 ? pass('savings: security unlocks when the order is paid off') : fail('unlock ' + JSON.stringify(pos));
+(await service(`select count(*)::int n from sms_outbox where source_type='order_completed' and source_id='${yo}'`)).rows[0].n === 1 ? pass('paid-off order sends an SMS') : fail('completed sms');
+(await one(mary, `select officer_find_member('0711700003') m`)).m.express.cap_minor === 1500000 ? pass('express: after one order paid off the cap rises to KSh 15,000') : fail('cap rise');
 const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coalesce(sum(credit_minor),0)::bigint c from journal_lines`)).rows[0];
 tb.d === tb.c ? pass('books still balance') : fail('trial balance ' + JSON.stringify(tb));
 
