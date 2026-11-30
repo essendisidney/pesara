@@ -367,5 +367,18 @@ const ff = (await service(`select count(*)::int n from member_fees where member_
 const fsav = (await service(`select coalesce(sum(amount_minor),0)::int s from savings_deposits where member_id='${fat}'`)).rows[0].s;
 ff === 2 && fsav === 40000 ? pass('and her registration, Passbook and KSh 400 savings are already there') : fail('quick fees ' + ff + ' ' + fsav);
 
+// ---------- pasting bank SMS confirms matching collections automatically
+const qc2 = (await one(mary, `select submit_collection('[{"mpesa_ref":"QWE333DDDD","amount_minor":60000,"paid_to":"kcb"},{"mpesa_ref":"QWE333EEEE","amount_minor":10000,"paid_to":"gab"}]'::jsonb,
+  '[{"member_id":"${gw}","savings_minor":70000}]'::jsonb) id`)).id;
+await denied(mary, `select admin_add_receipts('[]'::jsonb)`, 'officers cannot add bank receipts', 'Admins only');
+let ar = (await one(admin, `select admin_add_receipts('[{"mpesa_ref":"QWE333DDDD","amount_minor":60000,"account":"kcb"}]'::jsonb) v`)).v;
+ar.added === 1 && ar.collections_confirmed === 0 ? pass('one of two payments seen: collection stays for checking') : fail('partial ' + JSON.stringify(ar));
+ar = (await one(admin, `select admin_add_receipts('[{"mpesa_ref":"QWE333EEEE","amount_minor":10000,"account":"kcb"}]'::jsonb) v`)).v;
+ar.collections_confirmed === 0 ? pass('wrong account (KCB vs GAB) does not match') : fail('account mismatch ' + JSON.stringify(ar));
+await service(`delete from bank_receipts where mpesa_ref='QWE333EEEE'`);
+ar = (await one(admin, `select admin_add_receipts('[{"mpesa_ref":"QWE333EEEE","amount_minor":10000,"account":"gab"},{"mpesa_ref":"QWE333DDDD","amount_minor":60000,"account":"kcb"}]'::jsonb) v`)).v;
+ar.collections_confirmed === 1 && ar.already_had === 1 ? pass('all payments matched: collection confirmed automatically') : fail('match ' + JSON.stringify(ar));
+(await service(`select status from remittances where id='${qc2}'`)).rows[0].status === 'confirmed' ? pass('and it is marked confirmed') : fail('not confirmed');
+
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

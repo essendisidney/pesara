@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { EnquiriesPanel, OfficersPanel, OverviewPanel } from '@/components/admin-panels';
 import { Body, Button, Card, ErrorText, Field, Heading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
 import { formatDate, formatKsh } from '@/lib/money';
+import { parseReceipts } from '@/lib/sms-receipts';
 import { formatKenyanPhone, normalizeKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
 import { STATUS_LABEL, type StockRequest, type StockStatus } from '@/lib/types';
@@ -38,6 +39,26 @@ export default function Admin() {
   const [paybill, setPaybill] = useState('');
   const [accountNo, setAccountNo] = useState('');
   const [payMsg, setPayMsg] = useState<string | null>(null);
+  const [smsText, setSmsText] = useState('');
+  const [smsMsg, setSmsMsg] = useState<string | null>(null);
+  const [smsBusy, setSmsBusy] = useState(false);
+  const parsed = parseReceipts(smsText);
+
+  async function saveReceipts() {
+    setSmsMsg(null);
+    if (parsed.length === 0) return setSmsMsg('No M-Pesa codes found. Paste the full SMS text.');
+    setSmsBusy(true);
+    const { data, error } = await supabase.rpc('admin_add_receipts', { p_receipts: parsed });
+    setSmsBusy(false);
+    if (error) return setSmsMsg(error.message);
+    const r = data as { added: number; already_had: number; collections_confirmed: number; payments_confirmed: number };
+    setSmsMsg(`Saved ${r.added} new receipt${r.added === 1 ? '' : 's'}${r.already_had ? ` (${r.already_had} already saved)` : ''}. `
+      + `Confirmed ${r.collections_confirmed} collection${r.collections_confirmed === 1 ? '' : 's'} and ${r.payments_confirmed} member payment${r.payments_confirmed === 1 ? '' : 's'}.`
+      + (r.collections_confirmed + r.payments_confirmed === 0 ? ' Anything still listed below needs more SMS or a manual check.' : ''));
+    setSmsText('');
+    loadClaims();
+    loadRemits();
+  }
 
   const loadRemits = useCallback(() => {
     supabase.from('remittances')
@@ -167,7 +188,16 @@ export default function Admin() {
 
       {tab === 'payments' && (
         <>
-          <Body muted>Check each one against the KCB SMS or statement (same amount and M-Pesa reference) before you confirm.</Body>
+          <Card>
+            <Heading>Paste bank SMS</Heading>
+            <Body muted>Paste KCB, GAB or M-Pesa messages, as many as you like. Collections and payments whose codes and amounts all match are confirmed automatically.</Body>
+            <Field label="Messages" value={smsText} onChangeText={setSmsText} multiline numberOfLines={5}
+              placeholder="Ksh 2000.00 received in a/c PESARA LIMITED … M-PESA Ref UKU754JAHB …" />
+            {parsed.map((r) => <Row key={r.mpesa_ref} label={`${r.mpesa_ref} · ${r.account === 'gab' ? 'old GAB account' : 'KCB'}`} value={formatKsh(r.amount_minor)} />)}
+            {smsMsg && <Body>{smsMsg}</Body>}
+            <Button label={parsed.length ? `Save ${parsed.length} and match` : 'Save and match'} onPress={saveReceipts} loading={smsBusy} disabled={parsed.length === 0} />
+          </Card>
+          <Body muted>Or check each one against the KCB SMS or statement (same amount and M-Pesa reference) before you confirm.</Body>
           {claims.length === 0 && remits.length === 0 && <Body muted>No payments waiting.</Body>}
           {remits.map((r) => (
             <Card key={r.id}>
