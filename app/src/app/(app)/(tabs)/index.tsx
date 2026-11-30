@@ -29,6 +29,7 @@ export default function Home() {
   const [reviewNote, setReviewNote] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [starter, setStarter] = useState<MemberFee | null>(null);
+  const [savings, setSavings] = useState(0);
 
   const load = useCallback(async () => {
     if (!session) return;
@@ -39,6 +40,8 @@ export default function Home() {
     setReviewNote(last && last.decision !== 'approve' ? last.note : null);
     const { data: fee } = await supabase.from('member_fees').select('*').eq('member_id', session.user.id).eq('kind', 'registration').maybeSingle();
     setStarter(fee as MemberFee | null);
+    const { data: sv } = await supabase.from('member_savings').select('balance_minor').eq('member_id', session.user.id).maybeSingle();
+    setSavings(Number((sv as { balance_minor: number } | null)?.balance_minor ?? 0));
   }, [session, refreshProfile, reload]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -94,13 +97,18 @@ export default function Home() {
             <Text style={styles.cardTitle}>We are checking your details</Text>
             <Text style={styles.cardBody}>
               {starter?.status === 'due'
-                ? 'Pay your Starter Pack below so we can open your account. We usually finish within one working day.'
+                ? 'Pay your KSh 600 registration below so we can open your account. We usually finish within one working day.'
                 : 'This usually takes one working day. We will send you an SMS when your account is open.'}
             </Text>
           </Card>
         )}
+        {savings > 0 && (
+          <Card>
+            <ListItem icon="wallet-outline" tone="yellow" title={`Your savings: ${formatKsh(savings)}`} subtitle="Held for you by Pesara. Not Pesara's money." />
+          </Card>
+        )}
         {starter?.status === 'due' && (
-          <FeeCard fee={starter} intro="A one-off payment to join Pesara. It covers your registration, your Passbook and your group's Group Book." onPaid={load} />
+          <FeeCard fee={starter} intro="A one-off KSh 600 to join Pesara." onPaid={load} />
         )}
         {(profile?.status === 'rejected' || profile?.status === 'suspended') && (
           <Card>

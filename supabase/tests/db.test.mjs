@@ -73,12 +73,12 @@ await denied(wanjiku, `select review_member('${wanjiku}','approve',null)`, 'memb
 await denied(admin, `select review_member('${wanjiku}','reject','')`, 'reject needs a reason', 'note');
 // Registration fee (Starter Pack) must be paid before approval.
 const reg = await one(wanjiku, `select id, amount_minor, status from member_fees where kind='registration'`);
-reg && reg.amount_minor === 90000 && reg.status === 'due' ? pass('KSh 900 registration fee due on submit') : fail('registration fee ' + JSON.stringify(reg));
+reg && reg.amount_minor === 60000 && reg.status === 'due' ? pass('KSh 600 registration fee due on submit') : fail('registration fee ' + JSON.stringify(reg));
 await denied(admin, `select review_member('${wanjiku}','approve',null)`, 'cannot approve before registration fee is paid', 'registration fee');
-await denied(wanjiku, `select record_fee_payment('${reg.id}',90000,'FAKE01','mpesa')`, 'member cannot mark own fee paid', 'Only admins');
-await denied(null, `select record_fee_payment('${reg.id}',90000,'FAKE01','mpesa')`, 'public cannot mark fees paid');
-await service(`select record_fee_payment('${reg.id}',90000,'QRG1AB2CD3','mpesa')`);
-await service(`select record_fee_payment('${reg.id}',90000,'QRG1AB2CD3','mpesa')`);
+await denied(wanjiku, `select record_fee_payment('${reg.id}',60000,'FAKE01','mpesa')`, 'member cannot mark own fee paid', 'Only admins');
+await denied(null, `select record_fee_payment('${reg.id}',60000,'FAKE01','mpesa')`, 'public cannot mark fees paid');
+await service(`select record_fee_payment('${reg.id}',60000,'QRG1AB2CD3','mpesa')`);
+await service(`select record_fee_payment('${reg.id}',60000,'QRG1AB2CD3','mpesa')`);
 (await service(`select count(*)::int n from journal_entries where source_type='fee_payment'`)).rows[0].n === 1 ? pass('registration fee paid once even if M-Pesa repeats') : fail('fee idempotency');
 await as(admin, `select review_member('${wanjiku}','approve',null)`);
 (await one(wanjiku, `select status from profiles where id='${wanjiku}'`)).status === 'active' ? pass('admin approves member') : fail('approve');
@@ -138,9 +138,9 @@ console.log('   balances (KSh):', Object.entries(b).map(([k, v]) => `${k}=${v / 
 const total = Object.values(b).reduce((s, v) => s + v, 0);
 const memberCode = (await one(wanjiku, `select code from ledger_accounts where owner_id='${wanjiku}'`)).code;
 total === 0 && b[memberCode] === 0 && b['2200'] === 0 && b['2100'] === 0 && b['1100'] === -2000000
-  && b['4000'] === -204000 && b['4100'] === -200000 && b['4110'] === -60000 && b['4120'] === -30000
-  && b['1000'] === 90000 + 500000 + 476000 && b['1300'] === 1428000
-  ? pass('books: wholesaler paid 20,000; deposit used; markup 2,040 + fee 2,000 + Starter Pack 900 earned')
+  && b['4000'] === -204000 && b['4100'] === -200000 && b['4110'] === -60000 && !b['4120']
+  && b['1000'] === 60000 + 500000 + 476000 && b['1300'] === 1428000
+  ? pass('books: wholesaler paid 20,000; deposit used; markup 2,040 + fee 2,000 + registration 600 earned')
   : fail('ledger');
 (await as(wanjiku, `select * from journal_entries`)).rows.length === 0 ? pass('members cannot read the ledger') : fail('ledger leak');
 await denied(admin, `delete from stock_payments`, 'payments cannot be deleted');
@@ -252,20 +252,51 @@ w.length === 1 && w[0].t === 'chama' && w[0].d.chama_name === 'Upendo Women' ? p
 
 // ---------- payments to the KCB account, confirmed by an admin
 const rfee = await one(rider, `select id, amount_minor from member_fees where member_id='${rider}' and kind='registration'`);
-await denied(rider, `select submit_payment_claim('${rfee.id}', null, 50000, 'UKU754JAHB')`, 'Starter Pack must be paid in full', 'full KSh 900');
-await denied(rider, `select submit_payment_claim('${rfee.id}', null, 90000, 'UKU754')`, 'M-Pesa reference must be 10 characters', '10 letters');
-const claim = (await one(rider, `select submit_payment_claim('${rfee.id}', null, 90000, 'uku754jahb') id`)).id;
-await denied(cm, `select submit_payment_claim(null, null, 90000, 'UKU754JAHB')`, 'a reference can only be used once', 'Choose what');
-await denied(rider, `select submit_payment_claim('${rfee.id}', null, 90000, 'UKU754JAHC')`, 'one waiting payment per fee', 'already waiting');
+await denied(rider, `select submit_payment_claim('${rfee.id}', null, 50000, 'UKU754JAHB')`, 'registration must be paid in full', 'full KSh 600');
+await denied(rider, `select submit_payment_claim('${rfee.id}', null, 60000, 'UKU754')`, 'M-Pesa reference must be 10 characters', '10 letters');
+const claim = (await one(rider, `select submit_payment_claim('${rfee.id}', null, 60000, 'uku754jahb') id`)).id;
+await denied(cm, `select submit_payment_claim(null, null, 60000, 'UKU754JAHB')`, 'a reference can only be used once', 'Choose what');
+await denied(rider, `select submit_payment_claim('${rfee.id}', null, 60000, 'UKU754JAHC')`, 'one waiting payment per fee', 'already waiting');
 await denied(rider, `select review_payment_claim('${claim}', true, null)`, 'members cannot confirm their own payment', 'Only admins');
 await denied(admin, `select review_payment_claim('${claim}', false, '')`, 'rejecting needs a reason', 'Say why');
 await as(admin, `select review_payment_claim('${claim}', true, null)`);
 const paid = (await service(`select status, method, reference from member_fees where id='${rfee.id}'`)).rows[0];
 paid.status === 'paid' && paid.method === 'bank' && paid.reference === 'UKU754JAHB' ? pass('confirmed payment marks the Starter Pack paid, by bank, with the M-Pesa reference') : fail('claim paid ' + JSON.stringify(paid));
 const kcb = (await service(`select coalesce(sum(l.debit_minor),0)::bigint d from journal_lines l join ledger_accounts a on a.id=l.account_id join journal_entries e on e.id=l.entry_id where a.code='1100' and e.memo like '%UKU754JAHB%'`)).rows[0].d;
-Number(kcb) === 90000 ? pass('the KSh 900 lands on the KCB line (1100) in the books') : fail('kcb ' + kcb);
-await denied(cm, `select submit_payment_claim('${rfee.id}', null, 90000, 'UKU754JAHB')`, 'a used reference cannot be claimed again', 'already been used');
+Number(kcb) === 60000 ? pass('the KSh 600 lands on the KCB line (1100) in the books') : fail('kcb ' + kcb);
+await denied(cm, `select submit_payment_claim('${rfee.id}', null, 60000, 'UKU754JAHB')`, 'a used reference cannot be claimed again', 'already been used');
 (await as(cm, `select * from payment_claims`)).rows.length === 0 ? pass("members cannot see other members' payments") : fail('claims leak');
+
+// ---------- officer collections: one M-Pesa payment for several members (Irene, 30 Nov)
+const irene = await newUser('254723243871');
+const rosaita = await newUser('254711300001');
+const mosud = await newUser('254711300002');
+for (const [m, ph] of [[rosaita, '254711300001'], [mosud, '254711300002']]) {
+  const t = (await one(irene, `select start_registration('${ph}') t`)).t;
+  await as(m, `select claim_registration('${t}')`);
+}
+const lines = (sav) => JSON.stringify([
+  { member_id: rosaita, registration: true, passbook: true, savings_minor: 40000 },
+  { member_id: mosud, registration: true, passbook: false, savings_minor: sav },
+]);
+await denied(irene, `select submit_remittance('QWE754JAHB', 200000, '${lines(40000)}'::jsonb)`, "officer's collection must add up: 2,100 collected vs 2,000 sent", 'add up to KSh 2,100 but the M-Pesa payment is KSh 2,000');
+await denied(otieno, `select submit_remittance('UKU754JAHA', 210000, '${lines(40000)}'::jsonb)`, "an officer cannot send for members they did not register", 'members you registered');
+const rem = (await one(irene, `select submit_remittance('UKU754JAHA', 210000, '${lines(40000)}'::jsonb) id`)).id;
+await denied(rosaita, `select review_remittance('${rem}', true, null)`, 'members cannot confirm collections', 'Only admins');
+await as(admin, `select review_remittance('${rem}', true, null)`);
+const rf = (await service(`select kind, status, amount_minor from member_fees where member_id='${rosaita}' order by kind`)).rows;
+rf.length === 2 && rf.every((x) => x.status === 'paid') && rf.find((x) => x.kind === 'passbook').amount_minor === 10000 && rf.find((x) => x.kind === 'registration').amount_minor === 60000
+  ? pass('Rosaita: registration 600 and Passbook 100 paid') : fail('rosaita fees ' + JSON.stringify(rf));
+(await service(`select count(*)::int n from member_fees where member_id='${mosud}' and kind='passbook'`)).rows[0].n === 0 ? pass('Mosud: no Passbook charged') : fail('mosud passbook');
+const sv = (await as(rosaita, `select balance_minor b from member_savings`)).rows[0];
+sv && Number(sv.b) === 40000 ? pass('Rosaita sees KSh 400 savings') : fail('savings ' + JSON.stringify(sv));
+const bk = Object.fromEntries((await service(`select a.code, sum(l.debit_minor - l.credit_minor)::bigint b from journal_lines l join ledger_accounts a on a.id=l.account_id join journal_entries e on e.id=l.entry_id where e.source_type='remittance' group by a.code`)).rows.map((x) => [x.code, Number(x.b)]));
+bk['1100'] === 210000 && bk['4110'] === -120000 && bk['4120'] === -10000 && bk['2300'] === -80000
+  ? pass('books: KCB +2,100 = registration 1,200 + Passbook 100 income + savings 800 owed to members') : fail('remit books ' + JSON.stringify(bk));
+await denied(irene, `select submit_remittance('UKU754JAHC', 60000, '${JSON.stringify([{ member_id: mosud, registration: true }])}'::jsonb)`, 'a registration cannot be paid twice', 'already paid');
+await denied(rosaita, `select submit_payment_claim(null, null, 60000, 'UKU754JAHA')`, 'a collection code cannot be reused for a member payment', 'Choose what');
+const ir = (await as(irene, `select full_name, has_passbook, savings_minor from my_registrations() order by phone`)).rows;
+ir.length === 2 && ir[0].has_passbook === true && Number(ir[0].savings_minor) === 40000 ? pass("officer's list shows Passbook and savings per member") : fail('my_registrations ' + JSON.stringify(ir));
 
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

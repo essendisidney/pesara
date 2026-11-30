@@ -55,7 +55,7 @@ export type MemberFee = {
   id: string;
   member_id: string;
   request_id: string | null;
-  kind: 'registration' | 'upfront';
+  kind: 'registration' | 'upfront' | 'passbook' | 'group_book';
   amount_minor: number;
   breakdown: { account_code: string; label: string; amount_minor: number }[];
   status: 'due' | 'paid' | 'waived';

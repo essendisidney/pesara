@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { Body, Button, Card, ErrorText, Field, Heading, Pill, ScrollScreen, Segmented } from '@/components/ui';
+import { Body, Button, Card, ErrorText, Field, Heading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
 import { formatDate, formatKsh } from '@/lib/money';
 import { formatKenyanPhone, normalizeKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
@@ -29,9 +29,29 @@ export default function Admin() {
   const [rejectNote, setRejectNote] = useState<Record<string, string>>({});
   const [claimBusy, setClaimBusy] = useState<string | null>(null);
   const [claimError, setClaimError] = useState<string | null>(null);
+  type Remit = { id: string; mpesa_ref: string; amount_minor: number; submitted_at: string;
+    officer: { full_name: string | null; phone: string } | null;
+    remittance_lines: { item: string; amount_minor: number; profiles: { full_name: string | null; phone: string } | null }[] };
+  const [remits, setRemits] = useState<Remit[]>([]);
   const [paybill, setPaybill] = useState('');
   const [accountNo, setAccountNo] = useState('');
   const [payMsg, setPayMsg] = useState<string | null>(null);
+
+  const loadRemits = useCallback(() => {
+    supabase.from('remittances')
+      .select('id, mpesa_ref, amount_minor, submitted_at, officer:profiles!remittances_officer_id_fkey(full_name, phone), remittance_lines(item, amount_minor, profiles(full_name, phone))')
+      .eq('status', 'pending').order('submitted_at')
+      .then(({ data }) => setRemits((data as never) ?? []));
+  }, []);
+
+  async function reviewRemit(r: Remit, accept: boolean) {
+    setClaimError(null);
+    setClaimBusy(r.id + accept);
+    const { error } = await supabase.rpc('review_remittance', { p_remittance: r.id, p_accept: accept, p_note: rejectNote[r.id] ?? null });
+    setClaimBusy(null);
+    if (error) return setClaimError(error.message);
+    loadRemits();
+  }
 
   const loadClaims = useCallback(() => {
     supabase.from('payment_claims')
@@ -94,7 +114,8 @@ export default function Admin() {
       if (ps) { setPaybill(ps.paybill); setAccountNo(ps.account_no ?? ''); }
     });
     loadClaims();
-  }, [loadClaims]));
+    loadRemits();
+  }, [loadClaims, loadRemits]));
 
   return (
     <ScrollScreen title="Admin">
@@ -102,7 +123,7 @@ export default function Admin() {
         label=""
         options={[
           { value: 'members', label: `Members (${members.length})` },
-          { value: 'payments', label: `Payments to check (${claims.length})` },
+          { value: 'payments', label: `Payments to check (${claims.length + remits.length})` },
           { value: 'stock', label: `Stock orders (${orders.length})` },
         ]}
         value={tab}
@@ -138,12 +159,25 @@ export default function Admin() {
       {tab === 'payments' && (
         <>
           <Body muted>Check each one against the KCB SMS or statement (same amount and M-Pesa reference) before you confirm.</Body>
-          {claims.length === 0 && <Body muted>No payments waiting.</Body>}
+          {claims.length === 0 && remits.length === 0 && <Body muted>No payments waiting.</Body>}
+          {remits.map((r) => (
+            <Card key={r.id}>
+              <Text style={{ fontWeight: '800', color: colors.ink }}>{`Collection from ${r.officer?.full_name ?? (r.officer ? formatKenyanPhone(r.officer.phone) : 'officer')}`}</Text>
+              <Body>{`${formatKsh(r.amount_minor)} · ${r.mpesa_ref} · sent ${formatDate(r.submitted_at)}`}</Body>
+              {r.remittance_lines.map((l, i) => (
+                <Row key={i} label={`${l.profiles?.full_name ?? (l.profiles ? formatKenyanPhone(l.profiles.phone) : 'Member')} · ${({ registration: 'Registration', passbook: 'Passbook', savings: 'Savings' } as Record<string, string>)[l.item]}`}
+                  value={formatKsh(l.amount_minor)} />
+              ))}
+              <Button label="Confirm, it is on the KCB statement" onPress={() => reviewRemit(r, true)} loading={claimBusy === r.id + 'true'} />
+              <Field label="Reason (to reject)" value={rejectNote[r.id] ?? ''} onChangeText={(v) => setRejectNote((n) => ({ ...n, [r.id]: v }))} />
+              <Button label="Reject" variant="ghost" onPress={() => reviewRemit(r, false)} loading={claimBusy === r.id + 'false'} />
+            </Card>
+          ))}
           {claims.map((c) => (
             <Card key={c.id}>
               <Text style={{ fontWeight: '800', color: colors.ink }}>{c.profiles?.full_name ?? (c.profiles ? formatKenyanPhone(c.profiles.phone) : 'Member')}</Text>
               <Body>{`${formatKsh(c.amount_minor)} · ${c.mpesa_ref}`}</Body>
-              <Body muted>{`For: ${c.member_fees ? (c.member_fees.kind === 'registration' ? 'Starter Pack' : 'Upfront payment') : `Instalment, order ${c.stock_requests?.ref ?? ''}`} · sent ${formatDate(c.submitted_at)}`}</Body>
+              <Body muted>{`For: ${c.member_fees ? (c.member_fees.kind === 'registration' ? 'Registration' : 'Upfront payment') : `Instalment, order ${c.stock_requests?.ref ?? ''}`} · sent ${formatDate(c.submitted_at)}`}</Body>
               <Button label="Confirm, it is on the KCB statement" onPress={() => reviewClaim(c, true)} loading={claimBusy === c.id + 'true'} />
               <Field label="Reason (to reject)" value={rejectNote[c.id] ?? ''} onChangeText={(v) => setRejectNote((n) => ({ ...n, [c.id]: v }))} placeholder="e.g. not found on the KCB statement" />
               <Button label="Reject" variant="ghost" onPress={() => reviewClaim(c, false)} loading={claimBusy === c.id + 'false'} />

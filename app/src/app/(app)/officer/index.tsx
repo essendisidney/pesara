@@ -2,12 +2,13 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import { Body, Button, Card, Empty, Heading, ListItem, Loading, ScrollScreen } from '@/components/ui';
-import { formatDate } from '@/lib/money';
+import { formatDate, formatKsh } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
 
 type Registration = {
-  member_id: string; full_name: string | null; phone: string; status: string; starter_pack: string; registered_at: string;
+  member_id: string; full_name: string | null; phone: string; status: string; member_type: string | null; starter_pack: string;
+  has_passbook: boolean; savings_minor: number; registered_at: string;
 };
 
 const STATUS: Record<string, { label: string; tone: 'green' | 'yellow' | 'red' }> = {
@@ -26,14 +27,15 @@ export default function OfficerHome() {
   }, []));
 
   const approved = rows?.filter((r) => r.status === 'active').length ?? 0;
-  const unpaid = rows?.filter((r) => r.starter_pack === 'due').length ?? 0;
+  const unpaid = rows?.filter((r) => r.starter_pack !== 'paid' && r.starter_pack !== 'waived').length ?? 0;
 
   return (
     <ScrollScreen title="Field officer">
       <Button label="Register a new member" variant="accent" icon="person-add-outline" onPress={() => router.push('/officer/register')} />
+      <Button label="Send collections to Pesara" icon="cash-outline" onPress={() => router.push('/officer/collect')} />
       {rows && rows.length > 0 && (
         <Card>
-          <Body>{`${rows.length} registered · ${approved} approved${unpaid ? ` · ${unpaid} still to pay the Starter Pack` : ''}`}</Body>
+          <Body>{`${rows.length} registered · ${approved} approved${unpaid ? ` · ${unpaid} registration not paid` : ''}`}</Body>
         </Card>
       )}
       <Heading>People you registered</Heading>
@@ -49,7 +51,7 @@ export default function OfficerHome() {
                 icon={r.status === 'active' ? 'checkmark-circle' : 'time-outline'}
                 tone={s.tone}
                 title={r.full_name ?? formatKenyanPhone(r.phone)}
-                subtitle={`${s.label}${r.starter_pack === 'due' ? ' · Starter Pack not paid' : ''}`}
+                subtitle={`${s.label}${r.starter_pack === 'paid' || r.starter_pack === 'waived' ? '' : ' · registration not paid'}${r.savings_minor > 0 ? ` · saved ${formatKsh(r.savings_minor)}` : ''}`}
                 right={formatDate(r.registered_at)}
               />
             );
