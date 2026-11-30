@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { EnquiriesPanel, OfficersPanel, OverviewPanel } from '@/components/admin-panels';
 import { Body, Button, Card, ErrorText, Field, Heading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
 import { formatDate, formatKsh } from '@/lib/money';
 import { formatKenyanPhone, normalizeKenyanPhone } from '@/lib/phone';
@@ -10,7 +11,7 @@ import { STATUS_LABEL, type StockRequest, type StockStatus } from '@/lib/types';
 import { colors } from '@/theme';
 
 type Member = { id: string; phone: string; full_name: string | null; submitted_at: string | null };
-type Tab = 'members' | 'stock' | 'payments';
+type Tab = 'overview' | 'members' | 'stock' | 'payments' | 'officers' | 'enquiries';
 type Claim = {
   id: string; member_id: string; fee_id: string | null; request_id: string | null; amount_minor: number; mpesa_ref: string; submitted_at: string;
   profiles: { full_name: string | null; phone: string } | null;
@@ -21,7 +22,7 @@ type Claim = {
 const STOCK_QUEUE: StockStatus[] = ['requested', 'offered', 'accepted', 'supplier_paid', 'delivered'];
 
 export default function Admin() {
-  const [tab, setTab] = useState<Tab>('members');
+  const [tab, setTab] = useState<Tab>('overview');
   const [members, setMembers] = useState<Member[]>([]);
   const [orders, setOrders] = useState<(StockRequest & { profiles: { full_name: string | null } | null })[]>([]);
   const [waitlist, setWaitlist] = useState<number | null>(null);
@@ -122,14 +123,16 @@ export default function Admin() {
       <Segmented<Tab>
         label=""
         options={[
+          { value: 'overview', label: 'Overview' },
           { value: 'members', label: `Members (${members.length})` },
           { value: 'payments', label: `Payments to check (${claims.length + remits.length})` },
           { value: 'stock', label: `Stock orders (${orders.length})` },
+          { value: 'officers', label: 'Field officers' },
+          { value: 'enquiries', label: 'Enquiries' },
         ]}
         value={tab}
         onChange={setTab}
       />
-      {waitlist != null && <Body muted>{waitlist} people on the website waitlist.</Body>}
       <Card>
         <Field label="Add a field officer by phone" value={officer} onChangeText={setOfficer} keyboardType="phone-pad" placeholder="0712 345 678" />
         {officerError && <ErrorText>{officerError}</ErrorText>}
@@ -141,6 +144,11 @@ export default function Admin() {
         {findError && <ErrorText>{findError}</ErrorText>}
         <Button label="Find" variant="ghost" icon="search" onPress={findMember} />
       </Card>
+
+      {tab === 'overview' && <OverviewPanel />}
+      {tab === 'officers' && <OfficersPanel />}
+      {tab === 'enquiries' && <EnquiriesPanel />}
+      {waitlist != null && waitlist > 0 && tab === 'overview' && <Body muted>{waitlist} people joined the old website waitlist.</Body>}
 
       {tab === 'members' && (
         <>

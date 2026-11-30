@@ -298,5 +298,18 @@ await denied(rosaita, `select submit_payment_claim(null, null, 60000, 'UKU754JAH
 const ir = (await as(irene, `select full_name, has_passbook, savings_minor from my_registrations() order by phone`)).rows;
 ir.length === 2 && ir[0].has_passbook === true && Number(ir[0].savings_minor) === 40000 ? pass("officer's list shows Passbook and savings per member") : fail('my_registrations ' + JSON.stringify(ir));
 
+// ---------- admin overview
+await denied(irene, `select admin_overview()`, 'officers cannot see the admin overview', 'Admins only');
+const ov = (await one(admin, `select admin_overview() v`)).v;
+ov.savings_minor === 80000 && ov.books_minor === 10000 && ov.members === 6 && ov.by_type.rider === 1
+  ? pass('overview: savings 800, Passbook 100, 6 members by type') : fail('overview ' + JSON.stringify(ov));
+const of = (await as(admin, `select * from admin_officers() where officer_id='${irene}'`)).rows[0];
+of && Number(of.registered) === 2 && Number(of.sent_minor) === 210000 ? pass('officer row: 2 registered, KSh 2,100 confirmed') : fail('officer row ' + JSON.stringify(of));
+await denied(irene, `select * from admin_officers()`, 'officers cannot see other officers', 'Admins only');
+await as(null, `insert into enquiries (full_name, email, kind, message) values ('Test Person','t@example.com','investor','hello there')`);
+pass('website visitor can send an enquiry');
+await denied(null, `select * from enquiries`, 'website visitors cannot read enquiries');
+(await as(admin, `select count(*)::int n from enquiries`)).rows[0].n === 1 ? pass('admin reads enquiries') : fail('enquiries admin');
+
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
