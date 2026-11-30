@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Image, Text } from 'react-native';
 
 import { Body, Button, Card, ErrorText, Field, Heading, Loading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
+import { useAuth } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
 import { formatDate, formatKsh } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
@@ -19,6 +20,8 @@ type Member = {
 type Method = 'cash' | 'bank' | 'mpesa';
 
 export default function ReviewMember() {
+  const { profile } = useAuth();
+  const finance = profile?.role === 'admin';
   const { id } = useLocalSearchParams<{ id: string }>();
   const [m, setM] = useState<Member | null>(null);
   const [duka, setDuka] = useState<Duka | null>(null);
@@ -148,12 +151,12 @@ export default function ReviewMember() {
           <Body muted>Created when the member submits their details.</Body>
         )}
       </Card>
-      {starter?.status === 'due' && (
+      {starter?.status === 'due' && finance && (
         <>
           <Body muted>M-Pesa payments from the app are recorded automatically. Record cash or bank payments here.</Body>
           <Segmented<Method> label="Method" options={[{ value: 'cash', label: 'Cash' }, { value: 'bank', label: 'Bank' }, { value: 'mpesa', label: 'M-Pesa (manual)' }]} value={feeMethod} onChange={setFeeMethod} />
           <Field label="Receipt / reference (or reason to waive)" value={feeRef} onChangeText={setFeeRef} autoCapitalize="characters" />
-          <Button label="Record KSh 900 received" variant="ghost" loading={busy === 'fee'}
+          <Button label="Record registration received" variant="ghost" loading={busy === 'fee'}
             onPress={() => act('fee', 'record_fee_payment', { p_fee: starter.id, p_amount_minor: starter.amount_minor, p_reference: feeRef.trim(), p_method: feeMethod })} />
           <Button label="Waive" variant="ghost" loading={busy === 'waive'}
             onPress={() => act('waive', 'waive_fee', { p_fee: starter.id, p_reason: feeRef.trim() })} />
@@ -181,7 +184,7 @@ export default function ReviewMember() {
       ) : (
         <Body muted>Status: {m.status}</Body>
       )}
-      {m.role !== 'admin' && (
+      {m.role !== 'admin' && m.role !== 'operations' && (
         <>
           <Heading>Role</Heading>
           <Body muted>{m.role === 'officer' ? 'This person is a field officer and can register members.' : 'Field officers can register members on their phone.'}</Body>

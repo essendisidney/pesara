@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { EnquiriesPanel, OfficersPanel, OverviewPanel } from '@/components/admin-panels';
 import { Body, Button, Card, ErrorText, Field, Heading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
+import { useAuth } from '@/lib/auth';
 import { formatDate, formatKsh } from '@/lib/money';
 import { parseReceipts } from '@/lib/sms-receipts';
 import { formatKenyanPhone, normalizeKenyanPhone } from '@/lib/phone';
@@ -23,6 +24,9 @@ type Claim = {
 const STOCK_QUEUE: StockStatus[] = ['requested', 'offered', 'accepted', 'supplier_paid', 'delivered'];
 
 export default function Admin() {
+  const { profile } = useAuth();
+  // Segregation of duties: only finance admins confirm money; operations oversees people.
+  const finance = profile?.role === 'admin';
   const [tab, setTab] = useState<Tab>('overview');
   const [members, setMembers] = useState<Member[]>([]);
   const [orders, setOrders] = useState<(StockRequest & { profiles: { full_name: string | null } | null })[]>([]);
@@ -141,14 +145,14 @@ export default function Admin() {
   }, [loadClaims, loadRemits]));
 
   return (
-    <ScrollScreen title="Admin">
+    <ScrollScreen title={finance ? 'Admin' : 'Operations'}>
       <Segmented<Tab>
         label=""
         options={[
           { value: 'overview', label: 'Overview' },
           { value: 'members', label: `Members (${members.length})` },
-          { value: 'payments', label: `Payments to check (${claims.length + remits.length})` },
-          { value: 'stock', label: `Stock orders (${orders.length})` },
+          { value: 'payments', label: finance ? `Payments to check (${claims.length + remits.length})` : `Collections (${remits.length})` },
+          ...(finance ? [{ value: 'stock' as Tab, label: `Stock orders (${orders.length})` }] : []),
           { value: 'officers', label: 'Field officers' },
           { value: 'enquiries', label: 'Enquiries' },
         ]}
@@ -188,7 +192,8 @@ export default function Admin() {
 
       {tab === 'payments' && (
         <>
-          <Card>
+          {!finance && <Body muted>Collections waiting for finance to confirm against the bank. Operations can follow up with officers but cannot confirm money.</Body>}
+          {finance && <Card>
             <Heading>Paste bank SMS</Heading>
             <Body muted>Paste KCB, GAB or M-Pesa messages, as many as you like. Collections and payments whose codes and amounts all match are confirmed automatically.</Body>
             <Field label="Messages" value={smsText} onChangeText={setSmsText} multiline numberOfLines={5}
@@ -196,8 +201,8 @@ export default function Admin() {
             {parsed.map((r) => <Row key={r.mpesa_ref} label={`${r.mpesa_ref} · ${r.account === 'gab' ? 'old GAB account' : 'KCB'}`} value={formatKsh(r.amount_minor)} />)}
             {smsMsg && <Body>{smsMsg}</Body>}
             <Button label={parsed.length ? `Save ${parsed.length} and match` : 'Save and match'} onPress={saveReceipts} loading={smsBusy} disabled={parsed.length === 0} />
-          </Card>
-          <Body muted>Or check each one against the KCB SMS or statement (same amount and M-Pesa reference) before you confirm.</Body>
+          </Card>}
+          {finance && <Body muted>Or check each one against the KCB SMS or statement (same amount and M-Pesa reference) before you confirm.</Body>}
           {claims.length === 0 && remits.length === 0 && <Body muted>No payments waiting.</Body>}
           {remits.map((r) => (
             <Card key={r.id}>
@@ -210,12 +215,16 @@ export default function Admin() {
                 <Row key={i} label={`${l.profiles?.full_name ?? l.member_name ?? (l.profiles ? formatKenyanPhone(l.profiles.phone) : 'Member')}${!l.profiles ? ' (not on the app yet)' : ''} · ${({ registration: 'Registration', passbook: 'Passbook', savings: 'Savings' } as Record<string, string>)[l.item]}`}
                   value={formatKsh(l.amount_minor)} />
               ))}
-              <Button label={r.remittance_payments.some((p) => p.paid_to === 'gab') ? 'Confirm, every payment is on the statements' : 'Confirm, it is on the KCB statement'} onPress={() => reviewRemit(r, true)} loading={claimBusy === r.id + 'true'} />
-              <Field label="Reason (to reject)" value={rejectNote[r.id] ?? ''} onChangeText={(v) => setRejectNote((n) => ({ ...n, [r.id]: v }))} />
-              <Button label="Reject" variant="ghost" onPress={() => reviewRemit(r, false)} loading={claimBusy === r.id + 'false'} />
+              {finance && <Button label={r.remittance_payments.some((p) => p.paid_to === 'gab') ? 'Confirm, every payment is on the statements' : 'Confirm, it is on the KCB statement'} onPress={() => reviewRemit(r, true)} loading={claimBusy === r.id + 'true'} />}
+              {finance ? (
+                <>
+                  <Field label="Reason (to reject)" value={rejectNote[r.id] ?? ''} onChangeText={(v) => setRejectNote((n) => ({ ...n, [r.id]: v }))} />
+                  <Button label="Reject" variant="ghost" onPress={() => reviewRemit(r, false)} loading={claimBusy === r.id + 'false'} />
+                </>
+              ) : <Pill label="Waiting for finance to confirm" tone="warn" />}
             </Card>
           ))}
-          {claims.map((c) => (
+          {finance && claims.map((c) => (
             <Card key={c.id}>
               <Text style={{ fontWeight: '800', color: colors.ink }}>{c.profiles?.full_name ?? (c.profiles ? formatKenyanPhone(c.profiles.phone) : 'Member')}</Text>
               <Body>{`${formatKsh(c.amount_minor)} · ${c.mpesa_ref}`}</Body>
@@ -226,17 +235,17 @@ export default function Admin() {
             </Card>
           ))}
           {claimError && <ErrorText>{claimError}</ErrorText>}
-          <Heading>Where members pay</Heading>
-          <Card>
+          {finance && <Heading>Where members pay</Heading>}
+          {finance && <Card>
             <Field label="Paybill (KCB is 522522)" value={paybill} onChangeText={setPaybill} keyboardType="number-pad" />
             <Field label="Account number (Pesara's KCB account)" value={accountNo} onChangeText={setAccountNo} keyboardType="number-pad" />
             {payMsg && <Body>{payMsg}</Body>}
             <Button label="Save payment details" variant="ghost" onPress={savePaymentDetails} />
-          </Card>
+          </Card>}
         </>
       )}
 
-      {tab === 'stock' && (
+      {tab === 'stock' && finance && (
         <>
           {orders.length === 0 && <Body muted>No open stock orders.</Body>}
           {STOCK_QUEUE.map((s) => {

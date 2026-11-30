@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 
 import { supabase } from './supabase';
 
-export type Role = 'member' | 'officer' | 'admin';
+export type Role = 'member' | 'officer' | 'admin' | 'operations';
 export type MemberStatus = 'pending_kyc' | 'under_review' | 'active' | 'suspended' | 'rejected';
 
 export type Profile = {

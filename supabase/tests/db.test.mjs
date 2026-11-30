@@ -380,5 +380,21 @@ ar = (await one(admin, `select admin_add_receipts('[{"mpesa_ref":"QWE333EEEE","a
 ar.collections_confirmed === 1 && ar.already_had === 1 ? pass('all payments matched: collection confirmed automatically') : fail('match ' + JSON.stringify(ar));
 (await service(`select status from remittances where id='${qc2}'`)).rows[0].status === 'confirmed' ? pass('and it is marked confirmed') : fail('not confirmed');
 
+// ---------- Head of Operations: oversight without money powers
+await service(`insert into operations_phones (phone) values ('254781465923')`);
+const ops = await newUser('254781465923');
+(await service(`select role::text r, status::text s from profiles where id='${ops}'`)).rows[0].r === 'operations' ? pass('operations number opens as Head of Operations') : fail('ops role');
+(await one(ops, `select admin_overview() v`)).v.members > 0 ? pass('operations sees the overview') : fail('ops overview');
+(await as(ops, `select * from admin_officers()`)).rows.length > 0 ? pass('operations sees field officer activity') : fail('ops officers');
+(await one(ops, `select add_field_officer('254700000555') r`)).r === 'preapproved' ? pass('operations can add field officers') : fail('ops add officer');
+(await as(ops, `select count(*)::int n from profiles`)).rows[0].n > 5 ? pass('operations can see members') : fail('ops profiles');
+(await as(ops, `select count(*)::int n from remittances`)).rows[0].n > 0 ? pass('operations can see collections') : fail('ops remittances');
+const pend = (await one(mary, `select submit_collection('[{"mpesa_ref":"QWE444FFFF","amount_minor":10000}]'::jsonb, '[{"member_id":"${gw}","savings_minor":10000}]'::jsonb) id`)).id;
+await denied(ops, `select review_remittance('${pend}', true, null)`, 'operations cannot confirm collections', 'Only admins');
+await denied(ops, `select admin_add_receipts('[]'::jsonb)`, 'operations cannot add bank receipts', 'Admins only');
+await denied(ops, `select set_payment_settings('522522', '1234')`, 'operations cannot change where members pay');
+(await as(ops, `select count(*)::int n from journal_lines`)).rows[0].n === 0 ? pass('operations cannot read the ledger') : fail('ops ledger');
+await denied(ops, `select set_member_role('${admin}', 'member')`, 'operations cannot demote an admin');
+
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

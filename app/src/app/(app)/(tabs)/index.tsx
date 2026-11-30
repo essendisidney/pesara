@@ -62,14 +62,14 @@ export default function Home() {
             <Text style={styles.hello}>{first ? `Habari, ${first}` : 'Habari'}</Text>
             <Text style={styles.sub}>{active ? 'Welcome back' : 'Let’s get you set up'}</Text>
           </View>
-          {profile?.role === 'admin' && (
+          {(profile?.role === 'admin' || profile?.role === 'operations') && (
             <Pressable onPress={() => router.push('/admin')} style={styles.adminBtn} accessibilityLabel="Open admin">
               <Ionicons name="shield-checkmark" size={20} color={colors.green} />
             </Pressable>
           )}
         </View>
 
-        {(profile?.role === 'officer' || profile?.role === 'admin') && (
+        {(profile?.role === 'officer' || profile?.role === 'admin' || profile?.role === 'operations') && (
           <Card style={{ backgroundColor: colors.greenSoft }}>
             <ListItem icon="person-add-outline" title="Register a member" subtitle="Field officer: sign up a new member on this phone"
               onPress={() => router.push('/officer/quick')} />
