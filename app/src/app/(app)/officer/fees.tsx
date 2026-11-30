@@ -110,7 +110,7 @@ export default function FeeGuide() {
 
       <Heading>Duka Stock Express</Heading>
       <Card>
-        <Body>Members with no overdue payments can order on the spot. The limit is 5 times her chama savings (the treasurer confirms the figure and gets an SMS), capped by her record: KSh 5,000 on a first order, KSh 15,000 after one order paid off, KSh 30,000 after two, KSh 50,000 after four.</Body>
+        <Body>Members with no overdue payments can order on the spot. The limit is 5 times her chama savings (the treasurer confirms the figure and gets an SMS) or, with no chama, half of one month's business takings checked on her M-Pesa statement, till or with her wholesaler, plus a personal guarantor. Either way it is capped by her record: KSh 5,000 on a first order, KSh 15,000 after one order paid off, KSh 30,000 after two, KSh 50,000 after four.</Body>
         <Body muted>A member cannot start a new order while a weekly payment is overdue, or if maintenance is unpaid after the 5th of the month. Nothing extra is charged.</Body>
         <Body muted>Pesara does not take or hold savings. Never collect savings: members keep them with their chama or a bank. The deposit is her first payment for the stock and is not returned.</Body>
         <Row label="Pay to" value="Paybill 522522, Account 1358798931" strong />

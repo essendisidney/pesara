@@ -557,6 +557,22 @@ await as(admin2, `select mark_supplier_paid('${yo}','BANKREF002')`);
 await as(admin2, `select record_stock_payment('${yo}', 1428000, 'FULLPAY001', 'bank')`);
 (await service(`select count(*)::int n from sms_outbox where source_type='order_completed' and source_id='${yo}'`)).rows[0].n === 1 ? pass('paid-off order sends an SMS') : fail('completed sms');
 (await one(mary, `select officer_find_member('0711700003') m`)).m.express.cap_minor === 1500000 ? pass('express: after one order paid off the cap rises to KSh 15,000') : fail('cap rise');
+// ---------- no-chama route: business check and a personal guarantor
+const bz = await newUser('254711700004');
+await service(`update profiles set status='active', full_name='Juma Rider' where id='${bz}'`);
+await service(`select open_member_account('${bz}')`);
+await as(bz, `select save_duka('Juma Spares','Spare parts','Nairobi','Kariobangi',2,300000,null,null)`);
+await service(`update member_fees set status='waived' where member_id='${bz}' and kind='maintenance'`);
+(await one(mary, `select officer_find_member('0711700004') m`)).m.express.hold?.includes('business') ? pass('no chama: officer is told to check the business') : fail('bz hold');
+await denied(mary, `select record_business_check('${bz}', 2000000, 'mpesa_statement', null, 'Ju', '254711700006', 'Brother')`, 'no chama: guarantor needs a full name', 'full name');
+await as(mary, `select record_business_check('${bz}', 2000000, 'mpesa_statement', '3 months, about 20k a month', 'Hassan Juma', '254711700006', 'Brother')`);
+(await service(`select count(*)::int n from sms_outbox where source_type='guarantor_notice' and phone='254711700006'`)).rows[0].n === 1 ? pass('no chama: the guarantor gets an SMS') : fail('guarantor sms');
+const bl = (await one(mary, `select officer_find_member('0711700004') m`)).m.express;
+bl.route === 'business' && bl.limit_minor === 1000000 ? pass('no chama: 50% of KSh 20,000 takings gives a KSh 10,000 limit') : fail('bz limit ' + JSON.stringify(bl));
+const bo = (await one(mary, `select officer_express_order('${bz}','Kariobangi Spares','Till 888888',${xitems(10000)},'duka_30',null) id`)).id;
+const bg = (await service(`select role, full_name from request_guarantors where request_id='${bo}'`)).rows[0];
+bg?.role === 'personal' && bg.full_name === 'Hassan Juma' ? pass('no chama: order uses the personal guarantor') : fail('bz guarantor ' + JSON.stringify(bg));
+
 const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coalesce(sum(credit_minor),0)::bigint c from journal_lines`)).rows[0];
 tb.d === tb.c ? pass('books still balance') : fail('trial balance ' + JSON.stringify(tb));
 

@@ -306,7 +306,7 @@ PAGES["how-it-works.html"] = ("How Pesara works | Murabaha, chamas and Qard Hasa
           <li>Your supplier delivers and you confirm in the app.</li>
           <li>You pay weekly, every Friday by 6pm.</li>
         </ol>
-        <p class="note small" style="margin-top:24px">You can get stock worth up to 5 times your chama savings, starting at KSh 5,000 and growing as you pay on time. Your chama stands behind you.</p>
+        <p class="note small" style="margin-top:24px">You can get stock worth up to 5 times your chama savings, starting at KSh 5,000 and growing as you pay on time. Your chama stands behind you. No chama? We look at your business takings instead and you name a guarantor.</p>
       </div>
       <div class="card">
         <h3>Example: Mary's 30-day restock</h3>
@@ -604,7 +604,7 @@ FAQ = [
     ("Why do I pay a processing fee?", "It covers the real work: a credit check, paperwork, a field visit and running your payments. It is paid upfront and never taken out of your stock or money."),
     ("Where do I send money?", "Only to Pesara Limited's account at KCB Bank, over M-Pesa. The app shows the exact steps. Never send Pesara money to a person's own phone number."),
     ("Does Pesara keep my savings?", "No. Pesara is a trade finance company and does not take or hold savings. Keep your savings with your chama or a licensed bank or SACCO. If you saved with Pesara before, we are returning it to your M-Pesa."),
-    ("How much stock can I get?", "Up to 5 times your chama savings, as confirmed by your treasurer. Your first order can be up to KSh 5,000, then KSh 15,000, KSh 30,000 and KSh 50,000 as you pay orders off on time."),
+    ("How much stock can I get?", "Up to 5 times your chama savings, as confirmed by your treasurer. Riders and traders without a chama can qualify on their business takings, with a guarantor, for up to half of one month's takings. Your first order can be up to KSh 5,000, then KSh 15,000, KSh 30,000 and KSh 50,000 as you pay orders off on time."),
     ("Who can be a guarantor?", "For Duka Stock, your chama or another guarantor we agree with you. For Qard Hasan, your chama treasurer and a member of your household."),
     ("When are payments due?", "Every Friday by 6pm, over M-Pesa. The app reminds you by SMS."),
     ("Who do you pay for my stock?", "We pay your supplier directly. The money never passes through your hands, and your supplier knows the stock is coming."),

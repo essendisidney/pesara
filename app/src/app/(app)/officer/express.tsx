@@ -19,7 +19,8 @@ type Order = {
 type Found = {
   member_id: string; full_name: string | null; phone: string; status: string; is_self: boolean;
   duka: { name: string; town: string; main_supplier: string | null } | null;
-  express: { limit_minor: number; savings_minor: number; orders_completed: number; cap_minor: number; hold: string | null };
+  express: { limit_minor: number; savings_minor: number; orders_completed: number; cap_minor: number; hold: string | null; route: 'chama' | 'business' | null; takings_minor: number | null };
+  business: { monthly_takings_minor: number; evidence: string; guarantor_name: string; guarantor_phone: string; guarantor_relationship: string; checked_at: string } | null;
   chama: { chama_name: string; treasurer_name: string; treasurer_phone: string; amount_minor: number; checked_at: string } | null;
   savings: { balance_minor: number; locked_minor: number; available_minor: number; pending_withdrawal_minor: number };
   guarantor: { full_name: string; phone: string } | null;
@@ -50,6 +51,13 @@ export default function Express() {
   const [tName, setTName] = useState('');
   const [tPhone, setTPhone] = useState('');
   const [showChama, setShowChama] = useState(false);
+  const [route, setRoute] = useState<'chama' | 'business'>('chama');
+  const [takings, setTakings] = useState('');
+  const [evidence, setEvidence] = useState<'mpesa_statement' | 'till' | 'wholesaler'>('mpesa_statement');
+  const [bNote, setBNote] = useState('');
+  const [pgName, setPgName] = useState('');
+  const [pgPhone, setPgPhone] = useState('');
+  const [pgRel, setPgRel] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
 
   const setItem = (i: number, patch: Partial<Item>) => setItems((all) => all.map((x, j) => (j === i ? { ...x, ...patch } : x)));
@@ -75,7 +83,14 @@ export default function Express() {
       setCode(''); setAmount('');
       setCName(f.chama?.chama_name ?? ''); setTName(f.chama?.treasurer_name ?? '');
       setTPhone(f.chama ? formatKenyanPhone(f.chama.treasurer_phone) : ''); setCSav('');
-      setShowChama(!f.chama);
+      setShowChama(!f.chama && !f.business);
+      setRoute(f.business && !f.chama ? 'business' : 'chama');
+      setTakings(''); setBNote('');
+      setPgName(f.business?.guarantor_name ?? ''); setPgPhone(f.business ? formatKenyanPhone(f.business.guarantor_phone) : '');
+      setPgRel(f.business?.guarantor_relationship ?? '');
+      if (f.express.route === 'business' && f.business) {
+        setGName(f.business.guarantor_name); setGPhone(formatKenyanPhone(f.business.guarantor_phone));
+      }
     }
   }
   const refresh = () => found && find(found.phone);
@@ -142,6 +157,24 @@ export default function Express() {
     refresh();
   }
 
+  async function recordBusiness() {
+    if (!found) return;
+    setError(null); setMsg(null);
+    const t = shillingsToMinor(takings || '');
+    if (!t) return setError('Enter about how much her business takes in a month.');
+    const gp = normalizeKenyanPhone(pgPhone);
+    if (!gp) return setError('Enter the guarantor\'s phone number.');
+    setBusy(true);
+    const { error: e } = await supabase.rpc('record_business_check', {
+      p_member: found.member_id, p_monthly_takings_minor: t, p_evidence: evidence, p_note: bNote,
+      p_guarantor_name: pgName, p_guarantor_phone: gp, p_relationship: pgRel,
+    });
+    setBusy(false);
+    if (e) return setError(friendlyError(e));
+    setMsg('Recorded. The guarantor gets an SMS telling them they are standing behind her.');
+    refresh();
+  }
+
   async function requestRefund(amt: number) {
     if (!found) return;
     setError(null); setMsg(null); setBusy(true);
@@ -159,7 +192,7 @@ export default function Express() {
 
   return (
     <ScrollScreen title="Duka Stock Express">
-      <Body muted>Pesara buys the stock and pays the wholesaler directly. Limits come from her chama savings (treasurer confirmed, 5 times) and how many orders she has paid off. The member pays a 15% deposit and the processing fee now, then weekly. The price is fixed today and nothing is added for paying late.</Body>
+      <Body muted>Pesara buys the stock and pays the wholesaler directly. Limits come from her chama savings (5 times, treasurer confirmed) or, with no chama, half a month's business takings with a guarantor, and from how many orders she has paid off. The member pays a 15% deposit and the processing fee now, then weekly. The price is fixed today and nothing is added for paying late.</Body>
       <Card>
         <Field label="Member's phone number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="0712 345 678"
           onSubmitEditing={() => find()} />
@@ -171,20 +204,42 @@ export default function Express() {
         <Card>
           <Heading>{found.full_name ?? formatKenyanPhone(found.phone)}</Heading>
           {found.duka && <Body muted>{`${found.duka.name} · ${found.duka.town}`}</Body>}
-          {found.chama ? (
+          {found.chama && (
             <Row label={`Chama savings (${found.chama.chama_name}, ${formatDate(found.chama.checked_at)})`} value={formatKsh(found.chama.amount_minor)} />
-          ) : <Row label="Chama savings" value="Not recorded yet" />}
+          )}
+          {found.business && (
+            <Row label={`Business takings a month (checked ${formatDate(found.business.checked_at)})`} value={formatKsh(found.business.monthly_takings_minor)} />
+          )}
+          {!found.chama && !found.business && <Row label="Chama savings or business check" value="Not recorded yet" />}
           <Row label="Cap from repayment record" value={formatKsh(found.express.cap_minor)} />
           <Row label="Orders paid off" value={String(found.express.orders_completed)} />
-          {!showChama && <Button label="Update chama savings" variant="ghost" onPress={() => setShowChama(true)} />}
+          {!showChama && <Button label="Update chama savings or business check" variant="ghost" onPress={() => setShowChama(true)} />}
           {showChama && (
             <View style={{ gap: 10 }}>
-              <Body muted>Ask her chama treasurer how much she has saved in the chama. The money stays with the chama; Pesara only records the figure and the treasurer gets an SMS to confirm it.</Body>
-              <Field label="Her chama savings (KSh)" value={cSav} onChangeText={setCSav} keyboardType="number-pad" />
-              <Field label="Chama name" value={cName} onChangeText={setCName} />
-              <Field label="Treasurer: full name" value={tName} onChangeText={setTName} />
-              <Field label="Treasurer: phone" value={tPhone} onChangeText={setTPhone} keyboardType="phone-pad" />
-              <Button label="Record chama savings" variant="accent" onPress={recordChama} loading={busy} />
+              <Segmented<'chama' | 'business'> label="Does she belong to a chama?" value={route} onChange={setRoute}
+                options={[{ value: 'chama', label: 'Yes, a chama' }, { value: 'business', label: 'No chama' }]} />
+              {route === 'chama' ? (
+                <>
+                  <Body muted>Ask her chama treasurer how much she has saved in the chama. The money stays with the chama; Pesara only records the figure and the treasurer gets an SMS to confirm it. Limit: 5 times her chama savings.</Body>
+                  <Field label="Her chama savings (KSh)" value={cSav} onChangeText={setCSav} keyboardType="number-pad" />
+                  <Field label="Chama name" value={cName} onChangeText={setCName} />
+                  <Field label="Treasurer: full name" value={tName} onChangeText={setTName} />
+                  <Field label="Treasurer: phone" value={tPhone} onChangeText={setTPhone} keyboardType="phone-pad" />
+                  <Button label="Record chama savings" variant="accent" onPress={recordChama} loading={busy} />
+                </>
+              ) : (
+                <>
+                  <Body muted>Look at her last 3 months of M-Pesa statements or till takings, or ask a wholesaler who supplies her. Limit: half of one month's takings. Add a guarantor who knows her; they get an SMS.</Body>
+                  <Segmented<'mpesa_statement' | 'till' | 'wholesaler'> label="How you checked" value={evidence} onChange={setEvidence}
+                    options={[{ value: 'mpesa_statement', label: 'M-Pesa statement' }, { value: 'till', label: 'Till takings' }, { value: 'wholesaler', label: 'Wholesaler' }]} />
+                  <Field label="Her business takes about (KSh a month)" value={takings} onChangeText={setTakings} keyboardType="number-pad" />
+                  <Field label="Note (optional)" value={bNote} onChangeText={setBNote} placeholder="e.g. 3 statements, steady 20k a month" />
+                  <Field label="Guarantor: full name" value={pgName} onChangeText={setPgName} />
+                  <Field label="Guarantor: phone" value={pgPhone} onChangeText={setPgPhone} keyboardType="phone-pad" />
+                  <Field label="How they know her" value={pgRel} onChangeText={setPgRel} placeholder="e.g. brother, landlord, stage chairman" />
+                  <Button label="Record business check" variant="accent" onPress={recordBusiness} loading={busy} />
+                </>
+              )}
             </View>
           )}
           {msg && <Text style={{ color: colors.good, fontWeight: '700' }}>{msg}</Text>}
@@ -214,8 +269,8 @@ export default function Express() {
           <Button label="Add item" variant="ghost" icon="add" onPress={() => setItems((all) => [...all, { ...EMPTY_ITEM }])} />
           <Segmented<ExpressPlan> label="Pay back over" value={plan} onChange={setPlan}
             options={(Object.keys(EXPRESS_PLANS) as ExpressPlan[]).map((k) => ({ value: k, label: EXPRESS_PLANS[k].label }))} />
-          <Field label="Chama guarantor: full name" value={gName} onChangeText={setGName} />
-          <Field label="Chama guarantor: phone" value={gPhone} onChangeText={setGPhone} keyboardType="phone-pad" />
+          <Field label={`${found.express.route === 'business' ? 'Personal' : 'Chama'} guarantor: full name`} value={gName} onChangeText={setGName} />
+          <Field label={`${found.express.route === 'business' ? 'Personal' : 'Chama'} guarantor: phone`} value={gPhone} onChangeText={setGPhone} keyboardType="phone-pad" />
           {quote && (
             <View style={{ gap: 2, backgroundColor: colors.greenSoft, padding: 12, borderRadius: 12 }}>
               <Row label="Stock" value={formatKsh(total)} />
