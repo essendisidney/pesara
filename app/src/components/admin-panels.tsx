@@ -12,7 +12,7 @@ import { colors } from '@/theme';
 type Overview = {
   members: number; members_active: number; members_review: number; members_unfinished: number; members_this_week: number;
   by_type: Record<string, number>; officers: number;
-  kcb_minor: number; registration_minor: number; books_minor: number; processing_minor: number; markup_minor: number;
+  kcb_minor: number; gab_minor: number; registration_minor: number; books_minor: number; processing_minor: number; markup_minor: number;
   savings_minor: number; deposits_held_minor: number;
   registration_unpaid: number; registration_unpaid_minor: number;
   pending_collections: number; pending_collections_minor: number;
@@ -57,6 +57,7 @@ export function OverviewPanel() {
       <Heading>Money</Heading>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <Stat label="KCB account (per books)" value={formatKsh(o.kcb_minor)} />
+        {Number(o.gab_minor) > 0 && <Stat label="Still in the old GAB account" value={formatKsh(o.gab_minor)} note="Collected before the move to KCB" />}
         <Stat label="Member savings held" value={formatKsh(o.savings_minor)} note="Owed back to members" />
         <Stat label="Income so far" value={formatKsh(income)} />
         <Stat label="Stock still to be paid back" value={formatKsh(o.stock_outstanding_minor)} note={`${o.stock_open} open orders`} />

@@ -2,7 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { Body, Button, Card, ErrorText, Field, Heading, Loading, Pill, ScrollScreen } from '@/components/ui';
+import { Body, Button, Card, ErrorText, Field, Heading, Loading, Pill, ScrollScreen, Segmented } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
 import { PASSBOOK_MINOR, REGISTRATION_MINOR } from '@/lib/joining-fees';
 import { formatDate, formatKsh, shillingsToMinor } from '@/lib/money';
@@ -15,6 +15,8 @@ const PASSBOOK = PASSBOOK_MINOR;
 
 type Person = { member_id: string; full_name: string | null; phone: string; starter_pack: string; has_passbook: boolean; savings_minor: number };
 type Pick = { registration: boolean; passbook: boolean; savings: string };
+type Payment = { ref: string; amount: string; paid_to: 'kcb' | 'gab' };
+const EMPTY_PAYMENT: Payment = { ref: '', amount: '', paid_to: 'kcb' };
 type Remittance = { id: string; mpesa_ref: string; amount_minor: number; status: string; submitted_at: string; review_note: string | null };
 
 function Tick({ on, label, onPress, disabled }: { on: boolean; label: string; onPress: () => void; disabled?: boolean }) {
@@ -34,8 +36,8 @@ export default function Collect() {
   const [people, setPeople] = useState<Person[] | null>(null);
   const [history, setHistory] = useState<Remittance[]>([]);
   const [picks, setPicks] = useState<Record<string, Pick>>({});
-  const [ref, setRef] = useState('');
-  const [sent, setSent] = useState('');
+  const [payments, setPayments] = useState<Payment[]>([{ ...EMPTY_PAYMENT }]);
+  const setPayment = (i: number, patch: Partial<Payment>) => setPayments((all) => all.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -57,7 +59,7 @@ export default function Collect() {
     return (x.registration ? REGISTRATION : 0) + (x.passbook ? PASSBOOK : 0) + (shillingsToMinor(x.savings || '0') ?? 0);
   };
   const total = (people ?? []).reduce((s, p) => s + lineTotal(p.member_id), 0);
-  const sentMinor = shillingsToMinor(sent || '0') ?? 0;
+  const sentMinor = payments.reduce((sum, x) => sum + (shillingsToMinor(x.amount || '0') ?? 0), 0);
 
   async function submit() {
     setError(null);
@@ -67,14 +69,16 @@ export default function Collect() {
       return { member_id: p.member_id, registration: x.registration, passbook: x.passbook, savings_minor: shillingsToMinor(x.savings || '0') ?? 0 };
     });
     if (lines.length === 0) return setError('Tick what each member paid.');
-    if (!/^[A-Z0-9]{10}$/.test(ref.replace(/\s/g, '').toUpperCase())) return setError('The M-Pesa code has 10 letters and numbers, e.g. UKU754JAHB.');
-    if (sentMinor !== total) return setError(`The members add up to ${formatKsh(total)} but you sent ${formatKsh(sentMinor)}. Check who paid what.`);
+    const pays = payments.map((x) => ({ mpesa_ref: x.ref.replace(/\s/g, '').toUpperCase(), amount_minor: shillingsToMinor(x.amount || '0') ?? 0, paid_to: x.paid_to }));
+    if (pays.some((x) => !/^[A-Z0-9]{10}$/.test(x.mpesa_ref))) return setError('Each M-Pesa code has 10 letters and numbers, e.g. UKU754JAHB.');
+    if (pays.some((x) => x.amount_minor <= 0)) return setError('Enter the amount of each M-Pesa payment.');
+    if (sentMinor !== total) return setError(`The members add up to ${formatKsh(total)} but the payments add up to ${formatKsh(sentMinor)}. Check who paid what.`);
     setBusy(true);
-    const { error: e } = await supabase.rpc('submit_remittance', { p_ref: ref, p_amount_minor: sentMinor, p_lines: lines });
+    const { error: e } = await supabase.rpc('submit_collection', { p_payments: pays, p_lines: lines });
     setBusy(false);
     if (e) return setError(friendlyError(e));
     setDone(`Sent for checking: ${formatKsh(sentMinor)} for ${lines.length} member${lines.length > 1 ? 's' : ''}.`);
-    setPicks({}); setRef(''); setSent('');
+    setPicks({}); setPayments([{ ...EMPTY_PAYMENT }]);
     load();
   }
 
@@ -82,7 +86,7 @@ export default function Collect() {
 
   return (
     <ScrollScreen title="Send collections">
-      <Body muted>Send the money you collected to Pesara's KCB account (Paybill 522522) in one M-Pesa payment. Then tick what each member paid and enter the M-Pesa code.</Body>
+      <Body muted>Send the money you collected to Pesara's KCB account (Paybill 522522), ideally in one M-Pesa payment. Then tick what each member paid and enter the M-Pesa code. If the money went in several payments, add each one.</Body>
       {people.length === 0 && <Body muted>Register members first. Only people you registered appear here.</Body>}
       {people.map((p) => {
         const x = pick(p.member_id);
@@ -105,11 +109,22 @@ export default function Collect() {
       {people.length > 0 && (
         <Card style={{ backgroundColor: colors.greenSoft }}>
           <Heading>{`Total collected: ${formatKsh(total)}`}</Heading>
-          <Field label="Amount you sent by M-Pesa (KSh)" value={sent} onChangeText={setSent} keyboardType="number-pad" />
+          {payments.map((x, i) => (
+            <View key={i} style={{ gap: 10, paddingTop: i ? 12 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>
+              <Field label={payments.length > 1 ? `Payment ${i + 1}: M-Pesa code` : 'M-Pesa code'} value={x.ref} onChangeText={(v) => setPayment(i, { ref: v })}
+                autoCapitalize="characters" placeholder="e.g. UKU754JAHB" maxLength={12} />
+              <Field label="Amount (KSh)" value={x.amount} onChangeText={(v) => setPayment(i, { amount: v })} keyboardType="number-pad" />
+              <Segmented<'kcb' | 'gab'> label="Paid to" value={x.paid_to} onChange={(v) => setPayment(i, { paid_to: v })}
+                options={[{ value: 'kcb', label: 'Pesara KCB' }, { value: 'gab', label: 'Old GAB account' }]} />
+              {payments.length > 1 && (
+                <Button label="Remove this payment" variant="ghost" onPress={() => setPayments((all) => all.filter((_, j) => j !== i))} />
+              )}
+            </View>
+          ))}
+          <Button label="Add another M-Pesa payment" variant="ghost" icon="add" onPress={() => setPayments((all) => [...all, { ...EMPTY_PAYMENT }])} />
           {sentMinor > 0 && sentMinor !== total && (
-            <ErrorText>{`Does not match: you collected ${formatKsh(total)} but sent ${formatKsh(sentMinor)}, a difference of ${formatKsh(Math.abs(total - sentMinor))}.`}</ErrorText>
+            <ErrorText>{`Does not match: you collected ${formatKsh(total)} but the payments add up to ${formatKsh(sentMinor)}, a difference of ${formatKsh(Math.abs(total - sentMinor))}.`}</ErrorText>
           )}
-          <Field label="M-Pesa code" value={ref} onChangeText={setRef} autoCapitalize="characters" placeholder="e.g. UKU754JAHB" maxLength={12} />
           {error && <ErrorText>{error}</ErrorText>}
           {done && <Text style={{ color: colors.good, fontWeight: '700' }}>{done}</Text>}
           <Button label="Send for checking" variant="accent" onPress={submit} loading={busy} disabled={total === 0} />

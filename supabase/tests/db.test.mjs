@@ -279,7 +279,7 @@ const lines = (sav) => JSON.stringify([
   { member_id: rosaita, registration: true, passbook: true, savings_minor: 40000 },
   { member_id: mosud, registration: true, passbook: false, savings_minor: sav },
 ]);
-await denied(irene, `select submit_remittance('QWE754JAHB', 200000, '${lines(40000)}'::jsonb)`, "officer's collection must add up: 2,100 collected vs 2,000 sent", 'add up to KSh 2,100 but the M-Pesa payment is KSh 2,000');
+await denied(irene, `select submit_remittance('QWE754JAHB', 200000, '${lines(40000)}'::jsonb)`, "officer's collection must add up: 2,100 collected vs 2,000 sent", 'add up to KSh 2,100 but the M-Pesa payments add up to KSh 2,000');
 await denied(otieno, `select submit_remittance('UKU754JAHA', 210000, '${lines(40000)}'::jsonb)`, "an officer cannot send for members they did not register", 'members you registered');
 const rem = (await one(irene, `select submit_remittance('UKU754JAHA', 210000, '${lines(40000)}'::jsonb) id`)).id;
 await denied(rosaita, `select review_remittance('${rem}', true, null)`, 'members cannot confirm collections', 'Only admins');
@@ -310,6 +310,26 @@ await as(null, `insert into enquiries (full_name, email, kind, message) values (
 pass('website visitor can send an enquiry');
 await denied(null, `select * from enquiries`, 'website visitors cannot read enquiries');
 (await as(admin, `select count(*)::int n from enquiries`)).rows[0].n === 1 ? pass('admin reads enquiries') : fail('enquiries admin');
+
+// ---------- collections paid in several M-Pesa payments, some to the old GAB account
+const mary = fo;
+const gw = await newUser('254711400001');
+const fw = await newUser('254711400002');
+for (const [m, ph] of [[gw, '254711400001'], [fw, '254711400002']]) {
+  const t = (await one(mary, `select start_registration('${ph}') t`)).t;
+  await as(m, `select claim_registration('${t}')`);
+}
+const mlines = JSON.stringify([{ member_id: gw, registration: true, passbook: true, savings_minor: 40000 }, { member_id: fw, registration: true }]);
+await denied(mary, `select submit_collection('[{"mpesa_ref":"UKJ022Q18E","amount_minor":60000,"paid_to":"gab"}]'::jsonb, '${mlines}'::jsonb)`, 'collection must match the payments: 1,700 vs 600', 'add up to KSh 1,700');
+await denied(mary, `select submit_collection('[{"mpesa_ref":"UKJ022Q18E","amount_minor":60000,"paid_to":"gab"},{"mpesa_ref":"UKJ022Q18E","amount_minor":110000,"paid_to":"gab"}]'::jsonb, '${mlines}'::jsonb)`, 'same code twice in one collection is refused', 'already been used');
+const mc = (await one(mary, `select submit_collection('[{"mpesa_ref":"UKJ022Q18E","amount_minor":60000,"paid_to":"gab"},{"mpesa_ref":"UKL022WZD6","amount_minor":110000,"paid_to":"gab"}]'::jsonb, '${mlines}'::jsonb) id`)).id;
+pass('officer sends one collection paid in two GAB payments');
+await denied(gw, `select submit_payment_claim(null, null, 60000, 'UKL022WZD6')`, 'a collection code cannot be claimed by a member', 'Choose what');
+await as(admin, `select review_remittance('${mc}', true, null)`);
+const gb = Object.fromEntries((await service(`select a.code, sum(l.debit_minor - l.credit_minor)::bigint b from journal_lines l join ledger_accounts a on a.id=l.account_id join journal_entries e on e.id=l.entry_id where e.source_id='${mc}' group by a.code`)).rows.map((x) => [x.code, Number(x.b)]));
+gb['1200'] === 170000 && !gb['1100'] && gb['4110'] === -120000 && gb['4120'] === -10000 && gb['2300'] === -40000
+  ? pass('GAB collection books to 1200, not KCB') : fail('gab books ' + JSON.stringify(gb));
+(await one(admin, `select admin_overview() v`)).v.gab_minor === 170000 ? pass('overview shows money held in the old GAB account') : fail('gab overview');
 
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
