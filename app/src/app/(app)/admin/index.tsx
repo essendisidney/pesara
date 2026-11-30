@@ -30,9 +30,9 @@ export default function Admin() {
   const [rejectNote, setRejectNote] = useState<Record<string, string>>({});
   const [claimBusy, setClaimBusy] = useState<string | null>(null);
   const [claimError, setClaimError] = useState<string | null>(null);
-  type Remit = { id: string; mpesa_ref: string; amount_minor: number; submitted_at: string;
+  type Remit = { id: string; mpesa_ref: string; amount_minor: number; submitted_at: string; officer_phone: string | null;
     officer: { full_name: string | null; phone: string } | null;
-    remittance_lines: { item: string; amount_minor: number; profiles: { full_name: string | null; phone: string } | null }[];
+    remittance_lines: { item: string; amount_minor: number; member_name: string | null; member_phone: string | null; profiles: { full_name: string | null; phone: string } | null }[];
     remittance_payments: { mpesa_ref: string; amount_minor: number; paid_to: string }[] };
   const [remits, setRemits] = useState<Remit[]>([]);
   const [paybill, setPaybill] = useState('');
@@ -41,7 +41,7 @@ export default function Admin() {
 
   const loadRemits = useCallback(() => {
     supabase.from('remittances')
-      .select('id, mpesa_ref, amount_minor, submitted_at, officer:profiles!remittances_officer_id_fkey(full_name, phone), remittance_lines(item, amount_minor, profiles(full_name, phone)), remittance_payments(mpesa_ref, amount_minor, paid_to)')
+      .select('id, mpesa_ref, amount_minor, submitted_at, officer_phone, officer:profiles!remittances_officer_id_fkey(full_name, phone), remittance_lines(item, amount_minor, member_name, member_phone, profiles(full_name, phone)), remittance_payments(mpesa_ref, amount_minor, paid_to)')
       .eq('status', 'pending').order('submitted_at')
       .then(({ data }) => setRemits((data as never) ?? []));
   }, []);
@@ -171,13 +171,13 @@ export default function Admin() {
           {claims.length === 0 && remits.length === 0 && <Body muted>No payments waiting.</Body>}
           {remits.map((r) => (
             <Card key={r.id}>
-              <Text style={{ fontWeight: '800', color: colors.ink }}>{`Collection from ${r.officer?.full_name ?? (r.officer ? formatKenyanPhone(r.officer.phone) : 'officer')}`}</Text>
+              <Text style={{ fontWeight: '800', color: colors.ink }}>{`Collection from ${r.officer?.full_name ?? formatKenyanPhone(r.officer?.phone ?? r.officer_phone ?? '')}`}</Text>
               <Body>{`${formatKsh(r.amount_minor)} · sent ${formatDate(r.submitted_at)}`}</Body>
               {r.remittance_payments.map((p) => (
                 <Row key={p.mpesa_ref} label={`${p.mpesa_ref} · ${p.paid_to === 'gab' ? 'old GAB account' : 'KCB'}`} value={formatKsh(p.amount_minor)} />
               ))}
               {r.remittance_lines.map((l, i) => (
-                <Row key={i} label={`${l.profiles?.full_name ?? (l.profiles ? formatKenyanPhone(l.profiles.phone) : 'Member')} · ${({ registration: 'Registration', passbook: 'Passbook', savings: 'Savings' } as Record<string, string>)[l.item]}`}
+                <Row key={i} label={`${l.profiles?.full_name ?? l.member_name ?? (l.profiles ? formatKenyanPhone(l.profiles.phone) : 'Member')}${!l.profiles ? ' (not on the app yet)' : ''} · ${({ registration: 'Registration', passbook: 'Passbook', savings: 'Savings' } as Record<string, string>)[l.item]}`}
                   value={formatKsh(l.amount_minor)} />
               ))}
               <Button label={r.remittance_payments.some((p) => p.paid_to === 'gab') ? 'Confirm, every payment is on the statements' : 'Confirm, it is on the KCB statement'} onPress={() => reviewRemit(r, true)} loading={claimBusy === r.id + 'true'} />

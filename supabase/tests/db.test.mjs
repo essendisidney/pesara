@@ -331,5 +331,22 @@ gb['1200'] === 170000 && !gb['1100'] && gb['4110'] === -120000 && gb['4120'] ===
   ? pass('GAB collection books to 1200, not KCB') : fail('gab books ' + JSON.stringify(gb));
 (await one(admin, `select admin_overview() v`)).v.gab_minor === 170000 ? pass('overview shows money held in the old GAB account') : fail('gab overview');
 
+// ---------- admin records a collection for an officer who is not on the app yet
+const rc = (await one(admin, `select admin_record_collection('254795881657', '[{"mpesa_ref":"QWE111AAAA","amount_minor":170000,"paid_to":"kcb"}]'::jsonb,
+  '[{"name":"Alex Munga","phone":"254711500001","registration":true,"passbook":true,"savings_minor":40000},{"name":"Bakari","registration":true}]'::jsonb) id`)).id;
+pass('admin records a collection with members not yet in the app');
+await denied(irene, `select admin_record_collection('254795881657', '[]'::jsonb, '[]'::jsonb)`, 'officers cannot use the admin recorder', 'Only admins');
+await as(admin, `select review_remittance('${rc}', true, null)`);
+const off2 = await newUser('254795881657');
+(await service(`select officer_id from remittances where id='${rc}'`)).rows[0].officer_id === off2 ? pass('officer takes over the collection when they sign up') : fail('officer link');
+const alex = await newUser('254711500001');
+const af = (await service(`select kind, status from member_fees where member_id='${alex}' order by kind`)).rows;
+const as2 = (await service(`select sum(amount_minor)::int s from savings_deposits where member_id='${alex}'`)).rows[0].s;
+af.length === 2 && af.every((f) => f.status === 'paid') && as2 === 40000 ? pass('member signing up later gets registration, Passbook and KSh 400 savings') : fail('alex link ' + JSON.stringify(af) + as2);
+(await service(`select registered_by from profiles where id='${alex}'`)).rows[0].registered_by === off2 ? pass('and is tagged to the officer') : fail('alex officer');
+await as(admin, `select admin_set_line_phone('${rc}', 'Bakari', '254711500002')`);
+const bak = await newUser('254711500002');
+(await service(`select status from member_fees where member_id='${bak}' and kind='registration'`)).rows[0]?.status === 'paid' ? pass('phone added later links Bakari on sign-up') : fail('bakari');
+
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
