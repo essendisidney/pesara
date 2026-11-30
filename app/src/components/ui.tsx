@@ -49,12 +49,17 @@ export function ScrollScreen({ children, title, back = true }: { children: React
 
 // ---------------------------------------------------------------- brand
 export function Mark({ size = 56 }: { size?: number }) {
-  // The Pesara mark: a yellow ring joined to a dark green stem (the stem sits on top), on cream.
-  const u = size / 160;
+  // The locked Pesara P (23 Nov 2026), in a 96-unit grid: a yellow ring tucked behind a dark green
+  // rounded stem, with a thin cream gap around the stem. The mark is centred on its own bounds.
+  const k = (size * 0.66) / 96;
+  const ox = size / 2 - 65 * k; // mark spans x 22..108, centre 65
+  const oy = size / 2 - 60 * k; // mark spans y 12..108, centre 60
+  const box = (x: number, y: number, w: number, h: number) => ({ position: 'absolute' as const, left: ox + x * k, top: oy + y * k, width: w * k, height: h * k });
   return (
-    <View style={[styles.mark, { width: size, height: size, borderRadius: 40 * u }]}>
-      <View style={{ position: 'absolute', left: 63 * u, top: 32 * u, width: 64 * u, height: 64 * u, borderRadius: 32 * u, borderWidth: 19 * u, borderColor: colors.yellow }} />
-      <View style={{ position: 'absolute', left: 39.5 * u, top: 27.5 * u, width: 25 * u, height: 107 * u, borderRadius: 12.5 * u, backgroundColor: colors.green }} />
+    <View style={[styles.mark, { width: size, height: size, borderRadius: size / 4 }]}>
+      <View style={[box(40, 12, 68, 68), { borderRadius: 34 * k, borderWidth: 20 * k, borderColor: colors.yellow }]} />
+      <View style={[box(18, 8, 32, 104), { borderRadius: 16 * k, backgroundColor: colors.paper }]} />
+      <View style={[box(22, 12, 24, 96), { borderRadius: 12 * k, backgroundColor: colors.green }]} />
     </View>
   );
 }

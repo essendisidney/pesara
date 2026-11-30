@@ -1,5 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Pesara">
+  <!-- Locked Pesara P (23 Nov 2026): ring tucked behind a rounded stem, with a cream gap around the stem. -->
+  <defs>
+    <mask id="pesara-gap">
+      <rect width="160" height="160" fill="#fff"/>
+      <rect x="18" y="8" width="32" height="104" rx="16" fill="#000"/>
+    </mask>
+  </defs>
   <rect width="160" height="160" rx="40" fill="#F8F5EA"/>
-  <circle cx="95" cy="64" r="22.5" fill="none" stroke="#FFB530" stroke-width="19"/>
-  <line x1="52" y1="40" x2="52" y2="122" stroke="#0C3D38" stroke-width="25" stroke-linecap="round"/>
+  <g transform="translate(8.5 14) scale(1.1)">
+    <path mask="url(#pesara-gap)" fill="#FFB530" fill-rule="evenodd" d="M74 12a34 34 0 1 0 0.001 0zM74 32a14 14 0 1 1 -0.001 0z"/>
+    <rect x="22" y="12" width="24" height="96" rx="12" fill="#0C3D38"/>
+  </g>
 </svg>
