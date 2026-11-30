@@ -1,10 +1,13 @@
 // Supabase "Send SMS" auth hook: delivers login codes through Taifa Mobile.
+// Same Taifa request as our other apps (CREDA, OptiRide, Sanga): POST JSON with the key in the `api-key` header.
 // Deploy: supabase functions deploy send-sms --no-verify-jwt
-// Secrets: SEND_SMS_HOOK_SECRET (from Auth > Hooks), TAIFA_SMS_URL, TAIFA_API_KEY, TAIFA_SENDER_ID
+// Secrets: SEND_SMS_HOOK_SECRET (from Auth > Hooks), TAIFA_API_KEY, TAIFA_SENDER_ID (default SIDNET)
 import { Webhook } from 'npm:standardwebhooks@1.0.0';
 
 type HookPayload = { user: { phone: string }; sms: { otp: string } };
+type TaifaRow = { status_code?: string; status_desc?: string; message_id?: string };
 
+const TAIFA_URL = 'https://api.taifamobile.co.ke/sms/sendsms';
 const hookSecret = (Deno.env.get('SEND_SMS_HOOK_SECRET') ?? '').replace('v1,whsec_', '');
 
 function hookError(status: number, message: string) {
@@ -23,23 +26,37 @@ Deno.serve(async (req) => {
     return hookError(401, 'Invalid hook signature');
   }
 
-  const to = payload.user.phone.replace(/^\+/, '');
+  const apiKey = (Deno.env.get('TAIFA_API_KEY') ?? '').trim();
+  if (!apiKey) return hookError(500, 'SMS is not configured');
+  const mobile = '+' + payload.user.phone.replace(/\D/g, '').replace(/^0/, '254');
   const message = `${payload.sms.otp} is your Pesara code. It expires in 5 minutes. Do not share it with anyone.`;
 
-  // TODO: match this request to the Taifa Mobile API used in the Jameiyah app
-  // (endpoint, auth header and field names) before going live.
-  const res = await fetch(Deno.env.get('TAIFA_SMS_URL')!, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${Deno.env.get('TAIFA_API_KEY')}`,
-    },
-    body: JSON.stringify({ to, message, sender_id: Deno.env.get('TAIFA_SENDER_ID') }),
-  });
-
-  if (!res.ok) {
-    console.error('Taifa SMS failed', res.status, await res.text());
+  let row: TaifaRow | undefined;
+  try {
+    const res = await fetch(TAIFA_URL, {
+      method: 'POST',
+      headers: { 'api-key': apiKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mobile,
+        response_type: 'json',
+        sender_name: (Deno.env.get('TAIFA_SENDER_ID') ?? 'SIDNET').trim(),
+        service_id: 0,
+        message,
+      }),
+    });
+    const text = await res.text();
+    const parsed = JSON.parse(text);
+    row = Array.isArray(parsed) ? parsed[0] : parsed;
+  } catch (e) {
+    console.error('Taifa SMS request failed', String(e));
     return hookError(502, 'Could not send the SMS code');
   }
+
+  // 1000 = sent. 1006 = invalid API key. 1009 = wrong data type.
+  if (row?.status_code !== '1000') {
+    console.error('Taifa SMS rejected', row?.status_code, row?.status_desc, 'last4', mobile.slice(-4));
+    return hookError(502, 'Could not send the SMS code');
+  }
+  console.log('Taifa SMS sent', row.message_id, 'last4', mobile.slice(-4));
   return new Response(JSON.stringify({}), { headers: { 'Content-Type': 'application/json' } });
 });
