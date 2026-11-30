@@ -156,28 +156,29 @@ export default function Admin() {
     router.push({ pathname: '/admin/member/[id]', params: { id: (data as { id: string }).id } });
   }
 
-  useFocusEffect(useCallback(() => {
+  const loadAll = useCallback(() => Promise.all([
     supabase.from('profiles').select('id, phone, full_name, submitted_at').eq('status', 'under_review')
-      .order('submitted_at').then(({ data }) => setMembers((data as Member[]) ?? []));
+      .order('submitted_at').then(({ data }) => setMembers((data as Member[]) ?? [])),
     supabase.from('stock_requests').select('*, profiles!stock_requests_member_id_fkey(full_name), member_fees(kind, status)').in('status', STOCK_QUEUE)
-      .order('created_at').then(({ data }) => setOrders((data as never) ?? []));
-    supabase.from('waitlist').select('id', { count: 'exact', head: true }).then(({ count }) => setWaitlist(count ?? 0));
+      .order('created_at').then(({ data }) => setOrders((data as never) ?? [])),
+    supabase.from('waitlist').select('id', { count: 'exact', head: true }).then(({ count }) => setWaitlist(count ?? 0)),
     supabase.from('payment_settings').select('paybill, account_no').single().then(({ data }) => {
       const ps = data as { paybill: string; account_no: string | null } | null;
       if (ps) { setPaybill(ps.paybill); setAccountNo(ps.account_no ?? ''); }
-    });
+    }),
     supabase.from('approval_settings').select('dual_approval_minor').maybeSingle().then(({ data }) => {
       const a = data as { dual_approval_minor: number } | null;
       if (a) setDualMin(a.dual_approval_minor);
-    });
-    supabase.rpc('is_owner').then(({ data }) => setOwner(data === true));
-    loadClaims();
-    loadRemits();
-    loadWithdrawals();
-  }, [loadClaims, loadRemits, loadWithdrawals]));
+    }),
+    supabase.rpc('is_owner').then(({ data }) => setOwner(data === true)),
+    loadClaims(),
+    loadRemits(),
+    loadWithdrawals(),
+  ]), [loadClaims, loadRemits, loadWithdrawals]);
+  useFocusEffect(useCallback(() => { loadAll(); }, [loadAll]));
 
   return (
-    <ScrollScreen title={finance ? 'Admin' : 'Operations'}>
+    <ScrollScreen title={finance ? 'Admin' : 'Operations'} onRefresh={loadAll}>
       <Segmented<Tab>
         label=""
         options={[

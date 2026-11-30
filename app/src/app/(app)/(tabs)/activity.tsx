@@ -1,8 +1,9 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PullScrollView } from '@/components/refresh';
 import { Card, Empty, ListItem, Title } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { formatKsh } from '@/lib/money';
@@ -31,7 +32,6 @@ function dayLabel(iso: string) {
 export default function Activity() {
   const { session, profile } = useAuth();
   const [entries, setEntries] = useState<Entry[]>([]);
-  const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     if (!session) return;
@@ -50,9 +50,7 @@ export default function Activity() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.paper }} edges={['top']}>
-      <ScrollView
-        contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 40 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
+      <PullScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 40 }} onRefresh={load}>
         <Title>Activity</Title>
         {profile?.member_no && <Text style={styles.sub}>Statement for member {profile.member_no}. This matches your account in Pesara’s books.</Text>}
         {entries.length === 0 && (
@@ -77,7 +75,7 @@ export default function Activity() {
             ))}
           </Card>
         ))}
-      </ScrollView>
+      </PullScrollView>
     </SafeAreaView>
   );
 }

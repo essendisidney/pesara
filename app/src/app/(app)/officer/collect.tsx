@@ -90,7 +90,7 @@ export default function Collect() {
   if (!people) return <ScrollScreen title="Send collections"><Loading /></ScrollScreen>;
 
   return (
-    <ScrollScreen title="Send collections">
+    <ScrollScreen title="Send collections" onRefresh={load}>
       <Body muted>Send the money you collected to Pesara's KCB account (Paybill 522522, Account 1358798931), ideally in one M-Pesa payment. Then tick what each member paid and enter the M-Pesa code. Pesara does not take savings: members keep them with their chama. If the money went in several payments, add each one.</Body>
       {people.length === 0 && <Body muted>Register members first with Register a member. Only people you registered appear here.</Body>}
       {people.map((p) => {

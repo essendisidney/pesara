@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BalanceCard } from '@/components/balance-card';
 import { FeeCard } from '@/components/fee-card';
 import { SavingsCard } from '@/components/savings-card';
+import { PullScrollView } from '@/components/refresh';
 import { Avatar, Button, Card, Heading, IconCircle, ListItem, Pill, type IconName } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { isOpen, useFinancing } from '@/lib/financing';
@@ -28,25 +29,27 @@ export default function Home() {
   const { session, profile, refreshProfile } = useAuth();
   const { products, requests, summary, reload } = useFinancing();
   const [reviewNote, setReviewNote] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
   const [starter, setStarter] = useState<MemberFee | null>(null);
   const [maint, setMaint] = useState<MemberFee[]>([]);
   const [savings, setSavings] = useState(0);
 
   const load = useCallback(async () => {
     if (!session) return;
-    await Promise.all([refreshProfile(), reload()]);
-    const { data } = await supabase.from('member_reviews').select('decision, note').eq('member_id', session.user.id)
-      .order('created_at', { ascending: false }).limit(1);
-    const last = data?.[0] as { decision: string; note: string | null } | undefined;
+    // Everything at once, not one after another.
+    const uid = session.user.id;
+    const [, , rv, fee, mf, sv] = await Promise.all([
+      refreshProfile(),
+      reload(),
+      supabase.from('member_reviews').select('decision, note').eq('member_id', uid).order('created_at', { ascending: false }).limit(1),
+      supabase.from('member_fees').select('*').eq('member_id', uid).eq('kind', 'registration').maybeSingle(),
+      supabase.from('member_fees').select('*').eq('member_id', uid).eq('kind', 'maintenance').eq('status', 'due').order('period'),
+      supabase.from('member_savings').select('balance_minor').eq('member_id', uid).maybeSingle(),
+    ]);
+    const last = rv.data?.[0] as { decision: string; note: string | null } | undefined;
     setReviewNote(last && last.decision !== 'approve' ? last.note : null);
-    const { data: fee } = await supabase.from('member_fees').select('*').eq('member_id', session.user.id).eq('kind', 'registration').maybeSingle();
-    setStarter(fee as MemberFee | null);
-    const { data: mf } = await supabase.from('member_fees').select('*').eq('member_id', session.user.id).eq('kind', 'maintenance')
-      .eq('status', 'due').order('period');
-    setMaint((mf as MemberFee[]) ?? []);
-    const { data: sv } = await supabase.from('member_savings').select('balance_minor').eq('member_id', session.user.id).maybeSingle();
-    setSavings(Number((sv as { balance_minor: number } | null)?.balance_minor ?? 0));
+    setStarter(fee.data as MemberFee | null);
+    setMaint((mf.data as MemberFee[]) ?? []);
+    setSavings(Number((sv.data as { balance_minor: number } | null)?.balance_minor ?? 0));
   }, [session, refreshProfile, reload]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -58,9 +61,7 @@ export default function Home() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.paper }} edges={['top']}>
-      <ScrollView
-        contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 40 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
+      <PullScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 40 }} onRefresh={load}>
         <View style={styles.header}>
           <Avatar name={profile?.full_name ?? profile?.phone} />
           <View style={{ flex: 1 }}>
@@ -171,7 +172,7 @@ export default function Home() {
             )}
           </>
         )}
-      </ScrollView>
+      </PullScrollView>
     </SafeAreaView>
   );
 }

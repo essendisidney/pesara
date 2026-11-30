@@ -133,7 +133,7 @@ export default function AdminStock() {
   const upfrontDue = upfront?.status === 'due';
 
   return (
-    <ScrollScreen title={`${product.name} ${req.ref}`}>
+    <ScrollScreen title={`${product.name} ${req.ref}`} onRefresh={load}>
       <Pill label={STATUS_LABEL[req.status]} />
       <Card>
         <Row label="Member" value={owner?.full_name ?? '—'} />

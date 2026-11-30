@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PullScrollView } from '@/components/refresh';
 import { Card, Empty, Heading, IconCircle, ListItem, Pill, Title } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { isOpen, useFinancing } from '@/lib/financing';
@@ -22,7 +23,7 @@ export default function Finance() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.paper }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 40 }}>
+      <PullScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 40 }} onRefresh={reload}>
         <Title>Finance</Title>
         <Text style={styles.lead}>No interest. One fixed price, agreed before you say yes, and no penalties if you pay late.</Text>
 
@@ -68,7 +69,7 @@ export default function Finance() {
             ))
           )}
         </Card>
-      </ScrollView>
+      </PullScrollView>
     </SafeAreaView>
   );
 }

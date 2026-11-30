@@ -21,14 +21,41 @@
       body { overflow: hidden; background: #F8F5EA; }
       #root { display: flex; height: 100%; flex: 1; }
     </style>
-    <script>
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js'); });
+    <style id="pesara-boot">
+      /* Shown the moment the page opens, before the app's JavaScript arrives: the shelf being restocked. */
+      .boot { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 14px; font: 13px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color: #5E6E68; }
+      .boot .shelf { position: relative; width: 72px; height: 66px; }
+      .boot .plank { position: absolute; left: 0; right: 0; top: 46px; height: 4px; border-radius: 2px; background: #B08D57; }
+      .boot .plank::before, .boot .plank::after { content: ""; position: absolute; top: 4px; width: 4px; height: 14px; border-radius: 2px; background: #B08D57; }
+      .boot .plank::before { left: 6px; } .boot .plank::after { right: 6px; }
+      .boot .box { position: absolute; width: 24px; height: 24px; border-radius: 4px; opacity: 0; transform-origin: 50% 100%;
+        animation: drop 2.1s cubic-bezier(.3,.7,.4,1) infinite; }
+      .boot .box::after { content: ""; position: absolute; left: 10px; top: 0; width: 4px; height: 24px; background: #FFB530; opacity: .9; }
+      .boot .b1 { left: 9px; top: 22px; background: #0C3D38; }
+      .boot .b2 { left: 39px; top: 22px; background: #FFB530; animation-delay: .28s; }
+      .boot .b2::after { background: #0C3D38; }
+      .boot .b3 { left: 24px; top: -3px; background: #0C3D38; animation-delay: .56s; }
+      .boot .word { font: 600 15px/1 Georgia, 'Times New Roman', serif; color: #0C3D38; letter-spacing: .2px; }
+      @keyframes drop {
+        0% { opacity: 0; transform: translateY(-60px); }
+        8% { opacity: 1; }
+        22% { transform: translateY(0) scaleY(.8); }
+        28% { transform: translateY(-5px) scaleY(1.02); }
+        33%, 70% { opacity: 1; transform: translateY(0) scaleY(1); }
+        86%, 100% { opacity: 0; transform: translateX(42px); }
       }
-    </script>
+      @media (prefers-reduced-motion: reduce) { .boot .box { animation: none; opacity: 1; } }
+    </style>
+    <script src="/register-sw.js" defer></script>
   </head>
   <body>
     <noscript>You need to enable JavaScript to run Pesara.</noscript>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot" role="progressbar" aria-label="Opening Pesara">
+        <div class="shelf"><div class="box b1"></div><div class="box b2"></div><div class="box b3"></div><div class="plank"></div></div>
+        <div class="word">Pesara</div>
+        <div>Restocking the shelf…</div>
+      </div>
+    </div>
   </body>
 </html>

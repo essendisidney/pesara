@@ -85,7 +85,7 @@ export default function FinanceDetail() {
   const stepIndex = ORDER.indexOf(req.status === 'delivered' ? 'supplier_paid' : req.status);
 
   return (
-    <ScrollScreen title={product.name}>
+    <ScrollScreen title={product.name} onRefresh={load}>
       <Card>
         <ListItem icon={PRODUCT_ICON[product.code] ?? 'wallet'} tone={qard ? 'yellow' : 'green'} title={req.ref} subtitle={STATUS_LABEL[req.status]} />
         {!closed && (

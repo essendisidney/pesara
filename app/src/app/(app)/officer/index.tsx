@@ -23,15 +23,14 @@ const STATUS: Record<string, { label: string; tone: 'green' | 'yellow' | 'red' }
 export default function OfficerHome() {
   const [rows, setRows] = useState<Registration[] | null>(null);
 
-  useFocusEffect(useCallback(() => {
-    supabase.rpc('my_registrations').then(({ data }) => setRows((data as Registration[]) ?? []));
-  }, []));
+  const load = useCallback(() => supabase.rpc('my_registrations').then(({ data }) => setRows((data as Registration[]) ?? [])), []);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const approved = rows?.filter((r) => r.status === 'active').length ?? 0;
   const unpaid = rows?.filter((r) => !['paid', 'waived', 'checking'].includes(r.starter_pack)).length ?? 0;
 
   return (
-    <ScrollScreen title="Field officer">
+    <ScrollScreen title="Field officer" onRefresh={load}>
       <Button label="Register a member" variant="accent" icon="person-add-outline" onPress={() => router.push('/officer/quick')} />
       <Button label="Duka Stock Express" icon="cart-outline" onPress={() => router.push('/officer/express')} />
       <Button label="Repayments: due and late" icon="calendar-outline" onPress={() => router.push('/officer/repayments')} />

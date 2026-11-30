@@ -4,7 +4,6 @@ import type { ComponentProps, ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -15,6 +14,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors, fonts, radius, shadow, space } from '@/theme';
+
+import { PullScrollView, RestockLoader } from './refresh';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -27,7 +28,9 @@ export function Screen({ children, dark }: { children: ReactNode; dark?: boolean
   );
 }
 
-export function ScrollScreen({ children, title, back = true }: { children: ReactNode; title?: string; back?: boolean }) {
+export function ScrollScreen({ children, title, back = true, onRefresh }: {
+  children: ReactNode; title?: string; back?: boolean; onRefresh?: () => unknown | Promise<unknown>;
+}) {
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       {(title || back) && (
@@ -40,9 +43,9 @@ export function ScrollScreen({ children, title, back = true }: { children: React
           {title && <Text style={styles.headerTitle} numberOfLines={1}>{title}</Text>}
         </View>
       )}
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      <PullScrollView contentContainerStyle={styles.scroll} onRefresh={onRefresh}>
         {children}
-      </ScrollView>
+      </PullScrollView>
     </SafeAreaView>
   );
 }
@@ -286,7 +289,7 @@ export function Avatar({ name, size = 44 }: { name?: string | null; size?: numbe
 }
 
 export function Loading() {
-  return <ActivityIndicator color={colors.green} style={{ marginTop: space.xl }} />;
+  return <View style={{ marginTop: space.xl }}><RestockLoader /></View>;
 }
 
 export function Empty({ icon, title, body }: { icon: IconName; title: string; body: string }) {

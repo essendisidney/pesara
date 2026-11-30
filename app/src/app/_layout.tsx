@@ -5,7 +5,7 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { LockProvider, useLock } from '@/lib/lock';
@@ -16,7 +16,10 @@ function RootNavigator() {
   const { ready, session } = useAuth();
   const lock = useLock();
   const [fontsLoaded, fontError] = useFonts({ Newsreader_400Regular, Newsreader_400Regular_Italic, Newsreader_500Medium });
-  const loaded = ready && lock.ready && (fontsLoaded || !!fontError);
+  // Never hold the app back for the serif font: after a moment, show it with the fallback font.
+  const [fontWait, setFontWait] = useState(true);
+  useEffect(() => { const id = setTimeout(() => setFontWait(false), 700); return () => clearTimeout(id); }, []);
+  const loaded = ready && lock.ready && (fontsLoaded || !!fontError || !fontWait);
 
   useEffect(() => {
     if (loaded) SplashScreen.hideAsync();

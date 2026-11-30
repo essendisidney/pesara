@@ -1,7 +1,11 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 
+import { deleteItemAsync, getItemAsync, setItemAsync } from './store';
 import { supabase } from './supabase';
+
+// The last profile seen on this device, so the app can open at once and refresh it in the background.
+const PROFILE_KEY = 'pesara.profile.v1';
 
 export type Role = 'member' | 'officer' | 'admin' | 'operations';
 export type MemberStatus = 'pending_kyc' | 'under_review' | 'active' | 'suspended' | 'rejected';
@@ -40,18 +44,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .select('id, phone, member_no, full_name, role, status, member_type')
       .eq('id', s.user.id)
       .single();
-    setProfile((data as Profile | null) ?? null);
+    if (data) {
+      setProfile(data as Profile);
+      setItemAsync(PROFILE_KEY, JSON.stringify(data)).catch(() => undefined);
+    }
   }, []);
 
   useEffect(() => {
+    // Open straight away with the session and the profile this device saw last time; fetch the fresh
+    // profile in the background instead of making the member wait for the network.
     supabase.auth.getSession().then(async ({ data }) => {
       setSession(data.session);
-      await loadProfile(data.session);
+      if (data.session) {
+        try {
+          const cached = await getItemAsync(PROFILE_KEY);
+          const p = cached ? (JSON.parse(cached) as Profile) : null;
+          if (p && p.id === data.session.user.id) setProfile(p);
+        } catch { /* ignore a bad cache */ }
+      }
       setReady(true);
+      loadProfile(data.session);
     });
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+      if (event === 'INITIAL_SESSION') return;
       setSession(s);
-      loadProfile(s);
+      if (!s) { setProfile(null); deleteItemAsync(PROFILE_KEY).catch(() => undefined); return; }
+      if (event === 'SIGNED_IN' || event === 'USER_UPDATED') loadProfile(s);
     });
     return () => sub.subscription.unsubscribe();
   }, [loadProfile]);
@@ -74,6 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     refreshProfile,
     async signOut() {
+      await deleteItemAsync(PROFILE_KEY).catch(() => undefined);
       await supabase.auth.signOut();
     },
   };

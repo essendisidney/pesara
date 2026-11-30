@@ -22,9 +22,8 @@ const todayIso = () => {
 // Members get SMS reminders automatically: the day before, on the day, and when late. Never a charge.
 export default function Repayments() {
   const [rows, setRows] = useState<Line[] | null>(null);
-  useFocusEffect(useCallback(() => {
-    supabase.rpc('repayment_watchlist').then(({ data }) => setRows((data as Line[]) ?? []));
-  }, []));
+  const load = useCallback(() => supabase.rpc('repayment_watchlist').then(({ data }) => setRows((data as Line[]) ?? [])), []);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
 
   if (!rows) return <ScrollScreen title="Repayments"><Loading /></ScrollScreen>;
   const today = todayIso();
@@ -54,7 +53,7 @@ export default function Repayments() {
   );
 
   return (
-    <ScrollScreen title="Repayments">
+    <ScrollScreen title="Repayments" onRefresh={load}>
       <Body muted>Members get an SMS the day before, on the day and when late. Nothing extra is ever charged. Call late members to agree a plan.</Body>
       {rows.length === 0 && <Empty icon="checkmark-done-outline" title="No open orders" body="When members have Duka Stock to pay, they show here." />}
       {late.length > 0 && <Heading>{`Late: ${late.length} · ${formatKsh(sum(late, (x) => x.overdue_minor))}`}</Heading>}

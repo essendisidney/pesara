@@ -195,7 +195,7 @@ export default function Express() {
   const weekly = o ? Math.ceil(o.sale_price_minor / 100 / o.instalment_count) * 100 : 0;
 
   return (
-    <ScrollScreen title="Duka Stock Express">
+    <ScrollScreen title="Duka Stock Express" onRefresh={() => (found ? find(found.phone) : undefined)}>
       <Body muted>Pesara buys the stock and pays the wholesaler directly. Limits come from her chama savings (5 times, treasurer confirmed) or, with no chama, half a month's business takings with a guarantor, and from how many orders she has paid off. The member pays a 15% deposit and the processing fee now, then weekly. The price is fixed today and nothing is added for paying late.</Body>
       <Card>
         <Field label="Member's phone number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="0712 345 678"
