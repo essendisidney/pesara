@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { Body, Button, Card, ErrorText, Field, Heading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
@@ -32,7 +33,8 @@ const PAY_TO = 'Paybill 522522, Account 1358798931';
 
 // Duka Stock Express: the officer places a pre-approved stock order with the member present.
 export default function Express() {
-  const [phone, setPhone] = useState('');
+  const params = useLocalSearchParams<{ phone?: string }>();
+  const [phone, setPhone] = useState(params.phone ? formatKenyanPhone(params.phone) : '');
   const [found, setFound] = useState<Found | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -94,6 +96,8 @@ export default function Express() {
     }
   }
   const refresh = () => found && find(found.phone);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (params.phone) find(params.phone); }, [params.phone]);
 
   async function placeOrder() {
     if (!found) return;

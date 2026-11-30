@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const dir = fileURLToPath(new URL('../migrations/', import.meta.url));
 const db = new PGlite();
 await db.exec(`
-create role anon; create role authenticated;
+create role anon; create role authenticated; create role service_role;
 create schema auth;
 create table auth.users (id uuid primary key default gen_random_uuid(), phone text);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.uid', true), '')::uuid $$;
@@ -572,6 +572,27 @@ bl.route === 'business' && bl.limit_minor === 1000000 ? pass('no chama: 50% of K
 const bo = (await one(mary, `select officer_express_order('${bz}','Kariobangi Spares','Till 888888',${xitems(10000)},'duka_30',null) id`)).id;
 const bg = (await service(`select role, full_name from request_guarantors where request_id='${bo}'`)).rows[0];
 bg?.role === 'personal' && bg.full_name === 'Hassan Juma' ? pass('no chama: order uses the personal guarantor') : fail('bz guarantor ' + JSON.stringify(bg));
+
+// ---------- reminders, watchlist, supplier paid from staff funds
+const rq = (await one(admin2, `select queue_repayment_reminders(current_date) r`)).r;
+const lateSms = (await service(`select message from sms_outbox where source_type='repayment_reminder' and source_id like '${xo}:%'`)).rows;
+lateSms.length === 1 && lateSms[0].message.includes('still unpaid') && lateSms[0].message.includes('no extra charge') ? pass('reminders: a late member gets a reminder with no charge') : fail('late sms ' + JSON.stringify(lateSms) + JSON.stringify(rq));
+(await service(`select count(*)::int n from sms_outbox where source_type='officer_digest'`)).rows[0].n >= 1 ? pass('reminders: the officer gets a daily summary') : fail('digest');
+await as(admin2, `select queue_repayment_reminders(current_date)`);
+(await service(`select count(*)::int n from sms_outbox where source_type='repayment_reminder' and source_id like '${xo}:%'`)).rows[0].n === 1 ? pass('reminders: never sent twice in a day') : fail('dup');
+const mq = (await one(admin2, `select queue_repayment_reminders(date_trunc('month', current_date)::date) r`)).r;
+mq.maintenance > 0 ? pass('reminders: maintenance reminder on the 1st') : fail('maint reminder ' + JSON.stringify(mq));
+const wl = (await as(mary, `select * from repayment_watchlist()`)).rows.find((x) => x.request_id === xo);
+wl && wl.days_late === 3 && Number(wl.overdue_minor) === 357000 ? pass('watchlist: officer sees the late member, 3 days, KSh 3,570') : fail('watchlist ' + JSON.stringify(wl));
+await denied(bz, `select * from repayment_watchlist()`, 'watchlist: members cannot see it', 'Staff only');
+await as(mary, `select officer_accept_express('${bo}')`);
+const bfee = (await service(`select id, amount_minor from member_fees where request_id='${bo}' and kind='upfront'`)).rows[0];
+const bcl = (await one(mary, `select officer_submit_claim('${bz}','${bfee.id}',null,${bfee.amount_minor},'BZU1234567') id`)).id;
+await as(admin2, `select review_payment_claim('${bcl}', true, null)`);
+await denied(admin2, `select mark_supplier_paid_from('${bo}','UKUNL4Q1FK','cash',0)`, 'staff-paid: must say KCB or staff', 'KCB or staff');
+await as(admin2, `select mark_supplier_paid_from('${bo}','UKUNL4Q1FK','staff',6900)`);
+const sb = (await service(`select a.code, sum(l.credit_minor - l.debit_minor)::bigint b from journal_lines l join ledger_accounts a on a.id=l.account_id join journal_entries e on e.id=l.entry_id where e.source_type='stock_supplier_payment' and e.source_id='${bo}' group by a.code`)).rows;
+sb.find((x) => x.code === '2400')?.b == 1006900 && sb.find((x) => x.code === '5110')?.b == -6900 ? pass('staff-paid: KSh 10,000 + 69 charge owed back to staff') : fail('staff paid books ' + JSON.stringify(sb));
 
 const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coalesce(sum(credit_minor),0)::bigint c from journal_lines`)).rows[0];
 tb.d === tb.c ? pass('books still balance') : fail('trial balance ' + JSON.stringify(tb));

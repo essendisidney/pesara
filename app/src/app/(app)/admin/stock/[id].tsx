@@ -40,6 +40,8 @@ export default function AdminStock() {
   const [note, setNote] = useState('');
   // Other actions
   const [reference, setReference] = useState('');
+  const [paidFrom, setPaidFrom] = useState<'kcb' | 'staff'>('kcb');
+  const [charge, setCharge] = useState('');
   const [payAmount, setPayAmount] = useState('');
   const [payMethod, setPayMethod] = useState<Method>('cash');
 
@@ -250,7 +252,12 @@ export default function AdminStock() {
             ? `Send ${formatKsh(req.cost_minor)} to ${formatKenyanPhone(req.supplier_payment)}, then enter the M-Pesa reference.`
             : `Pay ${formatKsh(req.cost_minor)} to ${req.supplier_payment}, then enter the transaction reference.`}</Body>
           <Field label="Payment reference" value={reference} onChangeText={setReference} autoCapitalize="characters" />
-          <Button label={qard ? 'Money sent' : 'Supplier paid'} onPress={() => run('supplier', 'mark_supplier_paid', { p_request: id, p_reference: reference })} loading={busy === 'supplier'} />
+          <Segmented<'kcb' | 'staff'> label="Paid from" value={paidFrom} onChange={setPaidFrom}
+            options={[{ value: 'kcb', label: 'Pesara KCB' }, { value: 'staff', label: 'Staff M-Pesa (owed back)' }]} />
+          <Field label="Transaction charge (KSh)" value={charge} onChangeText={setCharge} keyboardType="number-pad" placeholder="e.g. 69" />
+          <Button label={qard ? 'Money sent' : 'Supplier paid'} onPress={() => run('supplier', 'mark_supplier_paid_from', {
+            p_request: id, p_reference: reference, p_paid_from: paidFrom, p_fee_minor: shillingsToMinor(charge || '0') ?? 0,
+          })} loading={busy === 'supplier'} />
         </>
       )}
       {req.status === 'accepted' && upfrontDue && (

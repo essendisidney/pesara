@@ -203,6 +203,7 @@ export default function Admin() {
         <Button label="Find" variant="ghost" icon="search" onPress={findMember} />
       </Card>
 
+      {tab === 'overview' && <Button label="Repayments: due and late" variant="ghost" icon="calendar-outline" onPress={() => router.push('/officer/repayments')} />}
       {tab === 'overview' && <OverviewPanel />}
       {tab === 'officers' && <><FacilitationPanel finance={finance} /><Heading>All-time activity</Heading><OfficersPanel /></>}
       {tab === 'enquiries' && <EnquiriesPanel />}
