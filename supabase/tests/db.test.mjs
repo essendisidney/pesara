@@ -414,5 +414,13 @@ dr.need_second_admin === 1 && dr.collections_confirmed === 0 ? pass('SMS match o
 dr = (await one(admin2, `select admin_add_receipts('[]'::jsonb) v`)).v;
 dr.collections_confirmed === 1 ? pass('second admin matching completes it') : fail('sms big 2 ' + JSON.stringify(dr));
 
+// ---------- SMS receipts queue when money is confirmed
+const sms = (await service(`select phone, message from sms_outbox where source_id='${rem}' order by id`)).rows;
+const ros = sms.find((x) => x.phone === '254711300001');
+ros && ros.message.includes('KSh 1,100') && ros.message.includes('Passbook KSh 100') && ros.message.includes('Savings now KSh 400') && sms.some((x) => x.phone === '254723243871' && x.message.includes('KSh 2,100'))
+  ? pass('Rosaita gets an SMS for KSh 1,100 with her savings, Irene gets one for the collection') : fail('sms ' + JSON.stringify(sms));
+(await as(admin, `select count(*)::int n from sms_outbox`)).rows[0].n > 0 && (await as(irene, `select count(*)::int n from sms_outbox`)).rows[0].n === 0
+  ? pass('only admins can see the SMS queue') : fail('sms visibility');
+
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

@@ -23,6 +23,9 @@ type Claim = {
 
 const STOCK_QUEUE: StockStatus[] = ['requested', 'offered', 'accepted', 'supplier_paid', 'delivered'];
 
+// Sends any queued SMS receipts. Fire and forget: the queue retries on the next call.
+const flushSms = () => { supabase.functions.invoke('sms-outbox').catch(() => undefined); };
+
 export default function Admin() {
   const { profile, session } = useAuth();
   const me = session?.user.id;
@@ -63,6 +66,7 @@ export default function Admin() {
       + (r.need_second_admin ? ` ${r.need_second_admin} large one${r.need_second_admin === 1 ? '' : 's'} now need${r.need_second_admin === 1 ? 's' : ''} a second admin.` : '')
       + (r.collections_confirmed + r.payments_confirmed + r.need_second_admin === 0 ? ' Anything still listed below needs more SMS or a manual check.' : ''));
     setSmsText('');
+    flushSms();
     loadClaims();
     loadRemits();
   }
@@ -80,6 +84,7 @@ export default function Admin() {
     const { error } = await supabase.rpc('review_remittance', { p_remittance: r.id, p_accept: accept, p_note: rejectNote[r.id] ?? null });
     setClaimBusy(null);
     if (error) return setClaimError(error.message);
+    if (accept) flushSms();
     loadRemits();
   }
 
@@ -96,6 +101,7 @@ export default function Admin() {
     const { error } = await supabase.rpc('review_payment_claim', { p_claim: c.id, p_accept: accept, p_note: rejectNote[c.id] ?? null });
     setClaimBusy(null);
     if (error) return setClaimError(error.message);
+    if (accept) flushSms();
     loadClaims();
   }
 
