@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Body, Button, Card, ErrorText, Field, Heading, Pill, ProgressBar, Segmented } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
 import { shillingsToMinor } from '@/lib/money';
+import { normalizeKenyanPhone } from '@/lib/phone';
 import type { Client } from '@/lib/supabase';
 import type { Duka } from '@/lib/types';
 import { uploadKycPhoto } from '@/lib/upload';
@@ -12,6 +13,14 @@ import { colors } from '@/theme';
 
 const CONSENT_VERSION = '2026-11-v1';
 const BUSINESS_TYPES = ['General shop', 'Groceries', 'Hardware', 'Cosmetics', 'Other'] as const;
+type MemberType = 'duka' | 'rider' | 'trader' | 'chama';
+const MEMBER_TYPES: { value: MemberType; label: string }[] = [
+  { value: 'duka', label: 'Duka owner' },
+  { value: 'rider', label: 'Rider' },
+  { value: 'trader', label: 'Trader' },
+  { value: 'chama', label: 'Chama member' },
+];
+const STEP2_TITLE: Record<MemberType, string> = { duka: 'Duka', rider: 'Riding', trader: 'Trade', chama: 'Chama' };
 type Kind = 'id-front' | 'id-back' | 'selfie';
 
 // "15/03/1990" -> "1990-03-15"
@@ -46,6 +55,23 @@ export function OnboardingForm({ client, uid, initialName, assisted, onSubmitted
   const [nationalId, setNationalId] = useState('');
   const [dob, setDob] = useState('');
 
+  const [memberType, setMemberType] = useState<MemberType | null>(null);
+  // Rider
+  const [vehicle, setVehicle] = useState<string | null>(null);
+  const [ownership, setOwnership] = useState<string | null>(null);
+  const [stage, setStage] = useState('');
+  const [stageChair, setStageChair] = useState('');
+  // Trader
+  const [goods, setGoods] = useState('');
+  const [market, setMarket] = useState('');
+  // Chama member
+  const [chamaName, setChamaName] = useState('');
+  const [treasurerName, setTreasurerName] = useState('');
+  const [treasurerPhone, setTreasurerPhone] = useState('');
+  const [monthlySaving, setMonthlySaving] = useState('');
+  const [monthsSaving, setMonthsSaving] = useState('');
+  const [occupation, setOccupation] = useState('');
+
   const [dukaName, setDukaName] = useState('');
   const [businessType, setBusinessType] = useState<string | null>(null);
   const [county, setCounty] = useState('');
@@ -60,9 +86,25 @@ export function OnboardingForm({ client, uid, initialName, assisted, onSubmitted
   const [agreed, setAgreed] = useState(false);
 
   useEffect(() => {
+    supabase.from('member_work').select('member_type, details').eq('member_id', uid).maybeSingle().then(({ data }) => {
+      const w = data as { member_type: MemberType; details: Record<string, string | number | null> } | null;
+      if (!w) return;
+      const d = w.details;
+      const str = (k: string) => (d[k] == null ? '' : String(d[k]));
+      setMemberType(w.member_type);
+      setCounty(str('county')); setTown(str('town')); setYears(str('years'));
+      setVehicle(str('vehicle') || null); setOwnership(str('ownership') || null); setStage(str('stage')); setStageChair(str('stage_chair'));
+      if (d.daily_earnings_minor) setDailySales(String(Number(d.daily_earnings_minor) / 100));
+      if (d.daily_sales_minor) setDailySales(String(Number(d.daily_sales_minor) / 100));
+      setGoods(str('goods')); setMarket(str('market'));
+      setChamaName(str('chama_name')); setTreasurerName(str('treasurer_name')); setTreasurerPhone(str('treasurer_phone'));
+      if (d.monthly_saving_minor) setMonthlySaving(String(Number(d.monthly_saving_minor) / 100));
+      setMonthsSaving(str('months_saving')); setOccupation(str('occupation'));
+    });
     supabase.from('dukas').select('*').eq('owner_id', uid).maybeSingle().then(({ data }) => {
       const d = data as Duka | null;
       if (!d) return;
+      setMemberType('duka');
       setDukaName(d.name);
       setBusinessType(d.business_type);
       setCounty(d.county);
@@ -104,6 +146,45 @@ export function OnboardingForm({ client, uid, initialName, assisted, onSubmitted
       p_till_number: till.trim() || null,
       p_main_supplier: supplier,
     });
+    setBusy(false);
+    if (e) return setError(friendlyError(e));
+    setStep(3);
+  }
+
+  async function saveWork() {
+    setError(null);
+    if (!memberType) return setError(assisted ? 'Choose what the member does.' : 'Choose what you do.');
+    if (memberType === 'duka') return saveDuka();
+    if (!county.trim() || !town.trim()) return setError('Enter the county and town.');
+    let details: Record<string, unknown>;
+    if (memberType === 'rider') {
+      const earn = shillingsToMinor(dailySales);
+      if (!vehicle) return setError('Choose the vehicle.');
+      if (!ownership) return setError('Choose whether they own, rent or are paying for it.');
+      if (stage.trim().length < 2) return setError('Enter the stage.');
+      if (earn == null || earn <= 0) return setError('Enter usual daily earnings in shillings.');
+      if (!/^\d{1,2}$/.test(years.trim())) return setError('Enter years riding.');
+      details = { vehicle, ownership, stage, stage_chair: stageChair, daily_earnings_minor: earn, years: years.trim(), county, town };
+    } else if (memberType === 'trader') {
+      const sales = shillingsToMinor(dailySales);
+      if (goods.trim().length < 2) return setError('Enter what they sell.');
+      if (market.trim().length < 2) return setError('Enter the market or place.');
+      if (sales == null || sales <= 0) return setError('Enter usual daily sales in shillings.');
+      if (!/^\d{1,2}$/.test(years.trim())) return setError('Enter years trading.');
+      details = { goods, market, daily_sales_minor: sales, years: years.trim(), county, town };
+    } else {
+      const saving = shillingsToMinor(monthlySaving);
+      const tp = normalizeKenyanPhone(treasurerPhone);
+      if (chamaName.trim().length < 2) return setError('Enter the chama name.');
+      if (treasurerName.trim().length < 3) return setError('Enter the treasurer\'s name.');
+      if (!tp) return setError('Enter the treasurer\'s phone number.');
+      if (saving == null || saving <= 0) return setError('Enter how much is saved a month.');
+      if (!/^\d{1,3}$/.test(monthsSaving.trim())) return setError('Enter how many months they have saved.');
+      details = { chama_name: chamaName, treasurer_name: treasurerName, treasurer_phone: tp, monthly_saving_minor: saving,
+        months_saving: monthsSaving.trim(), occupation, county, town };
+    }
+    setBusy(true);
+    const { error: e } = await supabase.rpc('save_member_work', { p_type: memberType, p_details: details });
     setBusy(false);
     if (e) return setError(friendlyError(e));
     setStep(3);
@@ -170,7 +251,7 @@ export function OnboardingForm({ client, uid, initialName, assisted, onSubmitted
       <View style={{ gap: 8 }}>
         <ProgressBar value={step / 4} />
         <Text style={{ color: colors.muted, fontWeight: '700', fontSize: 13 }}>
-          Step {step} of 4 · {['Your details', 'Your duka', 'Photos', 'Agree and submit'][step - 1]}
+          Step {step} of 4 · {['Your details', memberType ? STEP2_TITLE[memberType] : 'Work', 'Photos', 'Agree and submit'][step - 1]}
         </Text>
       </View>
       {step === 1 && (
@@ -187,22 +268,59 @@ export function OnboardingForm({ client, uid, initialName, assisted, onSubmitted
 
       {step === 2 && (
         <>
-          <Heading>{assisted ? 'Their duka' : 'Your duka'}</Heading>
-          <Field label="Duka name" value={dukaName} onChangeText={setDukaName} autoCapitalize="words" />
-          <Segmented
-            label="What do you sell?"
-            options={BUSINESS_TYPES.map((t) => ({ value: t, label: t }))}
-            value={businessType}
-            onChange={setBusinessType}
-          />
-          <Field label="County" value={county} onChangeText={setCounty} autoCapitalize="words" placeholder="e.g. Nairobi" />
-          <Field label="Town or area" value={town} onChangeText={setTown} autoCapitalize="words" placeholder="e.g. Kawangware" />
-          <Field label="Years in business" value={years} onChangeText={setYears} keyboardType="number-pad" maxLength={2} />
-          <Field label="Usual daily sales (KSh)" value={dailySales} onChangeText={setDailySales} keyboardType="number-pad" placeholder="e.g. 8000" />
-          <Field label="M-Pesa till number (if you have one)" value={till} onChangeText={setTill} keyboardType="number-pad" maxLength={8} />
-          <Field label="Main supplier (optional)" value={supplier} onChangeText={setSupplier} placeholder="e.g. Bidco distributor, Gikomba" />
+          <Heading>{assisted ? 'What does the member do?' : 'What do you do?'}</Heading>
+          <Segmented label="" options={MEMBER_TYPES} value={memberType} onChange={setMemberType} />
+
+          {memberType === 'duka' && (
+            <>
+              <Field label="Duka name" value={dukaName} onChangeText={setDukaName} autoCapitalize="words" />
+              <Segmented label="What does the duka sell?" options={BUSINESS_TYPES.map((t) => ({ value: t, label: t }))} value={businessType} onChange={setBusinessType} />
+              <Field label="Years in business" value={years} onChangeText={setYears} keyboardType="number-pad" maxLength={2} />
+              <Field label="Usual daily sales (KSh)" value={dailySales} onChangeText={setDailySales} keyboardType="number-pad" placeholder="e.g. 8000" />
+              <Field label="M-Pesa till number (if any)" value={till} onChangeText={setTill} keyboardType="number-pad" maxLength={8} />
+              <Field label="Main supplier (optional)" value={supplier} onChangeText={setSupplier} placeholder="e.g. Bidco distributor, Gikomba" />
+            </>
+          )}
+
+          {memberType === 'rider' && (
+            <>
+              <Segmented label="Vehicle" options={[{ value: 'boda', label: 'Boda' }, { value: 'e-boda', label: 'E-boda' }, { value: 'tuktuk', label: 'Tuktuk' }]} value={vehicle} onChange={setVehicle} />
+              <Segmented label="The vehicle is" options={[{ value: 'own', label: 'Owned' }, { value: 'rent', label: 'Rented' }, { value: 'paying', label: 'Still paying' }]} value={ownership} onChange={setOwnership} />
+              <Field label="Stage" value={stage} onChangeText={setStage} autoCapitalize="words" placeholder="e.g. Junda stage" />
+              <Field label="Stage chair's name (optional)" value={stageChair} onChangeText={setStageChair} autoCapitalize="words" />
+              <Field label="Years riding" value={years} onChangeText={setYears} keyboardType="number-pad" maxLength={2} />
+              <Field label="Usual daily earnings (KSh)" value={dailySales} onChangeText={setDailySales} keyboardType="number-pad" placeholder="e.g. 1500" />
+            </>
+          )}
+
+          {memberType === 'trader' && (
+            <>
+              <Field label="What they sell" value={goods} onChangeText={setGoods} placeholder="e.g. vegetables, second-hand clothes" />
+              <Field label="Market or place" value={market} onChangeText={setMarket} autoCapitalize="words" placeholder="e.g. Kongowea market" />
+              <Field label="Years trading" value={years} onChangeText={setYears} keyboardType="number-pad" maxLength={2} />
+              <Field label="Usual daily sales (KSh)" value={dailySales} onChangeText={setDailySales} keyboardType="number-pad" placeholder="e.g. 3000" />
+            </>
+          )}
+
+          {memberType === 'chama' && (
+            <>
+              <Field label="Chama name" value={chamaName} onChangeText={setChamaName} autoCapitalize="words" />
+              <Field label="Treasurer's name" value={treasurerName} onChangeText={setTreasurerName} autoCapitalize="words" />
+              <Field label="Treasurer's phone" value={treasurerPhone} onChangeText={setTreasurerPhone} keyboardType="phone-pad" placeholder="0712 345 678" />
+              <Field label="Saves per month (KSh)" value={monthlySaving} onChangeText={setMonthlySaving} keyboardType="number-pad" placeholder="e.g. 1000" />
+              <Field label="Months saved so far" value={monthsSaving} onChangeText={setMonthsSaving} keyboardType="number-pad" maxLength={3} />
+              <Field label="Work (optional)" value={occupation} onChangeText={setOccupation} placeholder="e.g. tailor, casual worker" />
+            </>
+          )}
+
+          {memberType && (
+            <>
+              <Field label="County" value={county} onChangeText={setCounty} autoCapitalize="words" placeholder="e.g. Mombasa" />
+              <Field label="Town or area" value={town} onChangeText={setTown} autoCapitalize="words" placeholder="e.g. Kisauni" />
+            </>
+          )}
           {error && <ErrorText>{error}</ErrorText>}
-          <Button label="Save and continue" onPress={saveDuka} loading={busy} />
+          <Button label="Save and continue" onPress={saveWork} loading={busy} disabled={!memberType} />
           <Button label="Back" variant="ghost" onPress={() => setStep(1)} />
         </>
       )}
@@ -228,7 +346,7 @@ export function OnboardingForm({ client, uid, initialName, assisted, onSubmitted
         <>
           <Heading>{assisted ? 'Read this to the member' : 'Your data'}</Heading>
           <Card>
-            <Body>{`Pesara Limited collects ${your} name, ID number, date of birth, phone number, ID photos, photo and duka details to confirm who ${you === 'you' ? 'you are' : 'they are'}, to decide on stock orders and to meet our legal duties under Kenyan law.`}</Body>
+            <Body>{`Pesara Limited collects ${your} name, ID number, date of birth, phone number, ID photos, photo and work details to confirm who ${you === 'you' ? 'you are' : 'they are'}, to decide on stock orders and to meet our legal duties under Kenyan law.`}</Body>
             <Body>{`We keep ${your} data secure, we do not sell it, and we only share it with partners who help us run the service or where the law requires. ${assisted ? 'They' : 'You'} can ask to see or correct ${assisted ? 'their' : 'your'} data at any time.`}</Body>
           </Card>
           <Pressable

@@ -50,7 +50,7 @@ await denied(wanjiku, `update profiles set role='admin' where id='${wanjiku}'`, 
 await denied(wanjiku, `update profiles set status='active' where id='${wanjiku}'`, 'member cannot self-approve');
 
 // ---------- onboarding
-await denied(wanjiku, `select submit_onboarding('Wanjiku Kamau','12345678','1990-01-01','${wanjiku}/a.jpg','${wanjiku}/b.jpg','${wanjiku}/s.jpg','v1')`, 'cannot submit without a duka', 'duka');
+await denied(wanjiku, `select submit_onboarding('Wanjiku Kamau','12345678','1990-01-01','${wanjiku}/a.jpg','${wanjiku}/b.jpg','${wanjiku}/s.jpg','v1')`, 'cannot submit without duka or work details', 'work details');
 await as(wanjiku, `select save_duka('Mama Wanjiku Shop','General shop','Nairobi','Kawangware',4,1500000,'123456','Bidco distributor')`);
 pass('member saves duka');
 await denied(wanjiku, `select submit_onboarding('Wanjiku Kamau','12345678','2015-01-01','${wanjiku}/a.jpg','${wanjiku}/b.jpg','${wanjiku}/s.jpg','v1')`, 'under-18 rejected', '18');
@@ -236,6 +236,19 @@ fop.r === 'officer' && fop.s === 'active' && fop.member_no ? pass('a pre-approve
 (await one(admin, `select add_field_officer('254700000099') r`)).r === 'preapproved' ? pass('admin can pre-approve a new officer number') : fail('preapprove');
 (await one(admin, `select add_field_officer('254700000002') r`)).r === 'switched_on' ? pass('admin can switch on an existing member as officer') : fail('switch on');
 await denied(otieno, `select add_field_officer('254700000003')`, 'non-admins cannot add officers', 'Only admins');
+
+// ---------- member types: riders, traders and chama members
+const rider = await newUser('254711200001');
+await denied(rider, `select save_member_work('rider','{"vehicle":"car","ownership":"own","stage":"Junda","daily_earnings_minor":80000,"years":3,"county":"Mombasa","town":"Kisauni"}'::jsonb)`, 'rider needs a valid vehicle', 'Choose the vehicle');
+await as(rider, `select save_member_work('rider','{"vehicle":"boda","ownership":"rent","stage":"Junda stage","daily_earnings_minor":80000,"years":3,"county":"Mombasa","town":"Kisauni"}'::jsonb)`);
+(await service(`select member_type from profiles where id='${rider}'`)).rows[0].member_type === 'rider' ? pass('a rider saves their work details and is marked as a rider') : fail('rider type');
+await as(rider, `select submit_onboarding('Juma Ali Hassan','33445566','1990-01-01','${rider}/a.jpg','${rider}/b.jpg','${rider}/c.jpg','2026-11-v1')`);
+(await service(`select status::text s from profiles where id='${rider}'`)).rows[0].s === 'under_review' ? pass('a rider can submit for review without a duka') : fail('rider submit');
+const cm = await newUser('254711200002');
+await denied(cm, `select save_member_work('chama','{"chama_name":"Upendo","treasurer_name":"Mary W","treasurer_phone":"0712","monthly_saving_minor":100000,"months_saving":4,"county":"Nairobi","town":"Kibera"}'::jsonb)`, "chama member needs the treasurer's phone", 'treasurer');
+await as(cm, `select save_member_work('chama','{"chama_name":"Upendo Women","treasurer_name":"Mary Wanjiru","treasurer_phone":"254712000111","monthly_saving_minor":100000,"months_saving":4,"county":"Nairobi","town":"Kibera"}'::jsonb)`);
+const w = (await as(cm, `select member_type t, details d from member_work`)).rows;
+w.length === 1 && w[0].t === 'chama' && w[0].d.chama_name === 'Upendo Women' ? pass('chama member details saved; member sees only their own') : fail('chama work ' + JSON.stringify(w));
 
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

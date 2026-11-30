@@ -32,6 +32,7 @@ export default function ReviewMember() {
   const [passbook, setPassbook] = useState('');
   const [tick, setTick] = useState(0);
   const [officerName, setOfficerName] = useState<string | null>(null);
+  const [work, setWork] = useState<{ member_type: string; details: Record<string, string | number | null> } | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -47,6 +48,8 @@ export default function ReviewMember() {
       }
       const { data: d } = await supabase.from('dukas').select('*').eq('owner_id', id).maybeSingle();
       setDuka(d as Duka | null);
+      const { data: w } = await supabase.from('member_work').select('member_type, details').eq('member_id', id).maybeSingle();
+      setWork(w as typeof work);
       const paths = [member.id_front_path, member.id_back_path, member.selfie_path].filter(Boolean) as string[];
       if (paths.length) {
         // Links expire after 10 minutes so ID photos are never left exposed.
@@ -102,6 +105,22 @@ export default function ReviewMember() {
       {photo(m.id_front_path, 'ID front')}
       {photo(m.id_back_path, 'ID back')}
       {photo(m.selfie_path, 'Selfie (compare with the ID photo)')}
+      {work && (
+        <>
+          <Heading>{({ rider: 'Rider', trader: 'Trader', chama: 'Chama member' } as Record<string, string>)[work.member_type] ?? 'Work'}</Heading>
+          <Card>
+            {Object.entries(work.details).filter(([, v]) => v != null && v !== '').map(([k, v]) => (
+              <Row key={k}
+                label={({ vehicle: 'Vehicle', ownership: 'Vehicle is', stage: 'Stage', stage_chair: 'Stage chair', daily_earnings_minor: 'Daily earnings',
+                  years: 'Years', goods: 'Sells', market: 'Market', daily_sales_minor: 'Daily sales', chama_name: 'Chama', treasurer_name: 'Treasurer',
+                  treasurer_phone: 'Treasurer phone', monthly_saving_minor: 'Saves a month', months_saving: 'Months saved', occupation: 'Work',
+                  county: 'County', town: 'Town' } as Record<string, string>)[k] ?? k}
+                value={k.endsWith('_minor') ? formatKsh(Number(v)) : k === 'treasurer_phone' ? formatKenyanPhone(String(v))
+                  : k === 'ownership' ? ({ own: 'Owned', rent: 'Rented', paying: 'Still paying' } as Record<string, string>)[String(v)] ?? String(v) : String(v)} />
+            ))}
+          </Card>
+        </>
+      )}
       {duka && (
         <>
           <Heading>Duka</Heading>
