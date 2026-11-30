@@ -14,14 +14,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors, radius, shadow, space } from '@/theme';
+import { colors, fonts, radius, shadow, space } from '@/theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
 // ---------------------------------------------------------------- layout
 export function Screen({ children, dark }: { children: ReactNode; dark?: boolean }) {
   return (
-    <SafeAreaView style={[styles.screen, dark && { backgroundColor: colors.green }]}>
+    <SafeAreaView style={[styles.screen, dark && { backgroundColor: colors.greenDeep }]}>
       <View style={styles.body}>{children}</View>
     </SafeAreaView>
   );
@@ -303,21 +303,21 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.paper },
   body: { flex: 1, padding: space.lg, gap: space.md },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm },
-  backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', ...shadow },
-  headerTitle: { fontSize: 18, fontWeight: '800', color: colors.ink, flexShrink: 1 },
+  backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line },
+  headerTitle: { fontSize: 24, fontFamily: fonts.serif, color: colors.ink, flexShrink: 1, letterSpacing: -0.3 },
   scroll: { padding: space.lg, paddingTop: space.sm, gap: space.md, paddingBottom: 64 },
   mark: { backgroundColor: colors.paper, overflow: 'hidden' },
-  title: { fontSize: 28, fontWeight: '800', color: colors.ink, letterSpacing: -0.5 },
+  title: { fontSize: 34, lineHeight: 39, fontFamily: fonts.serif, color: colors.ink, letterSpacing: -0.6 },
   text: { fontSize: 16, lineHeight: 23, color: colors.ink },
   headingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: space.sm },
-  heading: { fontSize: 18, fontWeight: '800', color: colors.ink },
+  heading: { fontSize: 22, fontFamily: fonts.serif, color: colors.ink, letterSpacing: -0.2 },
   headingAction: { fontSize: 14, fontWeight: '700', color: colors.green },
   errorBox: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', backgroundColor: colors.dangerSoft, padding: 12, borderRadius: radius.sm },
   error: { fontSize: 14, color: colors.danger, flex: 1, lineHeight: 20 },
-  label: { fontSize: 13, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6 },
+  label: { fontSize: 14, fontWeight: '600', color: colors.muted },
   hint: { fontSize: 13, color: colors.muted },
   input: {
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: colors.line,
     backgroundColor: colors.card,
     borderRadius: radius.md,
@@ -326,22 +326,22 @@ const styles = StyleSheet.create({
     fontSize: 17,
     color: colors.ink,
   },
-  button: { borderRadius: radius.md, paddingVertical: 16, alignItems: 'center', borderWidth: 1.5 },
-  buttonText: { fontSize: 16, fontWeight: '700' },
-  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.lg, gap: space.sm, ...shadow },
-  row: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md, paddingVertical: 7 },
+  button: { borderRadius: radius.md, paddingVertical: 16, alignItems: 'center', borderWidth: 1 },
+  buttonText: { fontSize: 16, fontWeight: '600', letterSpacing: 0.1 },
+  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.lg, gap: space.sm, borderWidth: 1, borderColor: colors.line, ...shadow },
+  row: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   rowLabel: { fontSize: 15, color: colors.muted, flexShrink: 1 },
   rowValue: { fontSize: 15, color: colors.ink, fontWeight: '600', textAlign: 'right', flexShrink: 1 },
   pill: { alignSelf: 'flex-start', borderRadius: 99, paddingHorizontal: 10, paddingVertical: 4 },
   pillText: { fontSize: 12, fontWeight: '700' },
   segmented: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  segment: { borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, borderRadius: 99, paddingHorizontal: 16, paddingVertical: 10 },
+  segment: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 9 },
   segmentOn: { backgroundColor: colors.green, borderColor: colors.green },
   segmentText: { fontSize: 14, fontWeight: '600', color: colors.ink },
   listItem: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
   listTitle: { fontSize: 16, fontWeight: '700', color: colors.ink },
   listSub: { fontSize: 13, color: colors.muted },
   listRight: { fontSize: 16, fontWeight: '700', color: colors.ink },
-  track: { height: 8, borderRadius: 4, backgroundColor: colors.greenSoft, overflow: 'hidden' },
+  track: { height: 6, borderRadius: 3, backgroundColor: colors.greenSoft, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 4, backgroundColor: colors.yellow },
 });

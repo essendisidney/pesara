@@ -32,11 +32,11 @@ HEAD = """<!DOCTYPE html>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Pesara">
 <meta name="twitter:card" content="summary">
-<meta name="theme-color" content="#082A26">
+<meta name="theme-color" content="#F4F5F1">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..600&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="site.css">
 {extra}</head>
 <body>
@@ -135,14 +135,15 @@ PAGES["index.html"] = ("Pesara | Shariah-compliant trade finance for small busin
         <span>Interest-free</span><span>Asset-backed</span><span>Price fixed upfront</span><span>No late penalties</span><span>Paid over M-Pesa</span>
       </div>
     </div>
-    <div class="phone" aria-hidden="true">
-      <span class="pill">Duka Stock · 30 days</span>
-      <div class="big">KSh 19,040</div>
-      <div class="cap">Total price, agreed on day one</div>
-      <div class="row"><span>Stock from your supplier</span><b>KSh 20,000</b></div>
-      <div class="row"><span>Paid upfront</span><b>KSh 5,000</b></div>
-      <div class="row"><span>Weekly, every Friday</span><b>KSh 4,760</b></div>
-      <div class="row" style="border:0"><span>If you pay late</span><b>No extra charge</b></div>
+    <div class="passbook" aria-label="Example: a Duka Stock plan in a Pesara Passbook">
+      <div class="head"><b>Pesara Passbook</b><span>Mary W. · Duka Stock, 30 days</span></div>
+      <div class="line"><span class="d">2 Dec</span><span>Stock paid to her supplier</span><b>KSh 20,000</b></div>
+      <div class="line"><span class="d">2 Dec</span><span>Deposit and processing fee</span><b>KSh 5,000</b></div>
+      <div class="line"><span class="d">5 Dec</span><span>First weekly payment</span><b>KSh 4,760</b></div>
+      <div class="line"><span class="d">12 Dec</span><span>Second weekly payment</span><b>KSh 4,760</b></div>
+      <div class="line"><span class="d">19 Dec</span><span>Paid late? No extra charge</span><b>KSh 0</b></div>
+      <div class="total"><span>Her price, fixed on day one</span><b>KSh 19,040</b></div>
+      <div class="stamp" aria-hidden="true"><span>PRICE<em>fixed</em>2 DEC 2026</span></div>
     </div>
   </div>
 </div>
@@ -170,7 +171,7 @@ PAGES["index.html"] = ("Pesara | Shariah-compliant trade finance for small busin
   </div>
 </section>
 
-<section class="light">
+<section class="dark">
   <div class="wrap">
     <div class="eyebrow">Products</div>
     <h2>Three products, each on a recognised Islamic contract</h2>
@@ -183,7 +184,7 @@ PAGES["index.html"] = ("Pesara | Shariah-compliant trade finance for small busin
           <li>Pesara buys it, then sells it to you at a fixed price</li>
           <li>Pay weekly over 14 or 30 days</li>
         </ul>
-        <a class="more" href="how-it-works.html#duka">How Duka Stock works →</a>
+        <a class="more" href="how-it-works.html#duka">How Duka Stock works</a>
       </div>
       <div class="card">
         <span class="tag">Savings</span>
@@ -193,7 +194,7 @@ PAGES["index.html"] = ("Pesara | Shariah-compliant trade finance for small busin
           <li>Every shilling is recorded in your name and shown in the app</li>
           <li>Your saving record decides how much stock you can get</li>
         </ul>
-        <a class="more" href="how-it-works.html#savings">How savings work →</a>
+        <a class="more" href="how-it-works.html#savings">How savings work</a>
       </div>
       <div class="card">
         <span class="tag">Qard Hasan</span>
@@ -203,7 +204,7 @@ PAGES["index.html"] = ("Pesara | Shariah-compliant trade finance for small busin
           <li>Pay back exactly what you received</li>
           <li>12 small weekly payments</li>
         </ul>
-        <a class="more" href="how-it-works.html#qard">How Qard Hasan works →</a>
+        <a class="more" href="how-it-works.html#qard">How Qard Hasan works</a>
       </div>
     </div>
   </div>
@@ -253,7 +254,7 @@ PAGES["index.html"] = ("Pesara | Shariah-compliant trade finance for small busin
     <div class="card">
       <h3>Built by people who have run banks' systems</h3>
       <p class="muted">Pesara's founder has spent more than 15 years implementing core banking systems across over 50 financial institutions in East Africa.</p>
-      <a class="more" href="about.html">About Pesara →</a>
+      <a class="more" href="about.html">About Pesara</a>
     </div>
   </div>
 </section>

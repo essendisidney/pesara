@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Summary } from '@/lib/financing';
 import { formatDate, formatKsh } from '@/lib/money';
-import { colors, radius } from '@/theme';
+import { colors, fonts, radius } from '@/theme';
 
 import { Button, ProgressBar } from './ui';
 
@@ -51,9 +51,9 @@ const styles = StyleSheet.create({
   card: { borderRadius: radius.xl, padding: 22, gap: 14 },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   label: { color: 'rgba(255,255,255,0.8)', fontSize: 14, fontWeight: '600' },
-  amount: { color: '#fff', fontSize: 36, fontWeight: '800', letterSpacing: -1 },
+  amount: { color: '#fff', fontSize: 44, lineHeight: 50, fontFamily: fonts.serif, letterSpacing: -0.8 },
   small: { color: 'rgba(255,255,255,0.75)', fontSize: 13 },
   next: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: radius.md, padding: 12 },
-  nextAmount: { color: '#fff', fontSize: 18, fontWeight: '800', marginTop: 2 },
-  memberNo: { color: 'rgba(255,255,255,0.5)', fontSize: 12, letterSpacing: 1.5, fontWeight: '700' },
+  nextAmount: { color: '#fff', fontSize: 22, fontFamily: fonts.serif, marginTop: 2 },
+  memberNo: { color: 'rgba(210,178,124,0.9)', fontSize: 14, fontFamily: fonts.serifItalic },
 });

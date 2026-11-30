@@ -1,3 +1,7 @@
+import { Newsreader_400Regular } from '@expo-google-fonts/newsreader/400Regular';
+import { Newsreader_400Regular_Italic } from '@expo-google-fonts/newsreader/400Regular_Italic';
+import { Newsreader_500Medium } from '@expo-google-fonts/newsreader/500Medium';
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -11,7 +15,8 @@ SplashScreen.preventAutoHideAsync();
 function RootNavigator() {
   const { ready, session } = useAuth();
   const lock = useLock();
-  const loaded = ready && lock.ready;
+  const [fontsLoaded, fontError] = useFonts({ Newsreader_400Regular, Newsreader_400Regular_Italic, Newsreader_500Medium });
+  const loaded = ready && lock.ready && (fontsLoaded || !!fontError);
 
   useEffect(() => {
     if (loaded) SplashScreen.hideAsync();

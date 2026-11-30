@@ -12,7 +12,7 @@ import { formatKenyanPhone } from '@/lib/phone';
 import { instalmentState, nextPaymentMinor } from '@/lib/schedule';
 import { supabase } from '@/lib/supabase';
 import { GUARANTOR_LABEL, PRODUCT_ICON, STATUS_LABEL, type FinancingProduct, type Guarantor, type Instalment, type MemberFee, type StockRequest } from '@/lib/types';
-import { colors } from '@/theme';
+import { colors, fonts } from '@/theme';
 
 
 // The steps every request goes through, shown as a simple tracker.
@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
   stepLineOn: { backgroundColor: colors.yellow },
   stepText: { fontSize: 11, fontWeight: '700', color: colors.muted, textAlign: 'center' },
   cardLabel: { color: 'rgba(255,255,255,0.75)', fontSize: 14, fontWeight: '600' },
-  cardAmount: { color: '#fff', fontSize: 32, fontWeight: '800' },
+  cardAmount: { color: '#fff', fontSize: 38, fontFamily: fonts.serif, letterSpacing: -0.6 },
   cardSmall: { color: 'rgba(255,255,255,0.75)', fontSize: 13 },
   upfront: { backgroundColor: colors.yellowSoft, borderRadius: 12, padding: 12, gap: 2 },
   upfrontTitle: { fontWeight: '800', color: colors.ink, marginBottom: 4 },
