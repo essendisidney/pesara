@@ -122,3 +122,35 @@ footer .base { display: flex; justify-content: space-between; gap: 16px; flex-wr
   .hero { padding-top: 48px; }
 }
 @media (max-width: 520px) { .grid4 { grid-template-columns: 1fr; } }
+
+/* Global refresh */
+.skip { position: absolute; left: -9999px; top: 8px; background: var(--yellow); color: var(--ink); padding: 8px 14px; border-radius: 8px; z-index: 50; }
+.skip:focus { left: 8px; }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.band { border-top: 1px solid var(--line); background: var(--deep); }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; padding-top: 36px; padding-bottom: 36px; }
+.stats b { display: block; font-family: Fraunces, Georgia, serif; font-size: clamp(30px, 4vw, 42px); color: var(--yellow); line-height: 1.1; }
+.stats span { color: #D6E1DA; font-size: 15px; }
+.stats sup a { color: var(--muted); text-decoration: none; }
+.tag { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--green); background: #E5F1EA; padding: 4px 10px; border-radius: 99px; margin-bottom: 12px; }
+.glossary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin: 32px 0 0; }
+.glossary div { border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+.glossary dt { font-family: Fraunces, Georgia, serif; font-size: 20px; color: var(--yellow); margin-bottom: 6px; }
+.glossary dd { margin: 0; color: #D6E1DA; font-size: 15px; }
+.cta-band { background: linear-gradient(160deg, var(--deep), var(--night)); }
+.cta-band .flow { align-self: center; }
+.disclosure { font-size: 13px; line-height: 1.55; color: var(--muted); max-width: 60em; margin: 0 0 24px; }
+.sources { padding-top: 24px; padding-bottom: 8px; font-size: 13px; color: var(--muted); }
+.sources a { color: var(--muted); }
+.stack { display: grid; gap: 16px; align-content: start; }
+textarea { font: inherit; padding: 13px 14px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.06); color: #fff; width: 100%; resize: vertical; }
+.light textarea { background: #fff; color: var(--ink); border-color: var(--rule); }
+.prose h2 { font-size: 26px; margin-top: 36px; }
+.prose ul { padding-left: 20px; color: #D6E1DA; }
+.prose p { color: #D6E1DA; }
+.prose a { color: var(--yellow); }
+.table td { color: inherit; }
+@media (max-width: 900px) {
+  .stats { grid-template-columns: 1fr 1fr; }
+  .glossary { grid-template-columns: 1fr; }
+}

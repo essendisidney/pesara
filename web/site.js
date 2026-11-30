@@ -1,4 +1,4 @@
-// Shared site script: mobile menu, footer year, waitlist form, Zakat calculator.
+// Shared site script: mobile menu, footer year, contact form, Zakat calculator.
 // Supabase project "pesara". The publishable key is safe in a web page.
 const SUPABASE_URL = 'https://xuykevtljyotigeyefok.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_cYxPPj6RxNKj09nUwsiChA_p573QO1T';
@@ -14,37 +14,30 @@ if (menuBtn && nav) {
   });
 }
 
-function normalizeKenyanPhone(input) {
-  const d = input.replace(/\D/g, '');
-  const local = d.startsWith('254') ? d.slice(3) : d.startsWith('0') ? d.slice(1) : d;
-  return /^[17]\d{8}$/.test(local) ? '254' + local : null;
-}
-
-const form = document.getElementById('wl');
-if (form) {
-  const msg = form.querySelector('.msg');
-  form.addEventListener('submit', async (e) => {
+const enquiry = document.getElementById('enquiry');
+if (enquiry) {
+  const msg = enquiry.querySelector('.msg');
+  const v = (n) => enquiry.elements[n].value.trim();
+  enquiry.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const name = form.elements.fullname.value.trim();
-    const phone = normalizeKenyanPhone(form.elements.phone.value);
-    if (name.length < 2) { msg.textContent = 'Please enter your name.'; return; }
-    if (!phone) { msg.textContent = 'Please enter a Kenyan mobile number, e.g. 0712 345 678.'; return; }
-    const button = form.querySelector('button');
+    const body = {
+      full_name: v('fullname'), organisation: v('organisation') || null, email: v('email'),
+      phone: v('phone') || null, country: v('country') || null, kind: enquiry.elements.kind.value, message: v('message'),
+    };
+    if (body.full_name.length < 2) { msg.textContent = 'Please enter your name.'; return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(body.email)) { msg.textContent = 'Please enter a valid email address.'; return; }
+    if (body.message.length < 5) { msg.textContent = 'Please write a short message.'; return; }
+    const button = enquiry.querySelector('button');
     button.disabled = true;
     msg.textContent = 'Sending…';
     try {
-      const res = await fetch(SUPABASE_URL + '/rest/v1/waitlist', {
+      const res = await fetch(SUPABASE_URL + '/rest/v1/enquiries', {
         method: 'POST',
         headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-        body: JSON.stringify({ full_name: name, phone, interest: form.elements.interest.value }),
+        body: JSON.stringify(body),
       });
-      // 409 means this number is already on the list, which is fine.
-      if (res.ok || res.status === 409) {
-        msg.textContent = 'Asante! You are on the list. We will SMS you at launch.';
-        form.reset();
-      } else {
-        msg.textContent = 'Something went wrong. Please try again.';
-      }
+      if (res.ok) { msg.textContent = 'Thank you. We will reply by email.'; enquiry.reset(); }
+      else { msg.textContent = 'Something went wrong. Please try again.'; }
     } catch {
       msg.textContent = 'No connection. Please try again.';
     }
