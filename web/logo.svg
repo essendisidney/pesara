@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Pesara">
   <rect width="160" height="160" rx="40" fill="#F8F5EA"/>
+  <circle cx="95" cy="64" r="22.5" fill="none" stroke="#FFB530" stroke-width="19"/>
   <line x1="52" y1="40" x2="52" y2="122" stroke="#0C3D38" stroke-width="25" stroke-linecap="round"/>
-  <circle cx="99" cy="64" r="22.5" fill="none" stroke="#FFB530" stroke-width="19"/>
 </svg>

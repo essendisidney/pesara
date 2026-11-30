@@ -1,6 +1,6 @@
 // Pesara service worker. Network first, so members always get the latest app and live data;
 // the cached copy is only used when the phone is offline. Supabase and M-Pesa calls are never cached.
-const CACHE = 'pesara-v2';
+const CACHE = 'pesara-v3';
 const SHELL = ['/', '/manifest.json', '/logo192.png', '/logo512.png'];
 
 self.addEventListener('install', (e) => {

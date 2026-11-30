@@ -49,12 +49,12 @@ export function ScrollScreen({ children, title, back = true }: { children: React
 
 // ---------------------------------------------------------------- brand
 export function Mark({ size = 56 }: { size?: number }) {
-  // The Pesara mark: a dark green stem with a yellow ring, on cream.
+  // The Pesara mark: a yellow ring joined to a dark green stem (the stem sits on top), on cream.
   const u = size / 160;
   return (
     <View style={[styles.mark, { width: size, height: size, borderRadius: 40 * u }]}>
+      <View style={{ position: 'absolute', left: 63 * u, top: 32 * u, width: 64 * u, height: 64 * u, borderRadius: 32 * u, borderWidth: 19 * u, borderColor: colors.yellow }} />
       <View style={{ position: 'absolute', left: 39.5 * u, top: 27.5 * u, width: 25 * u, height: 107 * u, borderRadius: 12.5 * u, backgroundColor: colors.green }} />
-      <View style={{ position: 'absolute', left: 67 * u, top: 32 * u, width: 64 * u, height: 64 * u, borderRadius: 32 * u, borderWidth: 19 * u, borderColor: colors.yellow }} />
     </View>
   );
 }
