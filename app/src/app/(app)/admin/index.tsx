@@ -244,7 +244,7 @@ export default function Admin() {
                 <Row key={p.mpesa_ref} label={`${p.mpesa_ref} · ${p.paid_to === 'gab' ? 'old GAB account' : 'KCB'}`} value={formatKsh(p.amount_minor)} />
               ))}
               {r.remittance_lines.map((l, i) => (
-                <Row key={i} label={`${l.profiles?.full_name ?? l.member_name ?? (l.profiles ? formatKenyanPhone(l.profiles.phone) : 'Member')}${!l.profiles ? ' (not on the app yet)' : ''} · ${({ registration: 'Registration', passbook: 'Passbook', savings: 'Savings' } as Record<string, string>)[l.item]}`}
+                <Row key={i} label={`${l.profiles?.full_name ?? l.member_name ?? (l.profiles ? formatKenyanPhone(l.profiles.phone) : 'Member')}${!l.profiles ? ' (not on the app yet)' : ''} · ${({ registration: 'Registration', passbook: 'Passbook', savings: 'Savings', maintenance: 'Maintenance' } as Record<string, string>)[l.item]}`}
                   value={formatKsh(l.amount_minor)} />
               ))}
               {r.first_approved_by && <Pill label={r.first_approved_by === me ? 'You approved this. A second admin must confirm it' : 'Approved once. Needs your second approval'} tone="warn" />}
