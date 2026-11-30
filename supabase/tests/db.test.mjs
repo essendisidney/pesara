@@ -439,5 +439,10 @@ const fb = (await service(`select a.code, sum(l.debit_minor - l.credit_minor)::b
 fb.find((x) => x.code === '5100')?.b == 250000 ? pass('facilitation is booked as an expense from KCB') : fail('facil books ' + JSON.stringify(fb));
 await denied(ops, `select set_facilitation_rule(300000, 2, 0)`, 'operations cannot change the rule', 'Only finance');
 
+// ---------- facilitation with its M-Pesa charge, paid from a staff member's phone
+await as(admin, `select record_facilitation('254723243871', current_date, 250000, 'QWE777MMMM', 'staff', 3300)`);
+const ff2 = Object.fromEntries((await service(`select a.code, sum(l.debit_minor - l.credit_minor)::bigint b from journal_lines l join ledger_accounts a on a.id=l.account_id join journal_entries e on e.id=l.entry_id join facilitation_payments f on f.id::text=e.source_id where f.mpesa_ref='QWE777MMMM' group by a.code`)).rows.map((x) => [x.code, Number(x.b)]));
+ff2['5100'] === 250000 && ff2['5110'] === 3300 && ff2['2400'] === -253300 && !ff2['1100'] ? pass('KSh 2,500 + KSh 33 charge booked as owed to staff, KCB untouched') : fail('fee books ' + JSON.stringify(ff2));
+
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
