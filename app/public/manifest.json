@@ -1,0 +1,16 @@
+{
+  "name": "Pesara",
+  "short_name": "Pesara",
+  "description": "Chamas, duka stock and fair finance in one app. No interest.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0C3D38",
+  "theme_color": "#0C3D38",
+  "icons": [
+    { "src": "/logo192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/logo512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/maskable512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

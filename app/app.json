@@ -48,6 +48,13 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "web": {
+      "favicon": "./public/favicon.png",
+      "name": "Pesara",
+      "shortName": "Pesara",
+      "themeColor": "#0C3D38",
+      "backgroundColor": "#F8F5EA"
     }
   }
 }
