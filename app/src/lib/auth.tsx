@@ -11,6 +11,7 @@ export type Profile = {
   phone: string;
   member_no: string | null;
   full_name: string | null;
+  member_type?: string | null;
   role: Role;
   status: MemberStatus;
 };
@@ -36,7 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!s) return setProfile(null);
     const { data } = await supabase
       .from('profiles')
-      .select('id, phone, member_no, full_name, role, status')
+      .select('id, phone, member_no, full_name, role, status, member_type')
       .eq('id', s.user.id)
       .single();
     setProfile((data as Profile | null) ?? null);

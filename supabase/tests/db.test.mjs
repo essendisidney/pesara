@@ -348,5 +348,24 @@ await as(admin, `select admin_set_line_phone('${rc}', 'Bakari', '254711500002')`
 const bak = await newUser('254711500002');
 (await service(`select status from member_fees where member_id='${bak}' and kind='registration'`)).rows[0]?.status === 'paid' ? pass('phone added later links Bakari on sign-up') : fail('bakari');
 
+// ---------- one-minute registration
+(await one(mary, `select quick_register('254711600001', 'Fatima  Wanyama', 'trader', 'Kongowea') r`)).r === 'new' ? pass('officer quick-registers a member by name and phone') : fail('quick new');
+await denied(irene, `select quick_register('254711600001', 'Fatima', 'trader', null)`, 'another officer cannot take the same number', 'Another field officer');
+await denied(gw, `select quick_register('254711600009', 'Someone Else', 'duka', null)`, 'members cannot quick-register', 'Only field officers');
+const qr = (await as(mary, `select * from my_registrations() where phone='254711600001'`)).rows[0];
+qr && qr.status === 'not_signed_up' && qr.full_name === 'Fatima Wanyama' ? pass("quick-registered member shows in the officer's list") : fail('quick list ' + JSON.stringify(qr));
+const qc = (await one(mary, `select submit_collection('[{"mpesa_ref":"QWE222BBBB","amount_minor":110000,"paid_to":"kcb"}]'::jsonb,
+  '[{"phone":"254711600001","registration":true,"passbook":true,"savings_minor":40000}]'::jsonb) id`)).id;
+pass('officer sends money for a member who is not on the app yet');
+await denied(mary, `select submit_collection('[{"mpesa_ref":"QWE222CCCC","amount_minor":60000}]'::jsonb, '[{"phone":"254711600001","registration":true}]'::jsonb)`, 'her registration cannot be sent twice', 'already paid or waiting');
+await as(admin, `select review_remittance('${qc}', true, null)`);
+(await as(mary, `select starter_pack s from my_registrations() where phone='254711600001'`)).rows[0].s === 'paid' ? pass('officer sees registration paid before she signs up') : fail('quick paid');
+const fat = await newUser('254711600001');
+const fp = (await service(`select full_name, member_type, registered_by from profiles where id='${fat}'`)).rows[0];
+fp.full_name === 'Fatima Wanyama' && fp.member_type === 'trader' && fp.registered_by === mary ? pass('on first sign-in her account starts with name, type and officer') : fail('quick claim ' + JSON.stringify(fp));
+const ff = (await service(`select count(*)::int n from member_fees where member_id='${fat}' and status='paid'`)).rows[0].n;
+const fsav = (await service(`select coalesce(sum(amount_minor),0)::int s from savings_deposits where member_id='${fat}'`)).rows[0].s;
+ff === 2 && fsav === 40000 ? pass('and her registration, Passbook and KSh 400 savings are already there') : fail('quick fees ' + ff + ' ' + fsav);
+
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

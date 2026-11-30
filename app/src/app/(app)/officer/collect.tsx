@@ -13,7 +13,7 @@ import { colors } from '@/theme';
 const REGISTRATION = REGISTRATION_MINOR;
 const PASSBOOK = PASSBOOK_MINOR;
 
-type Person = { member_id: string; full_name: string | null; phone: string; starter_pack: string; has_passbook: boolean; savings_minor: number };
+type Person = { member_id: string | null; full_name: string | null; phone: string; starter_pack: string; has_passbook: boolean; savings_minor: number };
 type Pick = { registration: boolean; passbook: boolean; savings: string };
 type Payment = { ref: string; amount: string; paid_to: 'kcb' | 'gab' };
 const EMPTY_PAYMENT: Payment = { ref: '', amount: '', paid_to: 'kcb' };
@@ -30,6 +30,8 @@ function Tick({ on, label, onPress, disabled }: { on: boolean; label: string; on
     </Pressable>
   );
 }
+
+const keyOf = (p: { member_id: string | null; phone: string }) => p.member_id ?? p.phone;
 
 // A field officer sends one M-Pesa payment for several members and says who paid what.
 export default function Collect() {
@@ -58,15 +60,16 @@ export default function Collect() {
     const x = pick(id);
     return (x.registration ? REGISTRATION : 0) + (x.passbook ? PASSBOOK : 0) + (shillingsToMinor(x.savings || '0') ?? 0);
   };
-  const total = (people ?? []).reduce((s, p) => s + lineTotal(p.member_id), 0);
+  const total = (people ?? []).reduce((s, p) => s + lineTotal(keyOf(p)), 0);
   const sentMinor = payments.reduce((sum, x) => sum + (shillingsToMinor(x.amount || '0') ?? 0), 0);
 
   async function submit() {
     setError(null);
     setDone(null);
-    const lines = (people ?? []).filter((p) => lineTotal(p.member_id) > 0).map((p) => {
-      const x = pick(p.member_id);
-      return { member_id: p.member_id, registration: x.registration, passbook: x.passbook, savings_minor: shillingsToMinor(x.savings || '0') ?? 0 };
+    const lines = (people ?? []).filter((p) => lineTotal(keyOf(p)) > 0).map((p) => {
+      const x = pick(keyOf(p));
+      const who = p.member_id ? { member_id: p.member_id } : { phone: p.phone };
+      return { ...who, registration: x.registration, passbook: x.passbook, savings_minor: shillingsToMinor(x.savings || '0') ?? 0 };
     });
     if (lines.length === 0) return setError('Tick what each member paid.');
     const pays = payments.map((x) => ({ mpesa_ref: x.ref.replace(/\s/g, '').toUpperCase(), amount_minor: shillingsToMinor(x.amount || '0') ?? 0, paid_to: x.paid_to }));
@@ -87,22 +90,23 @@ export default function Collect() {
   return (
     <ScrollScreen title="Send collections">
       <Body muted>Send the money you collected to Pesara's KCB account (Paybill 522522), ideally in one M-Pesa payment. Then tick what each member paid and enter the M-Pesa code. If the money went in several payments, add each one.</Body>
-      {people.length === 0 && <Body muted>Register members first. Only people you registered appear here.</Body>}
+      {people.length === 0 && <Body muted>Register members first with Register a member. Only people you registered appear here.</Body>}
       {people.map((p) => {
-        const x = pick(p.member_id);
-        const regDone = p.starter_pack === 'paid' || p.starter_pack === 'waived';
+        const k = keyOf(p);
+        const x = pick(k);
+        const regDone = ['paid', 'waived', 'checking'].includes(p.starter_pack);
         return (
-          <Card key={p.member_id}>
+          <Card key={k}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <Text style={{ fontWeight: '800', color: colors.ink }}>{p.full_name ?? formatKenyanPhone(p.phone)}</Text>
-              {lineTotal(p.member_id) > 0 && <Text style={{ fontWeight: '800', color: colors.green }}>{formatKsh(lineTotal(p.member_id))}</Text>}
+              {lineTotal(k) > 0 && <Text style={{ fontWeight: '800', color: colors.green }}>{formatKsh(lineTotal(k))}</Text>}
             </View>
-            <Tick on={x.registration} label={regDone ? 'Registration (already paid)' : 'Registration KSh 600'} disabled={regDone}
-              onPress={() => setPick(p.member_id, { registration: !x.registration })} />
+            <Tick on={x.registration} label={p.starter_pack === 'checking' ? 'Registration (being checked)' : regDone ? 'Registration (already paid)' : 'Registration KSh 600'} disabled={regDone}
+              onPress={() => setPick(k, { registration: !x.registration })} />
             <Tick on={x.passbook} label={p.has_passbook ? 'Passbook (already has one)' : 'Passbook KSh 100'} disabled={p.has_passbook}
-              onPress={() => setPick(p.member_id, { passbook: !x.passbook })} />
+              onPress={() => setPick(k, { passbook: !x.passbook })} />
             <Field label={`Savings (KSh)${p.savings_minor > 0 ? ` · saved so far ${formatKsh(p.savings_minor)}` : ''}`} value={x.savings}
-              onChangeText={(v) => setPick(p.member_id, { savings: v })} keyboardType="number-pad" placeholder="e.g. 400" />
+              onChangeText={(v) => setPick(k, { savings: v })} keyboardType="number-pad" placeholder="e.g. 400" />
           </Card>
         );
       })}

@@ -37,13 +37,14 @@ type Props = {
   client: Client;
   uid: string;
   initialName?: string | null;
+  initialType?: string | null;
   // True when a field officer fills this in for the member, on the officer's phone.
   assisted?: boolean;
   onSubmitted: () => void | Promise<void>;
 };
 
 // The four onboarding steps. Used by members themselves and by field officers.
-export function OnboardingForm({ client, uid, initialName, assisted, onSubmitted }: Props) {
+export function OnboardingForm({ client, uid, initialName, initialType, assisted, onSubmitted }: Props) {
   const supabase = client;
   const you = assisted ? 'the member' : 'you';
   const your = assisted ? "the member's" : 'your';
@@ -55,7 +56,8 @@ export function OnboardingForm({ client, uid, initialName, assisted, onSubmitted
   const [nationalId, setNationalId] = useState('');
   const [dob, setDob] = useState('');
 
-  const [memberType, setMemberType] = useState<MemberType | null>(null);
+  const [memberType, setMemberType] = useState<MemberType | null>(
+    MEMBER_TYPES.some((t) => t.value === initialType) ? (initialType as MemberType) : null);
   // Rider
   const [vehicle, setVehicle] = useState<string | null>(null);
   const [ownership, setOwnership] = useState<string | null>(null);

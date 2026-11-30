@@ -72,7 +72,7 @@ export default function Home() {
         {(profile?.role === 'officer' || profile?.role === 'admin') && (
           <Card style={{ backgroundColor: colors.greenSoft }}>
             <ListItem icon="person-add-outline" title="Register a member" subtitle="Field officer: sign up a new member on this phone"
-              onPress={() => router.push('/officer/register')} />
+              onPress={() => router.push('/officer/quick')} />
             <ListItem icon="people-outline" title="People I registered" onPress={() => router.push('/officer')} />
           </Card>
         )}

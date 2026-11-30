@@ -7,11 +7,12 @@ import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
 
 type Registration = {
-  member_id: string; full_name: string | null; phone: string; status: string; member_type: string | null; starter_pack: string;
+  member_id: string | null; full_name: string | null; phone: string; status: string; member_type: string | null; starter_pack: string;
   has_passbook: boolean; savings_minor: number; registered_at: string;
 };
 
 const STATUS: Record<string, { label: string; tone: 'green' | 'yellow' | 'red' }> = {
+  not_signed_up: { label: 'Not on the app yet', tone: 'yellow' },
   pending_kyc: { label: 'Details not finished', tone: 'yellow' },
   under_review: { label: 'Waiting for approval', tone: 'yellow' },
   active: { label: 'Approved', tone: 'green' },
@@ -27,11 +28,11 @@ export default function OfficerHome() {
   }, []));
 
   const approved = rows?.filter((r) => r.status === 'active').length ?? 0;
-  const unpaid = rows?.filter((r) => r.starter_pack !== 'paid' && r.starter_pack !== 'waived').length ?? 0;
+  const unpaid = rows?.filter((r) => !['paid', 'waived', 'checking'].includes(r.starter_pack)).length ?? 0;
 
   return (
     <ScrollScreen title="Field officer">
-      <Button label="Register a new member" variant="accent" icon="person-add-outline" onPress={() => router.push('/officer/register')} />
+      <Button label="Register a member" variant="accent" icon="person-add-outline" onPress={() => router.push('/officer/quick')} />
       <Button label="Send collections to Pesara" icon="cash-outline" onPress={() => router.push('/officer/collect')} />
       <Button label="Fee guide" variant="ghost" icon="book-outline" onPress={() => router.push('/officer/fees')} />
       {rows && rows.length > 0 && (
@@ -48,11 +49,11 @@ export default function OfficerHome() {
             const s = STATUS[r.status] ?? { label: r.status, tone: 'yellow' as const };
             return (
               <ListItem
-                key={r.member_id}
+                key={r.member_id ?? r.phone}
                 icon={r.status === 'active' ? 'checkmark-circle' : 'time-outline'}
                 tone={s.tone}
                 title={r.full_name ?? formatKenyanPhone(r.phone)}
-                subtitle={`${s.label}${r.starter_pack === 'paid' || r.starter_pack === 'waived' ? '' : ' · registration not paid'}${r.savings_minor > 0 ? ` · saved ${formatKsh(r.savings_minor)}` : ''}`}
+                subtitle={`${s.label}${r.starter_pack === 'paid' || r.starter_pack === 'waived' ? '' : r.starter_pack === 'checking' ? ' · registration being checked' : ' · registration not paid'}${r.savings_minor > 0 ? ` · saved ${formatKsh(r.savings_minor)}` : ''}`}
                 right={formatDate(r.registered_at)}
               />
             );

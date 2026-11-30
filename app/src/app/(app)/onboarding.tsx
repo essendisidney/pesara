@@ -13,6 +13,7 @@ export default function Onboarding() {
         client={supabase}
         uid={session!.user.id}
         initialName={profile?.full_name}
+        initialType={profile?.member_type}
         onSubmitted={async () => { await refreshProfile(); router.replace('/'); }}
       />
     </ScrollScreen>
