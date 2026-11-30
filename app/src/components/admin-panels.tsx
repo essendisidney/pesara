@@ -3,7 +3,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 
-import { Body, Card, Empty, Heading, Loading, Pill, Row } from '@/components/ui';
+import { Body, Button, Card, Empty, Field, Heading, Loading, Pill, Row, Segmented } from '@/components/ui';
 import { formatDate, formatKsh } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
@@ -157,6 +157,115 @@ export function EnquiriesPanel() {
           <Text style={{ color: colors.green, fontWeight: '700' }} onPress={() => Linking.openURL(`mailto:${e.email}`)}>{e.email}</Text>
           {e.phone && <Text style={{ color: colors.green, fontWeight: '700' }} onPress={() => Linking.openURL(`tel:${e.phone!.replace(/\s/g, '')}`)}>{e.phone}</Text>}
           {e.country && <Body muted>{e.country}</Body>}
+        </Card>
+      ))}
+    </>
+  );
+}
+
+type WeekRow = {
+  officer_phone: string; full_name: string | null; signed_up: boolean;
+  registered: number; collected_minor: number; pending_minor: number; active_days: number;
+  qualifies: boolean; due_minor: number; paid_minor: number; paid_ref: string | null; week_start: string;
+};
+type Rule = { weekly_minor: number; min_registrations: number; min_collected_minor: number };
+
+function isoDate(d: Date) {
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+// Weekly facilitation sheet. Operations can see it; only finance records payments or changes the rule.
+export function FacilitationPanel({ finance }: { finance: boolean }) {
+  const [weeksAgo, setWeeksAgo] = useState<'0' | '1'>('0');
+  const [rows, setRows] = useState<WeekRow[] | null>(null);
+  const [rule, setRule] = useState<Rule | null>(null);
+  const [refs, setRefs] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [edit, setEdit] = useState<{ weekly: string; regs: string; collected: string } | null>(null);
+
+  const day = isoDate(new Date(Date.now() - Number(weeksAgo) * 7 * 86400000));
+  const load = useCallback(() => {
+    supabase.rpc('officer_week', { p_week_start: day }).then(({ data, error }) => {
+      if (error) setErr(error.message); else setRows((data as WeekRow[]) ?? []);
+    });
+    supabase.from('facilitation_settings').select('weekly_minor, min_registrations, min_collected_minor').maybeSingle()
+      .then(({ data }) => setRule(data as Rule | null));
+  }, [day]);
+  useFocusEffect(load);
+
+  async function pay(r: WeekRow) {
+    setErr(null);
+    setBusy(r.officer_phone);
+    const { error } = await supabase.rpc('record_facilitation', {
+      p_officer_phone: r.officer_phone, p_week_start: r.week_start, p_amount_minor: r.due_minor, p_ref: refs[r.officer_phone] ?? '',
+    });
+    setBusy(null);
+    if (error) return setErr(error.message);
+    load();
+  }
+
+  async function saveRule() {
+    if (!edit) return;
+    setErr(null);
+    const { error } = await supabase.rpc('set_facilitation_rule', {
+      p_weekly_minor: Math.round(Number(edit.weekly || 0)) * 100,
+      p_min_registrations: Math.round(Number(edit.regs || 0)),
+      p_min_collected_minor: Math.round(Number(edit.collected || 0)) * 100,
+    });
+    if (error) return setErr(error.message);
+    setEdit(null);
+    load();
+  }
+
+  const weekLabel = rows?.[0]?.week_start ? `Week from Monday ${formatDate(rows[0].week_start)}` : '';
+  const due = (rows ?? []).filter((r) => r.qualifies && !r.paid_ref).reduce((s, r) => s + Number(r.due_minor), 0);
+
+  return (
+    <>
+      <Heading>Weekly facilitation</Heading>
+      <Segmented<'0' | '1'> label="" value={weeksAgo} onChange={setWeeksAgo}
+        options={[{ value: '0', label: 'This week' }, { value: '1', label: 'Last week' }]} />
+      {rule && (
+        <Body muted>{`${weekLabel}. Rule: ${formatKsh(rule.weekly_minor)} a week for officers with at least ${rule.min_registrations} registration${rule.min_registrations === 1 ? '' : 's'}`
+          + `${rule.min_collected_minor > 0 ? ` and ${formatKsh(rule.min_collected_minor)} of confirmed collections` : ''}. Still to pay: ${formatKsh(due)}.`}</Body>
+      )}
+      {finance && !edit && rule && (
+        <Text style={{ color: colors.green, fontWeight: '700' }} onPress={() => setEdit({
+          weekly: String(rule.weekly_minor / 100), regs: String(rule.min_registrations), collected: String(rule.min_collected_minor / 100) })}>
+          Change the rule
+        </Text>
+      )}
+      {finance && edit && (
+        <Card>
+          <Field label="Weekly amount (KSh)" value={edit.weekly} onChangeText={(v) => setEdit({ ...edit, weekly: v })} keyboardType="number-pad" />
+          <Field label="Minimum registrations in the week" value={edit.regs} onChangeText={(v) => setEdit({ ...edit, regs: v })} keyboardType="number-pad" />
+          <Field label="Minimum confirmed collections (KSh)" value={edit.collected} onChangeText={(v) => setEdit({ ...edit, collected: v })} keyboardType="number-pad" />
+          <Button label="Save rule" onPress={saveRule} />
+          <Button label="Cancel" variant="ghost" onPress={() => setEdit(null)} />
+        </Card>
+      )}
+      {err && <Body muted>{err}</Body>}
+      {!rows ? <Loading /> : rows.map((r) => (
+        <Card key={r.officer_phone}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <Text style={{ fontWeight: '800', color: colors.ink, flexShrink: 1 }}>{r.full_name ?? formatKenyanPhone(r.officer_phone)}</Text>
+            {r.paid_ref ? <Pill label={`Paid ${formatKsh(r.paid_minor)}`} tone="good" />
+              : r.qualifies ? <Pill label={`Due ${formatKsh(r.due_minor)}`} tone="warn" />
+              : <Pill label="Not qualified yet" />}
+          </View>
+          <Row label="Registered" value={String(r.registered)} />
+          <Row label="Days active" value={String(r.active_days)} />
+          <Row label="Collections confirmed" value={formatKsh(r.collected_minor)} />
+          {Number(r.pending_minor) > 0 && <Row label="Collections waiting" value={formatKsh(r.pending_minor)} />}
+          {r.paid_ref && <Body muted>{`M-Pesa ref ${r.paid_ref}`}</Body>}
+          {finance && r.qualifies && !r.paid_ref && (
+            <>
+              <Field label="M-Pesa code of the payment you sent" value={refs[r.officer_phone] ?? ''} autoCapitalize="characters" maxLength={12}
+                onChangeText={(v) => setRefs((x) => ({ ...x, [r.officer_phone]: v }))} placeholder="e.g. UKU754JAHB" />
+              <Button label={`Record ${formatKsh(r.due_minor)} paid`} variant="ghost" onPress={() => pay(r)} loading={busy === r.officer_phone} />
+            </>
+          )}
         </Card>
       ))}
     </>

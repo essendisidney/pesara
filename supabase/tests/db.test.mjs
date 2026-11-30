@@ -422,5 +422,22 @@ ros && ros.message.includes('KSh 1,100') && ros.message.includes('Passbook KSh 1
 (await as(admin, `select count(*)::int n from sms_outbox`)).rows[0].n > 0 && (await as(irene, `select count(*)::int n from sms_outbox`)).rows[0].n === 0
   ? pass('only admins can see the SMS queue') : fail('sms visibility');
 
+// ---------- weekly facilitation
+const today = (await service(`select (now() at time zone 'Africa/Nairobi')::date d`)).rows[0].d;
+const wk = (await as(ops, `select * from officer_week(current_date)`)).rows;
+const mw = wk.find((x) => x.officer_phone === '254729021759');
+mw && Number(mw.registered) >= 1 && mw.qualifies === true && Number(mw.due_minor) === 250000 ? pass('Mary qualifies for KSh 2,500 this week') : fail('week ' + JSON.stringify(mw));
+const fred = wk.find((x) => x.officer_phone === '254718897673');
+fred && fred.qualifies === false && Number(fred.due_minor) === 0 ? pass('an officer with no activity does not qualify') : fail('fred ' + JSON.stringify(fred));
+await denied(ops, `select record_facilitation('254729021759', current_date, 250000, 'QWE666KKKK')`, 'operations cannot record facilitation payments', 'Only finance');
+await denied(mary, `select * from officer_week(current_date)`, 'officers cannot see the facilitation sheet', 'Staff only');
+await as(admin, `select record_facilitation('254729021759', current_date, 250000, 'QWE666KKKK')`);
+const mw2 = (await as(admin, `select * from officer_week(current_date) where officer_phone='254729021759'`)).rows[0];
+Number(mw2.paid_minor) === 250000 && mw2.paid_ref === 'QWE666KKKK' ? pass('finance records Mary paid KSh 2,500 for the week') : fail('paid ' + JSON.stringify(mw2));
+await denied(admin, `select record_facilitation('254729021759', current_date, 250000, 'QWE666LLLL')`, 'the same week cannot be paid twice', 'already been paid');
+const fb = (await service(`select a.code, sum(l.debit_minor - l.credit_minor)::bigint b from journal_lines l join ledger_accounts a on a.id=l.account_id join journal_entries e on e.id=l.entry_id where e.source_type='facilitation' group by a.code`)).rows;
+fb.find((x) => x.code === '5100')?.b == 250000 ? pass('facilitation is booked as an expense from KCB') : fail('facil books ' + JSON.stringify(fb));
+await denied(ops, `select set_facilitation_rule(300000, 2, 0)`, 'operations cannot change the rule', 'Only finance');
+
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

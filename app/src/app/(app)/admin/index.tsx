@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { EnquiriesPanel, OfficersPanel, OverviewPanel } from '@/components/admin-panels';
+import { EnquiriesPanel, FacilitationPanel, OfficersPanel, OverviewPanel } from '@/components/admin-panels';
 import { Body, Button, Card, ErrorText, Field, Heading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { formatDate, formatKsh } from '@/lib/money';
@@ -185,7 +185,7 @@ export default function Admin() {
       </Card>
 
       {tab === 'overview' && <OverviewPanel />}
-      {tab === 'officers' && <OfficersPanel />}
+      {tab === 'officers' && <><FacilitationPanel finance={finance} /><Heading>All-time activity</Heading><OfficersPanel /></>}
       {tab === 'enquiries' && <EnquiriesPanel />}
       {waitlist != null && waitlist > 0 && tab === 'overview' && <Body muted>{waitlist} people joined the old website waitlist.</Body>}
 
