@@ -33,6 +33,7 @@ export default function OfficerHome() {
   return (
     <ScrollScreen title="Field officer">
       <Button label="Register a member" variant="accent" icon="person-add-outline" onPress={() => router.push('/officer/quick')} />
+      <Button label="Duka Stock Express" icon="cart-outline" onPress={() => router.push('/officer/express')} />
       <Button label="Send collections to Pesara" icon="cash-outline" onPress={() => router.push('/officer/collect')} />
       <Button label="Fee guide" variant="ghost" icon="book-outline" onPress={() => router.push('/officer/fees')} />
       {rows && rows.length > 0 && (

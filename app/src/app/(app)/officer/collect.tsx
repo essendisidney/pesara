@@ -91,7 +91,7 @@ export default function Collect() {
 
   return (
     <ScrollScreen title="Send collections">
-      <Body muted>Send the money you collected to Pesara's KCB account (Paybill 522522), ideally in one M-Pesa payment. Then tick what each member paid and enter the M-Pesa code. If the money went in several payments, add each one.</Body>
+      <Body muted>Send the money you collected to Pesara's KCB account (Paybill 522522, Account 1358798931), ideally in one M-Pesa payment. Then tick what each member paid and enter the M-Pesa code. If the money went in several payments, add each one.</Body>
       {people.length === 0 && <Body muted>Register members first with Register a member. Only people you registered appear here.</Body>}
       {people.map((p) => {
         const k = keyOf(p);

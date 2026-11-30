@@ -108,6 +108,13 @@ export default function FeeGuide() {
         </>
       )}
 
+      <Heading>Duka Stock Express</Heading>
+      <Card>
+        <Body>Members with savings and no overdue payments can order on the spot. First order up to 5 times their savings, at most KSh 15,000. After one order is paid off, up to KSh 30,000. After three, up to KSh 50,000.</Body>
+        <Body muted>A member cannot start a new order while a weekly payment is overdue, or if maintenance is unpaid after the 5th of the month. Nothing extra is charged. They clear it and order again.</Body>
+        <Row label="Pay to" value="Paybill 522522, Account 1358798931" strong />
+      </Card>
+
       <Heading>How to talk about it</Heading>
       <Card>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>

@@ -34,7 +34,7 @@ export default function Admin() {
   const finance = profile?.role === 'admin';
   const [tab, setTab] = useState<Tab>('overview');
   const [members, setMembers] = useState<Member[]>([]);
-  const [orders, setOrders] = useState<(StockRequest & { profiles: { full_name: string | null } | null })[]>([]);
+  const [orders, setOrders] = useState<(StockRequest & { express?: boolean; profiles: { full_name: string | null } | null; member_fees?: { kind: string; status: string }[] })[]>([]);
   const [waitlist, setWaitlist] = useState<number | null>(null);
   const [claims, setClaims] = useState<Claim[]>([]);
   const [rejectNote, setRejectNote] = useState<Record<string, string>>({});
@@ -142,7 +142,7 @@ export default function Admin() {
   useFocusEffect(useCallback(() => {
     supabase.from('profiles').select('id, phone, full_name, submitted_at').eq('status', 'under_review')
       .order('submitted_at').then(({ data }) => setMembers((data as Member[]) ?? []));
-    supabase.from('stock_requests').select('*, profiles!stock_requests_member_id_fkey(full_name)').in('status', STOCK_QUEUE)
+    supabase.from('stock_requests').select('*, profiles!stock_requests_member_id_fkey(full_name), member_fees(kind, status)').in('status', STOCK_QUEUE)
       .order('created_at').then(({ data }) => setOrders((data as never) ?? []));
     supabase.from('waitlist').select('id', { count: 'exact', head: true }).then(({ count }) => setWaitlist(count ?? 0));
     supabase.from('payment_settings').select('paybill, account_no').single().then(({ data }) => {
@@ -272,7 +272,7 @@ export default function Admin() {
         <>
           {orders.length === 0 && <Body muted>No open stock orders.</Body>}
           {STOCK_QUEUE.map((s) => {
-            const list = orders.filter((o) => o.status === s);
+            const list = orders.filter((o) => o.status === s).sort((a, b) => Number(!!b.express) - Number(!!a.express));
             if (!list.length) return null;
             return (
               <View key={s} style={{ gap: 12 }}>
@@ -286,7 +286,12 @@ export default function Admin() {
                       </View>
                       <Body muted>{({ duka_stock: 'Duka Stock', asset: 'Asset Finance', qard: 'Qard Hassan' } as Record<string, string>)[o.product_code] ?? o.product_code} · {o.supplier_name} · {formatKsh(o.sale_price_minor ?? o.requested_total_minor)}</Body>
                       {s === 'requested' && <Pill label="Needs an offer" tone="warn" />}
-                      {s === 'accepted' && <Pill label="Pay the supplier" tone="warn" />}
+                      {o.express && <Pill label="Express" tone="good" />}
+                      {s === 'accepted' && (() => {
+                        const up = o.member_fees?.find((f) => f.kind === 'upfront');
+                        const ready = !up || up.status === 'paid' || up.status === 'waived';
+                        return <Pill label={ready ? (o.express ? 'Upfront confirmed: pay the wholesaler today' : 'Pay the supplier') : 'Waiting for the upfront payment'} tone={ready ? 'warn' : 'neutral'} />;
+                      })()}
                     </Card>
                   </Pressable>
                 ))}

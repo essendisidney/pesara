@@ -482,5 +482,47 @@ await as(admin, `select review_remittance('${owId}', true, null)`);
 const ow2 = Object.values(await one(admin2, `select admin_record_collection('254711000002','[{"mpesa_ref":"OWN7654321","amount_minor":5000,"paid_to":"kcb"}]'::jsonb, '[{"name":"Other Test","savings_minor":5000}]'::jsonb) id`))[0];
 await denied(admin2, `select review_remittance('${ow2}', true, null)`, 'other admins still cannot confirm their own entry', 'another admin');
 
+// ---------- Duka Stock Express
+const ex = await newUser('254711700001');
+await service(`update profiles set status='active', full_name='Halima Express' where id='${ex}'`);
+await service(`select open_member_account('${ex}')`);
+await as(ex, `select save_duka('Halima Duka','General shop','Nairobi','Eastleigh',3,800000,null,'Bidco')`);
+await service(`update member_fees set status='waived' where member_id='${ex}' and kind='maintenance'`);
+const f0 = (await one(mary, `select officer_find_member('0711700001') m`)).m;
+f0.member_id === ex && f0.express.hold?.includes('Not enough savings') ? pass('express: no savings, no limit') : fail('express no savings ' + JSON.stringify(f0));
+await service(`insert into savings_deposits (member_id, amount_minor, reference) values ('${ex}', 300000, 'TEST')`);
+const f1 = (await one(mary, `select officer_find_member('254711700001') m`)).m;
+f1.express.limit_minor === 1500000 && f1.express.hold === null ? pass('express: KSh 3,000 savings gives a KSh 15,000 first-order limit') : fail('express limit ' + JSON.stringify(f1.express));
+const xitems = (sh) => `'[{"name":"Unga","qty":1,"unit_cost_minor":${sh * 100}}]'::jsonb`;
+const gx = `'{"full_name":"Chama Mwenyekiti","phone":"254711700009"}'::jsonb`;
+await denied(mary, `select officer_express_order('${ex}','Bidco Eastleigh','Till 555555',${xitems(16000)},'duka_30',${gx})`, 'express: order above the limit refused', 'limit');
+await denied(mary, `select officer_express_order('${ex}','Bidco Eastleigh','Till 555555',${xitems(15000)},'duka_30',null)`, 'express: first order needs a chama guarantor', 'guarantor');
+await denied(ex, `select officer_express_order('${ex}','Bidco Eastleigh','Till 555555',${xitems(15000)},'duka_30',${gx})`, 'express: members cannot use the officer order', 'officers only');
+const xo = (await one(mary, `select officer_express_order('${ex}','Bidco Eastleigh','Till 555555',${xitems(15000)},'duka_30',${gx}) id`)).id;
+const xr = (await service(`select status, deposit_minor d, markup_minor m, processing_fee_minor f, sale_price_minor s, express, entered_by from stock_requests where id='${xo}'`)).rows[0];
+xr.status === 'offered' && Number(xr.d) === 225000 && Number(xr.m) === 153000 && Number(xr.f) === 100000 && Number(xr.s) === 1428000 && xr.express && xr.entered_by === mary
+  ? pass('express: offer made at once (deposit 2,250, markup 1,530, fee 1,000, price 14,280)') : fail('express offer ' + JSON.stringify(xr));
+(await service(`select message from sms_outbox where source_type='express_offer' and source_id='${xo}'`)).rows[0]?.message.includes('3,250') ? pass('express: member gets the terms and the KSh 3,250 to pay by SMS') : fail('express sms');
+await as(mary, `select officer_accept_express('${xo}')`);
+const xi = (await service(`select count(*)::int n, sum(amount_minor)::int s, min(amount_minor)::int lo from stock_instalments where request_id='${xo}'`)).rows[0];
+xi.n === 4 && xi.s === 1428000 && xi.lo === 357000 ? pass('express: 4 weekly payments of KSh 3,570') : fail('express instalments ' + JSON.stringify(xi));
+const xfee = (await service(`select id, amount_minor from member_fees where request_id='${xo}' and kind='upfront'`)).rows[0];
+Number(xfee.amount_minor) === 325000 ? pass('express: upfront KSh 3,250 is due') : fail('express upfront ' + JSON.stringify(xfee));
+await denied(admin2, `select mark_supplier_paid('${xo}','BANKREF001')`, 'express: wholesaler not paid before the upfront is confirmed', 'upfront');
+const xc = (await one(mary, `select officer_submit_claim('${ex}','${xfee.id}',null,325000,'EXP1234567') id`)).id;
+await as(admin2, `select review_payment_claim('${xc}', true, null)`);
+await as(admin2, `select mark_supplier_paid('${xo}','BANKREF001')`);
+(await service(`select status from stock_requests where id='${xo}'`)).rows[0].status === 'supplier_paid' ? pass('express: confirmed upfront, wholesaler paid the same day') : fail('express pay supplier');
+const f2 = (await one(mary, `select officer_find_member('0711700001') m`)).m;
+f2.express.hold?.includes('open') && f2.order?.next_due?.amount_minor === 357000 ? pass('express: one open order at a time; officer sees the next KSh 3,570') : fail('express open ' + JSON.stringify(f2));
+await service(`update stock_instalments set due_date = current_date - 3 where request_id='${xo}' and seq=1`);
+(await one(ex, `select member_hold_reason('${ex}') h`)).h?.includes('overdue') ? pass('freeze: overdue weekly payment blocks new orders') : fail('freeze overdue');
+await service(`update express_settings set maintenance_freeze_from = '2000-01-01'`);
+const late = await newUser('254711700002');
+await service(`update profiles set status='active' where id='${late}'`);
+await service(`delete from member_fees where member_id='${late}' and kind='maintenance'`);
+await service(`insert into member_fees (member_id, kind, amount_minor, period, breakdown) values ('${late}','maintenance',20000,(date_trunc('month', current_date) - interval '1 month')::date,'[]'::jsonb)`);
+(await one(late, `select member_hold_reason('${late}') h`)).h?.includes('maintenance') ? pass('freeze: unpaid maintenance blocks new orders (no extra charge)') : fail('freeze maint');
+
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

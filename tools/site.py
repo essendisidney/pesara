@@ -230,6 +230,7 @@ PAGES["index.html"] = ("Pesara | Shariah-compliant trade finance for small busin
       <div class="eyebrow">Where your money goes</div>
       <h2>Payments go to Pesara's bank account. Never to a person.</h2>
       <p class="muted">Members pay over M-Pesa into Pesara Limited's account at KCB Bank. Field officers never collect money on their own numbers. Every payment is matched to its M-Pesa code and checked before it is recorded.</p>
+      <p><strong>Pay to: M-Pesa Paybill 522522, Account 1358798931 (Pesara Limited, KCB).</strong></p>
     </div>
     <div class="card">
       <h3>Built to banking standards</h3>
@@ -491,7 +492,7 @@ PAGES["fees.html"] = ("Fees and pricing | Pesara",
       <div class="eyebrow">Joining</div>
       <h2>Joining and membership</h2>
       <p class="muted">Registration is paid once when you join, over M-Pesa, and is not refundable. The Passbook is only for members who want one, and the Group Book only for chamas.</p>
-      <p class="muted">Every member, including each member of a chama, pays KSh 200 a month from the month they join. It covers your account, records, SMS receipts and field officer visits. Unpaid months simply add up. We never add a penalty, and it is the same for every member whatever they owe.</p>
+      <p class="muted">Every member, including each member of a chama, pays KSh 200 a month from the month they join. It covers your account, records, SMS receipts and field officer visits. Unpaid months simply add up. We never add a penalty, and it is the same for every member whatever they owe. If it is still unpaid after the 5th of the month, a new Duka Stock order waits until it is cleared.</p>
     </div>
     <div class="card"><div class="table-wrap"><table class="table">
       <tr><td>Registration (every member, once)</td><td class="num">KSh 600</td></tr>
@@ -513,7 +514,8 @@ PAGES["fees.html"] = ("Fees and pricing | Pesara",
         <tr><td>14 days</td><td class="num">10%</td><td class="num">2 weekly</td></tr>
         <tr><td>30 days</td><td class="num">12%</td><td class="num">4 weekly</td></tr>
       </table></div>
-      <p class="muted small" style="margin-top:12px">The markup is worked out on the amount we finance: the stock cost minus your deposit.</p>
+      <p class="muted small" style="margin-top:12px">The markup is worked out on the amount we finance: the stock cost minus your deposit. Example: KSh 15,000 of stock on 30 days is a KSh 2,250 deposit and KSh 1,000 fee today, then 4 weekly payments of KSh 3,570.</p>
+      <p class="muted small">Members with savings and a clean record can order on the spot with a field officer (Duka Stock Express): up to 5 times their savings, KSh 15,000 on a first order, rising to KSh 50,000 as orders are paid off.</p>
     </div>
     <div class="card">
       <h3>Processing fee by amount financed</h3>

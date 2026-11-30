@@ -1,0 +1,230 @@
+import { useState } from 'react';
+import { Text, View } from 'react-native';
+
+import { Body, Button, Card, ErrorText, Field, Heading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
+import { friendlyError } from '@/lib/errors';
+import { EXPRESS_PLANS, expressQuote, type ExpressPlan } from '@/lib/express';
+import { formatDate, formatKsh, shillingsToMinor } from '@/lib/money';
+import { formatKenyanPhone, normalizeKenyanPhone } from '@/lib/phone';
+import { supabase } from '@/lib/supabase';
+import { colors } from '@/theme';
+
+type Order = {
+  id: string; ref: string; status: string; express: boolean; supplier_name: string;
+  cost_minor: number; deposit_minor: number; markup_minor: number; processing_fee_minor: number | null;
+  sale_price_minor: number; paid_minor: number; instalment_count: number; offer_expires_at: string | null;
+  upfront: { id: string; amount_minor: number; status: string; checking: boolean } | null;
+  next_due: { due_date: string; amount_minor: number } | null;
+};
+type Found = {
+  member_id: string; full_name: string | null; phone: string; status: string; is_self: boolean;
+  duka: { name: string; town: string; main_supplier: string | null } | null;
+  express: { limit_minor: number; savings_minor: number; orders_completed: number; hold: string | null };
+  guarantor: { full_name: string; phone: string } | null;
+  order: Order | null;
+};
+type Item = { name: string; qty: string; price: string };
+const EMPTY_ITEM: Item = { name: '', qty: '1', price: '' };
+const PAY_TO = 'Paybill 522522, Account 1358798931';
+
+// Duka Stock Express: the officer places a pre-approved stock order with the member present.
+export default function Express() {
+  const [phone, setPhone] = useState('');
+  const [found, setFound] = useState<Found | null>(null);
+  const [notFound, setNotFound] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const [supplier, setSupplier] = useState('');
+  const [supplierPay, setSupplierPay] = useState('');
+  const [items, setItems] = useState<Item[]>([{ ...EMPTY_ITEM }]);
+  const [plan, setPlan] = useState<ExpressPlan>('duka_30');
+  const [gName, setGName] = useState('');
+  const [gPhone, setGPhone] = useState('');
+  const [code, setCode] = useState('');
+  const [amount, setAmount] = useState('');
+
+  const setItem = (i: number, patch: Partial<Item>) => setItems((all) => all.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const itemTotal = (x: Item) => (shillingsToMinor(x.price || '0') ?? 0) * (/^\d{1,4}$/.test(x.qty) ? Number(x.qty) : 0);
+  const total = items.reduce((s, x) => s + itemTotal(x), 0);
+  const quote = total > 0 ? expressQuote(total, plan) : null;
+
+  async function find(p = phone) {
+    setError(null); setNotFound(false);
+    const n = normalizeKenyanPhone(p);
+    if (!n) return setError('Enter the member\'s phone number, e.g. 0712 345 678.');
+    setBusy(true);
+    const { data, error: e } = await supabase.rpc('officer_find_member', { p_phone: n });
+    setBusy(false);
+    if (e) return setError(friendlyError(e));
+    const f = data as Found | null;
+    setFound(f);
+    setNotFound(!f);
+    if (f) {
+      setSupplier(f.duka?.main_supplier ?? '');
+      setGName(f.guarantor?.full_name ?? '');
+      setGPhone(f.guarantor ? formatKenyanPhone(f.guarantor.phone) : '');
+      setCode(''); setAmount('');
+    }
+  }
+  const refresh = () => found && find(found.phone);
+
+  async function placeOrder() {
+    if (!found) return;
+    setError(null);
+    const list = items.filter((x) => x.name.trim() || x.price.trim());
+    if (list.length === 0 || list.some((x) => x.name.trim().length < 2 || itemTotal(x) <= 0)) {
+      return setError('Each item needs a name, a quantity and a price.');
+    }
+    const g = gName.trim() || gPhone.trim() ? { full_name: gName.trim(), phone: normalizeKenyanPhone(gPhone) ?? '' } : null;
+    setBusy(true);
+    const { error: e } = await supabase.rpc('officer_express_order', {
+      p_member: found.member_id, p_supplier_name: supplier, p_supplier_payment: supplierPay,
+      p_items: list.map((x) => ({ name: x.name.trim(), qty: Number(x.qty), unit_cost_minor: shillingsToMinor(x.price) })),
+      p_plan: plan, p_guarantor: g,
+    });
+    setBusy(false);
+    if (e) return setError(friendlyError(e));
+    setItems([{ ...EMPTY_ITEM }]); setSupplierPay('');
+    refresh();
+  }
+
+  async function accept(id: string) {
+    setError(null); setBusy(true);
+    const { error: e } = await supabase.rpc('officer_accept_express', { p_request: id });
+    setBusy(false);
+    if (e) return setError(friendlyError(e));
+    refresh();
+  }
+
+  async function sendPayment(o: Order, upfront: boolean) {
+    if (!found) return;
+    setError(null);
+    const ref = code.replace(/\s/g, '').toUpperCase();
+    if (!/^[A-Z0-9]{10}$/.test(ref)) return setError('The M-Pesa code has 10 letters and numbers, e.g. UKU754JAHB.');
+    const amt = upfront ? o.upfront!.amount_minor : shillingsToMinor(amount || '0') ?? 0;
+    if (amt <= 0) return setError('Enter the amount paid.');
+    setBusy(true);
+    const { error: e } = await supabase.rpc('officer_submit_claim', {
+      p_member: found.member_id, p_fee: upfront ? o.upfront!.id : null, p_request: upfront ? null : o.id, p_amount_minor: amt, p_ref: ref,
+    });
+    setBusy(false);
+    if (e) return setError(friendlyError(e));
+    setCode(''); setAmount('');
+    refresh();
+  }
+
+  const o = found?.order ?? null;
+  const weekly = o ? Math.ceil(o.sale_price_minor / 100 / o.instalment_count) * 100 : 0;
+
+  return (
+    <ScrollScreen title="Duka Stock Express">
+      <Body muted>Pesara buys the stock and pays the wholesaler directly. The member pays a 15% deposit and the processing fee now, then weekly. The price is fixed today and nothing is added for paying late.</Body>
+      <Card>
+        <Field label="Member's phone number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="0712 345 678"
+          onSubmitEditing={() => find()} />
+        <Button label="Find member" onPress={() => find()} loading={busy && !found} />
+        {notFound && <Body muted>No member with that number. Register them first, and they need to finish their details in the app.</Body>}
+      </Card>
+
+      {found && (
+        <Card>
+          <Heading>{found.full_name ?? formatKenyanPhone(found.phone)}</Heading>
+          {found.duka && <Body muted>{`${found.duka.name} · ${found.duka.town}`}</Body>}
+          <Row label="Savings" value={formatKsh(found.express.savings_minor)} />
+          <Row label="Orders paid off" value={String(found.express.orders_completed)} />
+          {found.express.hold ? (
+            <Pill label={found.express.hold} tone="warn" />
+          ) : (
+            <Row label="Can order up to" value={formatKsh(found.express.limit_minor)} strong />
+          )}
+        </Card>
+      )}
+
+      {found && !o && !found.express.hold && (
+        <Card>
+          <Heading>New order</Heading>
+          <Field label="Wholesaler" value={supplier} onChangeText={setSupplier} placeholder="e.g. Bidco Eastleigh" />
+          <Field label="How Pesara pays them" value={supplierPay} onChangeText={setSupplierPay} placeholder="Till 123456, or Paybill and account, or phone" />
+          {items.map((x, i) => (
+            <View key={i} style={{ gap: 8, paddingTop: i ? 10 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>
+              <Field label={`Item ${i + 1}`} value={x.name} onChangeText={(v) => setItem(i, { name: v })} placeholder="e.g. Unga 2kg bale" />
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flex: 1 }}><Field label="Quantity" value={x.qty} onChangeText={(v) => setItem(i, { qty: v })} keyboardType="number-pad" /></View>
+                <View style={{ flex: 2 }}><Field label="Price each (KSh)" value={x.price} onChangeText={(v) => setItem(i, { price: v })} keyboardType="number-pad" /></View>
+              </View>
+              {items.length > 1 && <Button label="Remove item" variant="ghost" onPress={() => setItems((all) => all.filter((_, j) => j !== i))} />}
+            </View>
+          ))}
+          <Button label="Add item" variant="ghost" icon="add" onPress={() => setItems((all) => [...all, { ...EMPTY_ITEM }])} />
+          <Segmented<ExpressPlan> label="Pay back over" value={plan} onChange={setPlan}
+            options={(Object.keys(EXPRESS_PLANS) as ExpressPlan[]).map((k) => ({ value: k, label: EXPRESS_PLANS[k].label }))} />
+          <Field label="Chama guarantor: full name" value={gName} onChangeText={setGName} />
+          <Field label="Chama guarantor: phone" value={gPhone} onChangeText={setGPhone} keyboardType="phone-pad" />
+          {quote && (
+            <View style={{ gap: 2, backgroundColor: colors.greenSoft, padding: 12, borderRadius: 12 }}>
+              <Row label="Stock" value={formatKsh(total)} />
+              <Row label="Deposit now (15%)" value={formatKsh(quote.deposit)} />
+              <Row label="Pesara's markup" value={formatKsh(quote.markup)} />
+              <Row label="Price to pay weekly" value={formatKsh(quote.price)} strong />
+              <Row label={`${quote.weeks} weekly payments`} value={formatKsh(quote.weekly[0])} strong />
+              <Body muted>Plus the processing fee from the fee guide, paid with the deposit.</Body>
+              {total > found.express.limit_minor && <ErrorText>{`Above the member's limit of ${formatKsh(found.express.limit_minor)}.`}</ErrorText>}
+            </View>
+          )}
+          {error && <ErrorText>{error}</ErrorText>}
+          <Button label="Place order" variant="accent" onPress={placeOrder} loading={busy} disabled={!quote || total > found.express.limit_minor} />
+        </Card>
+      )}
+
+      {o && (
+        <Card>
+          <Heading>{`Order ${o.ref}`}</Heading>
+          <Body muted>{o.supplier_name}</Body>
+          <Row label="Stock" value={formatKsh(o.cost_minor)} />
+          <Row label="Deposit" value={formatKsh(o.deposit_minor)} />
+          {o.processing_fee_minor != null && <Row label="Processing fee" value={formatKsh(o.processing_fee_minor)} />}
+          <Row label="Price" value={formatKsh(o.sale_price_minor)} strong />
+          <Row label={`${o.instalment_count} weekly payments of about`} value={formatKsh(weekly)} />
+
+          {o.status === 'offered' && (
+            <>
+              <Body>{`Read the terms to the member. If they agree to buy this stock for ${formatKsh(o.sale_price_minor)}, record it. They also got the terms by SMS.`}</Body>
+              {o.express
+                ? <Button label="Member agrees" variant="accent" onPress={() => accept(o.id)} loading={busy} />
+                : <Body muted>This order was made in the member app. The member accepts it there.</Body>}
+            </>
+          )}
+
+          {o.status === 'accepted' && o.upfront && o.upfront.status === 'due' && !o.upfront.checking && (
+            <>
+              <Body>{`The member pays ${formatKsh(o.upfront.amount_minor)} (deposit and fee) to ${PAY_TO}. Enter the M-Pesa code from their message.`}</Body>
+              <Field label="M-Pesa code" value={code} onChangeText={setCode} autoCapitalize="characters" placeholder="e.g. UKU754JAHB" maxLength={12} />
+              <Button label="Send for checking" variant="accent" onPress={() => sendPayment(o, true)} loading={busy} />
+            </>
+          )}
+          {o.status === 'accepted' && o.upfront?.checking && <Pill label="Upfront payment waiting for finance to confirm in KCB" tone="warn" />}
+          {o.status === 'accepted' && (o.upfront?.status === 'paid' || o.upfront?.status === 'waived') && (
+            <Pill label="Upfront confirmed. Finance is paying the wholesaler" tone="good" />
+          )}
+
+          {(o.status === 'supplier_paid' || o.status === 'delivered') && (
+            <>
+              <Row label="Paid so far" value={formatKsh(o.paid_minor)} />
+              <Row label="Still owed" value={formatKsh(o.sale_price_minor - o.paid_minor)} strong />
+              {o.next_due && <Body>{`Next: ${formatKsh(o.next_due.amount_minor)} due ${formatDate(o.next_due.due_date)}, to ${PAY_TO}.`}</Body>}
+              <Field label="Weekly payment: M-Pesa code" value={code} onChangeText={setCode} autoCapitalize="characters" placeholder="e.g. UKU754JAHB" maxLength={12} />
+              <Field label="Amount (KSh)" value={amount} onChangeText={setAmount} keyboardType="number-pad"
+                placeholder={o.next_due ? String(o.next_due.amount_minor / 100) : ''} />
+              <Button label="Send for checking" variant="accent" onPress={() => sendPayment(o, false)} loading={busy} />
+            </>
+          )}
+          {error && <ErrorText>{error}</ErrorText>}
+        </Card>
+      )}
+      {error && !found && <ErrorText>{error}</ErrorText>}
+      {found && !o && found.express.hold && error && <ErrorText>{error}</ErrorText>}
+      <Text style={{ color: colors.muted, fontSize: 12 }}>Weekly payments confirmed by finance show on the member's passbook and SMS.</Text>
+    </ScrollScreen>
+  );
+}
