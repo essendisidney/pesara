@@ -4,13 +4,14 @@ import { Pressable, Text, View } from 'react-native';
 
 import { Body, Button, Card, ErrorText, Field, Heading, Loading, Pill, ScrollScreen } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
+import { PASSBOOK_MINOR, REGISTRATION_MINOR } from '@/lib/joining-fees';
 import { formatDate, formatKsh, shillingsToMinor } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 
-const REGISTRATION = 60000;
-const PASSBOOK = 10000;
+const REGISTRATION = REGISTRATION_MINOR;
+const PASSBOOK = PASSBOOK_MINOR;
 
 type Person = { member_id: string; full_name: string | null; phone: string; starter_pack: string; has_passbook: boolean; savings_minor: number };
 type Pick = { registration: boolean; passbook: boolean; savings: string };
