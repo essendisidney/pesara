@@ -229,5 +229,13 @@ const mine = (await as(officer, `select * from my_registrations()`)).rows;
 mine.length === 1 && mine[0].phone === '254711000002' && mine[0].status === 'pending_kyc' ? pass("officer sees the people they registered") : fail('my_registrations ' + JSON.stringify(mine));
 (await as(otieno, `select * from my_registrations()`)).rows.length === 0 ? pass('non-officers see no registrations') : fail('registrations leak');
 
+// ---------- pre-approved field officers
+const fo = await newUser('254729021759');
+const fop = (await service(`select role::text r, status::text s, member_no from profiles where id='${fo}'`)).rows[0];
+fop.r === 'officer' && fop.s === 'active' && fop.member_no ? pass('a pre-approved number opens as an active field officer on first sign-in') : fail('preapproved ' + JSON.stringify(fop));
+(await one(admin, `select add_field_officer('254700000099') r`)).r === 'preapproved' ? pass('admin can pre-approve a new officer number') : fail('preapprove');
+(await one(admin, `select add_field_officer('254700000002') r`)).r === 'switched_on' ? pass('admin can switch on an existing member as officer') : fail('switch on');
+await denied(otieno, `select add_field_officer('254700000003')`, 'non-admins cannot add officers', 'Only admins');
+
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

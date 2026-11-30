@@ -22,6 +22,23 @@ export default function Admin() {
   const [find, setFind] = useState('');
   const [findError, setFindError] = useState<string | null>(null);
 
+  const [officer, setOfficer] = useState('');
+  const [officerMsg, setOfficerMsg] = useState<string | null>(null);
+  const [officerError, setOfficerError] = useState<string | null>(null);
+
+  async function addOfficer() {
+    setOfficerError(null);
+    setOfficerMsg(null);
+    const p = normalizeKenyanPhone(officer);
+    if (!p) return setOfficerError('Enter a Kenyan mobile number.');
+    const { data, error } = await supabase.rpc('add_field_officer', { p_phone: p });
+    if (error) return setOfficerError(error.message);
+    setOfficer('');
+    setOfficerMsg(data === 'switched_on'
+      ? `${formatKenyanPhone(p)} is now a field officer. They see Register a member next time they open the app.`
+      : `${formatKenyanPhone(p)} is approved. Their account opens as a field officer the first time they sign in.`);
+  }
+
   async function findMember() {
     setFindError(null);
     const p = normalizeKenyanPhone(find);
@@ -49,7 +66,13 @@ export default function Admin() {
       />
       {waitlist != null && <Body muted>{waitlist} people on the website waitlist.</Body>}
       <Card>
-        <Field label="Find a member by phone (e.g. to make them a field officer)" value={find} onChangeText={setFind} keyboardType="phone-pad" placeholder="0712 345 678" />
+        <Field label="Add a field officer by phone" value={officer} onChangeText={setOfficer} keyboardType="phone-pad" placeholder="0712 345 678" />
+        {officerError && <ErrorText>{officerError}</ErrorText>}
+        {officerMsg && <Body>{officerMsg}</Body>}
+        <Button label="Add field officer" variant="ghost" icon="person-add-outline" onPress={addOfficer} />
+      </Card>
+      <Card>
+        <Field label="Find a member by phone" value={find} onChangeText={setFind} keyboardType="phone-pad" placeholder="0712 345 678" />
         {findError && <ErrorText>{findError}</ErrorText>}
         <Button label="Find" variant="ghost" icon="search" onPress={findMember} />
       </Card>
