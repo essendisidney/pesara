@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { FeeCard } from '@/components/fee-card';
+import { PayToBank } from '@/components/pay-to-bank';
 import { Body, Button, Card, ErrorText, Heading, ListItem, Loading, Pill, ProgressBar, Row, ScrollScreen } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
@@ -10,7 +11,6 @@ import { formatDate, formatKsh, todayIso } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
 import { instalmentState, nextPaymentMinor } from '@/lib/schedule';
 import { supabase } from '@/lib/supabase';
-import { useMpesaPay } from '@/lib/mpesa';
 import { GUARANTOR_LABEL, PRODUCT_ICON, STATUS_LABEL, type FinancingProduct, type Guarantor, type Instalment, type MemberFee, type StockRequest } from '@/lib/types';
 import { colors } from '@/theme';
 
@@ -73,9 +73,6 @@ export default function FinanceDetail() {
       [{ text: 'Not yet', style: 'cancel' }, { text: 'Accept', onPress: () => call('accept', 'respond_to_stock_offer', { p_request: id, p_accept: true }) }],
     );
   }
-
-  const mpesa = useMpesaPay(load);
-  const pay = (amountMinor: number) => mpesa.pay({ stock_request_id: id, amount_minor: amountMinor });
 
   if (!req || !product) return <ScrollScreen title="Financing"><Loading /></ScrollScreen>;
 
@@ -177,14 +174,9 @@ export default function FinanceDetail() {
 
       {repaying && outstanding > 0 && (
         <Card>
-          <Heading>Pay with M-Pesa</Heading>
-          <Body muted>We will send a payment request to {profile ? formatKenyanPhone(profile.phone) : 'your phone'}.</Body>
-          {mpesa.message && <Text style={{ color: colors.good, fontWeight: '700' }}>{mpesa.message}</Text>}
-          {mpesa.error && <ErrorText>{mpesa.error}</ErrorText>}
-          <Button label={`Pay ${formatKsh(nextDue)}`} variant="accent" onPress={() => pay(nextDue)} loading={mpesa.busy} disabled={mpesa.busy} icon="phone-portrait-outline" />
-          {nextDue < outstanding && (
-            <Button label={`Pay everything (${formatKsh(outstanding)})`} variant="ghost" onPress={() => pay(outstanding)} disabled={mpesa.busy} />
-          )}
+          <Heading>Make a payment</Heading>
+          <Body muted>{`Next payment ${formatKsh(nextDue)}. You can pay more, up to ${formatKsh(outstanding)}.`}</Body>
+          <PayToBank target={{ request_id: id }} amountMinor={nextDue} onSubmitted={load} />
         </Card>
       )}
 

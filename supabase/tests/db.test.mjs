@@ -250,5 +250,22 @@ await as(cm, `select save_member_work('chama','{"chama_name":"Upendo Women","tre
 const w = (await as(cm, `select member_type t, details d from member_work`)).rows;
 w.length === 1 && w[0].t === 'chama' && w[0].d.chama_name === 'Upendo Women' ? pass('chama member details saved; member sees only their own') : fail('chama work ' + JSON.stringify(w));
 
+// ---------- payments to the KCB account, confirmed by an admin
+const rfee = await one(rider, `select id, amount_minor from member_fees where member_id='${rider}' and kind='registration'`);
+await denied(rider, `select submit_payment_claim('${rfee.id}', null, 50000, 'UKU754JAHB')`, 'Starter Pack must be paid in full', 'full KSh 900');
+await denied(rider, `select submit_payment_claim('${rfee.id}', null, 90000, 'UKU754')`, 'M-Pesa reference must be 10 characters', '10 letters');
+const claim = (await one(rider, `select submit_payment_claim('${rfee.id}', null, 90000, 'uku754jahb') id`)).id;
+await denied(cm, `select submit_payment_claim(null, null, 90000, 'UKU754JAHB')`, 'a reference can only be used once', 'Choose what');
+await denied(rider, `select submit_payment_claim('${rfee.id}', null, 90000, 'UKU754JAHC')`, 'one waiting payment per fee', 'already waiting');
+await denied(rider, `select review_payment_claim('${claim}', true, null)`, 'members cannot confirm their own payment', 'Only admins');
+await denied(admin, `select review_payment_claim('${claim}', false, '')`, 'rejecting needs a reason', 'Say why');
+await as(admin, `select review_payment_claim('${claim}', true, null)`);
+const paid = (await service(`select status, method, reference from member_fees where id='${rfee.id}'`)).rows[0];
+paid.status === 'paid' && paid.method === 'bank' && paid.reference === 'UKU754JAHB' ? pass('confirmed payment marks the Starter Pack paid, by bank, with the M-Pesa reference') : fail('claim paid ' + JSON.stringify(paid));
+const kcb = (await service(`select coalesce(sum(l.debit_minor),0)::bigint d from journal_lines l join ledger_accounts a on a.id=l.account_id join journal_entries e on e.id=l.entry_id where a.code='1100' and e.memo like '%UKU754JAHB%'`)).rows[0].d;
+Number(kcb) === 90000 ? pass('the KSh 900 lands on the KCB line (1100) in the books') : fail('kcb ' + kcb);
+await denied(cm, `select submit_payment_claim('${rfee.id}', null, 90000, 'UKU754JAHB')`, 'a used reference cannot be claimed again', 'already been used');
+(await as(cm, `select * from payment_claims`)).rows.length === 0 ? pass("members cannot see other members' payments") : fail('claims leak');
+
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

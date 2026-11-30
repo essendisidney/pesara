@@ -10,7 +10,13 @@ import { STATUS_LABEL, type StockRequest, type StockStatus } from '@/lib/types';
 import { colors } from '@/theme';
 
 type Member = { id: string; phone: string; full_name: string | null; submitted_at: string | null };
-type Tab = 'members' | 'stock';
+type Tab = 'members' | 'stock' | 'payments';
+type Claim = {
+  id: string; member_id: string; fee_id: string | null; request_id: string | null; amount_minor: number; mpesa_ref: string; submitted_at: string;
+  profiles: { full_name: string | null; phone: string } | null;
+  member_fees: { kind: string } | null;
+  stock_requests: { ref: string } | null;
+};
 
 const STOCK_QUEUE: StockStatus[] = ['requested', 'offered', 'accepted', 'supplier_paid', 'delivered'];
 
@@ -19,6 +25,35 @@ export default function Admin() {
   const [members, setMembers] = useState<Member[]>([]);
   const [orders, setOrders] = useState<(StockRequest & { profiles: { full_name: string | null } | null })[]>([]);
   const [waitlist, setWaitlist] = useState<number | null>(null);
+  const [claims, setClaims] = useState<Claim[]>([]);
+  const [rejectNote, setRejectNote] = useState<Record<string, string>>({});
+  const [claimBusy, setClaimBusy] = useState<string | null>(null);
+  const [claimError, setClaimError] = useState<string | null>(null);
+  const [paybill, setPaybill] = useState('');
+  const [accountNo, setAccountNo] = useState('');
+  const [payMsg, setPayMsg] = useState<string | null>(null);
+
+  const loadClaims = useCallback(() => {
+    supabase.from('payment_claims')
+      .select('*, profiles!payment_claims_member_id_fkey(full_name, phone), member_fees(kind), stock_requests(ref)')
+      .eq('status', 'pending').order('submitted_at')
+      .then(({ data }) => setClaims((data as Claim[]) ?? []));
+  }, []);
+
+  async function reviewClaim(c: Claim, accept: boolean) {
+    setClaimError(null);
+    setClaimBusy(c.id + accept);
+    const { error } = await supabase.rpc('review_payment_claim', { p_claim: c.id, p_accept: accept, p_note: rejectNote[c.id] ?? null });
+    setClaimBusy(null);
+    if (error) return setClaimError(error.message);
+    loadClaims();
+  }
+
+  async function savePaymentDetails() {
+    setPayMsg(null);
+    const { error } = await supabase.rpc('set_payment_settings', { p_paybill: paybill.trim(), p_account_no: accountNo.replace(/\s/g, '') });
+    setPayMsg(error ? error.message : 'Saved. Members now see these details when they pay.');
+  }
   const [find, setFind] = useState('');
   const [findError, setFindError] = useState<string | null>(null);
 
@@ -54,13 +89,22 @@ export default function Admin() {
     supabase.from('stock_requests').select('*, profiles!stock_requests_member_id_fkey(full_name)').in('status', STOCK_QUEUE)
       .order('created_at').then(({ data }) => setOrders((data as never) ?? []));
     supabase.from('waitlist').select('id', { count: 'exact', head: true }).then(({ count }) => setWaitlist(count ?? 0));
-  }, []));
+    supabase.from('payment_settings').select('paybill, account_no').single().then(({ data }) => {
+      const ps = data as { paybill: string; account_no: string | null } | null;
+      if (ps) { setPaybill(ps.paybill); setAccountNo(ps.account_no ?? ''); }
+    });
+    loadClaims();
+  }, [loadClaims]));
 
   return (
     <ScrollScreen title="Admin">
       <Segmented<Tab>
         label=""
-        options={[{ value: 'members', label: `Members to review (${members.length})` }, { value: 'stock', label: `Stock orders (${orders.length})` }]}
+        options={[
+          { value: 'members', label: `Members (${members.length})` },
+          { value: 'payments', label: `Payments to check (${claims.length})` },
+          { value: 'stock', label: `Stock orders (${orders.length})` },
+        ]}
         value={tab}
         onChange={setTab}
       />
@@ -88,6 +132,31 @@ export default function Admin() {
               </Card>
             </Pressable>
           ))}
+        </>
+      )}
+
+      {tab === 'payments' && (
+        <>
+          <Body muted>Check each one against the KCB SMS or statement (same amount and M-Pesa reference) before you confirm.</Body>
+          {claims.length === 0 && <Body muted>No payments waiting.</Body>}
+          {claims.map((c) => (
+            <Card key={c.id}>
+              <Text style={{ fontWeight: '800', color: colors.ink }}>{c.profiles?.full_name ?? (c.profiles ? formatKenyanPhone(c.profiles.phone) : 'Member')}</Text>
+              <Body>{`${formatKsh(c.amount_minor)} · ${c.mpesa_ref}`}</Body>
+              <Body muted>{`For: ${c.member_fees ? (c.member_fees.kind === 'registration' ? 'Starter Pack' : 'Upfront payment') : `Instalment, order ${c.stock_requests?.ref ?? ''}`} · sent ${formatDate(c.submitted_at)}`}</Body>
+              <Button label="Confirm, it is on the KCB statement" onPress={() => reviewClaim(c, true)} loading={claimBusy === c.id + 'true'} />
+              <Field label="Reason (to reject)" value={rejectNote[c.id] ?? ''} onChangeText={(v) => setRejectNote((n) => ({ ...n, [c.id]: v }))} placeholder="e.g. not found on the KCB statement" />
+              <Button label="Reject" variant="ghost" onPress={() => reviewClaim(c, false)} loading={claimBusy === c.id + 'false'} />
+            </Card>
+          ))}
+          {claimError && <ErrorText>{claimError}</ErrorText>}
+          <Heading>Where members pay</Heading>
+          <Card>
+            <Field label="Paybill (KCB is 522522)" value={paybill} onChangeText={setPaybill} keyboardType="number-pad" />
+            <Field label="Account number (Pesara's KCB account)" value={accountNo} onChangeText={setAccountNo} keyboardType="number-pad" />
+            {payMsg && <Body>{payMsg}</Body>}
+            <Button label="Save payment details" variant="ghost" onPress={savePaymentDetails} />
+          </Card>
         </>
       )}
 

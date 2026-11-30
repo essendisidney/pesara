@@ -107,8 +107,8 @@ export default function RegisterMember() {
       {step === 'pay' && (
         <>
           <Heading>Starter Pack</Heading>
-          <Body muted>The member pays from their own phone. When they tap Pay, an M-Pesa prompt appears on their phone for their PIN.</Body>
-          {fee ? <FeeCard fee={fee} client={member} phone={phone} onPaid={loadFee} /> : <Body muted>Loading…</Body>}
+          <Body muted>The member pays from their own phone to Pesara's KCB account, then reads you the M-Pesa code from their SMS. Never take the money on your own phone.</Body>
+          {fee ? <FeeCard fee={fee} client={member} onPaid={loadFee} /> : <Body muted>Loading…</Body>}
           <Button label={fee?.status === 'due' ? 'Finish (they will pay later)' : 'Finish'} variant={fee?.status === 'due' ? 'ghost' : 'primary'} onPress={finish} />
         </>
       )}
