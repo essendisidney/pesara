@@ -78,6 +78,9 @@ export default function Profile() {
           <ListItem icon="keypad-outline" title="Change PIN" onPress={changePin} />
           <ListItem icon="call-outline" title="Call Pesara" subtitle="0722 210 711" onPress={() => Linking.openURL('tel:+254722210711')} />
           <ListItem icon="globe-outline" title="pesara.ke" onPress={() => Linking.openURL('https://pesara.ke')} />
+          {(profile?.role === 'officer' || profile?.role === 'admin') && (
+            <ListItem icon="person-add-outline" title="Field officer" subtitle="Register members and see their status" onPress={() => router.push('/officer')} />
+          )}
           {profile?.role === 'admin' && <ListItem icon="shield-checkmark-outline" title="Admin" subtitle="Review members and requests" onPress={() => router.push('/admin')} />}
           <ListItem icon="log-out-outline" tone="red" title="Sign out" onPress={signOut} />
         </Card>

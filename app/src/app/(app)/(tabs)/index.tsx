@@ -66,6 +66,14 @@ export default function Home() {
           )}
         </View>
 
+        {(profile?.role === 'officer' || profile?.role === 'admin') && (
+          <Card style={{ backgroundColor: colors.greenSoft }}>
+            <ListItem icon="person-add-outline" title="Register a member" subtitle="Field officer: sign up a new member on this phone"
+              onPress={() => router.push('/officer/register')} />
+            <ListItem icon="people-outline" title="People I registered" onPress={() => router.push('/officer')} />
+          </Card>
+        )}
+
         {profile?.status === 'pending_kyc' && (
           <Card>
             <IconCircle name="id-card-outline" tone="yellow" />

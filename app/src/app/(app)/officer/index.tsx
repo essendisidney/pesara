@@ -1,0 +1,61 @@
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+
+import { Body, Button, Card, Empty, Heading, ListItem, Loading, ScrollScreen } from '@/components/ui';
+import { formatDate } from '@/lib/money';
+import { formatKenyanPhone } from '@/lib/phone';
+import { supabase } from '@/lib/supabase';
+
+type Registration = {
+  member_id: string; full_name: string | null; phone: string; status: string; starter_pack: string; registered_at: string;
+};
+
+const STATUS: Record<string, { label: string; tone: 'green' | 'yellow' | 'red' }> = {
+  pending_kyc: { label: 'Details not finished', tone: 'yellow' },
+  under_review: { label: 'Waiting for approval', tone: 'yellow' },
+  active: { label: 'Approved', tone: 'green' },
+  rejected: { label: 'Not approved', tone: 'red' },
+  suspended: { label: 'On hold', tone: 'red' },
+};
+
+export default function OfficerHome() {
+  const [rows, setRows] = useState<Registration[] | null>(null);
+
+  useFocusEffect(useCallback(() => {
+    supabase.rpc('my_registrations').then(({ data }) => setRows((data as Registration[]) ?? []));
+  }, []));
+
+  const approved = rows?.filter((r) => r.status === 'active').length ?? 0;
+  const unpaid = rows?.filter((r) => r.starter_pack === 'due').length ?? 0;
+
+  return (
+    <ScrollScreen title="Field officer">
+      <Button label="Register a new member" variant="accent" icon="person-add-outline" onPress={() => router.push('/officer/register')} />
+      {rows && rows.length > 0 && (
+        <Card>
+          <Body>{`${rows.length} registered · ${approved} approved${unpaid ? ` · ${unpaid} still to pay the Starter Pack` : ''}`}</Body>
+        </Card>
+      )}
+      <Heading>People you registered</Heading>
+      {!rows ? <Loading /> : rows.length === 0 ? (
+        <Empty icon="people-outline" title="No one yet" body="Members you register appear here with their status." />
+      ) : (
+        <Card>
+          {rows.map((r) => {
+            const s = STATUS[r.status] ?? { label: r.status, tone: 'yellow' as const };
+            return (
+              <ListItem
+                key={r.member_id}
+                icon={r.status === 'active' ? 'checkmark-circle' : 'time-outline'}
+                tone={s.tone}
+                title={r.full_name ?? formatKenyanPhone(r.phone)}
+                subtitle={`${s.label}${r.starter_pack === 'due' ? ' · Starter Pack not paid' : ''}`}
+                right={formatDate(r.registered_at)}
+              />
+            );
+          })}
+        </Card>
+      )}
+    </ScrollScreen>
+  );
+}

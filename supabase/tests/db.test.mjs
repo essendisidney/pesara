@@ -209,5 +209,25 @@ act.filter((k) => k === 'fee').length === 2 && act.filter((k) => k === 'payment'
   ? pass('statement shows payouts, payments, Starter Pack and upfront payment') : fail('activity ' + act.join(','));
 (await as(otieno, `select * from member_activity`)).rows.length === 0 ? pass("member cannot see someone else's statement") : fail('activity leak');
 
+// ---------- field officers
+const officer = await newUser('254711000001');
+const newbie = await newUser('254711000002');
+await denied(otieno, `select set_member_role('${officer}','officer')`, 'only admins make officers', 'Only admins');
+await denied(officer, `select start_registration('254711000002')`, 'a plain member cannot register people', 'Only field officers');
+await as(admin, `select set_member_role('${officer}','officer')`);
+const op = (await service(`select role::text r, status::text s, member_no from profiles where id='${officer}'`)).rows[0];
+op.r === 'officer' && op.s === 'active' && op.member_no ? pass('admin makes a field officer; their account opens at once') : fail('officer ' + JSON.stringify(op));
+await denied(officer, `select start_registration('254711000001')`, 'officer cannot register their own number', 'your own number');
+await denied(officer, `select start_registration('254700000001')`, 'cannot re-register an approved member', 'already has a Pesara account');
+const tok = (await one(officer, `select start_registration('254711000002') t`)).t;
+await denied(otieno, `select claim_registration('${tok}')`, "someone else's phone cannot claim the link", 'not valid');
+await as(newbie, `select claim_registration('${tok}')`);
+(await service(`select registered_by from profiles where id='${newbie}'`)).rows[0].registered_by === officer
+  ? pass('member who confirmed the SMS code is tagged to the officer') : fail('registered_by');
+await denied(newbie, `select claim_registration('${tok}')`, 'a link works once', 'not valid');
+const mine = (await as(officer, `select * from my_registrations()`)).rows;
+mine.length === 1 && mine[0].phone === '254711000002' && mine[0].status === 'pending_kyc' ? pass("officer sees the people they registered") : fail('my_registrations ' + JSON.stringify(mine));
+(await as(otieno, `select * from my_registrations()`)).rows.length === 0 ? pass('non-officers see no registrations') : fail('registrations leak');
+
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

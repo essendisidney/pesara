@@ -1,0 +1,126 @@
+import { router } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Text } from 'react-native';
+
+import { FeeCard } from '@/components/fee-card';
+import { OnboardingForm } from '@/components/onboarding-form';
+import { Body, Button, Card, ErrorText, Field, Heading, ProgressBar, ScrollScreen } from '@/components/ui';
+import { friendlyError } from '@/lib/errors';
+import { formatKenyanPhone, normalizeKenyanPhone } from '@/lib/phone';
+import { createMemberClient, supabase } from '@/lib/supabase';
+import type { MemberFee } from '@/lib/types';
+import { colors } from '@/theme';
+
+type Step = 'phone' | 'code' | 'details' | 'pay' | 'done';
+const STEPS: Step[] = ['phone', 'code', 'details', 'pay', 'done'];
+
+// A field officer registers a member on the officer's own phone.
+// The member proves the number is theirs (and agrees) by reading out the SMS code.
+// Everything after that runs in a separate, in-memory session for the member.
+export default function RegisterMember() {
+  const member = useRef(createMemberClient()).current;
+  const [step, setStep] = useState<Step>('phone');
+  const [phoneInput, setPhoneInput] = useState('');
+  const [phone, setPhone] = useState('');
+  const [token, setToken] = useState('');
+  const [code, setCode] = useState('');
+  const [uid, setUid] = useState('');
+  const [name, setName] = useState<string | null>(null);
+  const [fee, setFee] = useState<MemberFee | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Never leave the member signed in on the officer's phone.
+  useEffect(() => () => { member.auth.signOut({ scope: 'local' }); }, [member]);
+
+  async function sendCode() {
+    setError(null);
+    const p = normalizeKenyanPhone(phoneInput);
+    if (!p) return setError('Enter the member’s Kenyan mobile number, e.g. 0712 345 678.');
+    setBusy(true);
+    const { data: t, error: e1 } = await supabase.rpc('start_registration', { p_phone: p });
+    if (e1) { setBusy(false); return setError(friendlyError(e1)); }
+    const { error: e2 } = await member.auth.signInWithOtp({ phone: p });
+    setBusy(false);
+    if (e2) return setError('We could not send the SMS code. Check the number and try again.');
+    setPhone(p);
+    setToken(t as string);
+    setStep('code');
+  }
+
+  async function confirmCode() {
+    setError(null);
+    if (!/^\d{6}$/.test(code.trim())) return setError('The code has 6 digits.');
+    setBusy(true);
+    const { data, error: e1 } = await member.auth.verifyOtp({ phone, token: code.trim(), type: 'sms' });
+    if (e1 || !data.session) { setBusy(false); return setError('That code is wrong or has expired. Check with the member or resend it.'); }
+    const { error: e2 } = await member.rpc('claim_registration', { p_token: token });
+    if (e2) { setBusy(false); return setError(friendlyError(e2)); }
+    const { data: p } = await member.from('profiles').select('full_name').eq('id', data.session.user.id).single();
+    setBusy(false);
+    setUid(data.session.user.id);
+    setName((p as { full_name: string | null } | null)?.full_name ?? null);
+    setStep('details');
+  }
+
+  async function loadFee() {
+    const { data } = await member.from('member_fees').select('*').eq('member_id', uid).eq('kind', 'registration').maybeSingle();
+    setFee(data as MemberFee | null);
+  }
+
+  async function finish() {
+    await member.auth.signOut({ scope: 'local' });
+    setStep('done');
+  }
+
+  return (
+    <ScrollScreen title="Register a member">
+      <ProgressBar value={(STEPS.indexOf(step) + 1) / STEPS.length} />
+
+      {step === 'phone' && (
+        <>
+          <Heading>Member’s phone number</Heading>
+          <Body muted>Use the member’s own phone number. We will send them a 6-digit code by SMS.</Body>
+          <Field label="Phone number" value={phoneInput} onChangeText={setPhoneInput} keyboardType="phone-pad" placeholder="0712 345 678" />
+          {error && <ErrorText>{error}</ErrorText>}
+          <Button label="Send code to the member" onPress={sendCode} loading={busy} icon="chatbox-ellipses-outline" />
+        </>
+      )}
+
+      {step === 'code' && (
+        <>
+          <Heading>Ask the member for the code</Heading>
+          <Body muted>{`We sent a 6-digit code to ${formatKenyanPhone(phone)}. By reading it to you, the member confirms the number is theirs and agrees to open a Pesara account.`}</Body>
+          <Field label="6-digit code" value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} />
+          {error && <ErrorText>{error}</ErrorText>}
+          <Button label="Confirm" onPress={confirmCode} loading={busy} />
+          <Button label="Resend code" variant="ghost" onPress={() => member.auth.signInWithOtp({ phone })} />
+          <Button label="Use a different number" variant="ghost" onPress={() => { setCode(''); setStep('phone'); }} />
+        </>
+      )}
+
+      {step === 'details' && (
+        <OnboardingForm client={member} uid={uid} initialName={name} assisted
+          onSubmitted={async () => { await loadFee(); setStep('pay'); }} />
+      )}
+
+      {step === 'pay' && (
+        <>
+          <Heading>Starter Pack</Heading>
+          <Body muted>The member pays from their own phone. When they tap Pay, an M-Pesa prompt appears on their phone for their PIN.</Body>
+          {fee ? <FeeCard fee={fee} client={member} phone={phone} onPaid={loadFee} /> : <Body muted>Loading…</Body>}
+          <Button label={fee?.status === 'due' ? 'Finish (they will pay later)' : 'Finish'} variant={fee?.status === 'due' ? 'ghost' : 'primary'} onPress={finish} />
+        </>
+      )}
+
+      {step === 'done' && (
+        <Card style={{ backgroundColor: colors.greenSoft }}>
+          <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>Registration sent for review</Text>
+          <Body>{`We will SMS ${formatKenyanPhone(phone)} once the account is approved. They can sign in on their own phone any time with this number.`}</Body>
+          <Button label="Register another member" onPress={() => router.replace('/officer/register')} />
+          <Button label="Back to my list" variant="ghost" onPress={() => router.replace('/officer')} />
+        </Card>
+      )}
+    </ScrollScreen>
+  );
+}

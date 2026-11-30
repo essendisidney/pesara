@@ -14,6 +14,7 @@ type Member = {
   id: string; phone: string; full_name: string | null; national_id: string | null; date_of_birth: string | null;
   id_front_path: string | null; id_back_path: string | null; selfie_path: string | null;
   status: string; submitted_at: string | null; consent_version: string | null; member_no: string | null; passbook_no: string | null;
+  role: string; registered_by: string | null;
 };
 type Method = 'cash' | 'bank' | 'mpesa';
 
@@ -30,6 +31,7 @@ export default function ReviewMember() {
   const [feeMethod, setFeeMethod] = useState<Method>('cash');
   const [passbook, setPassbook] = useState('');
   const [tick, setTick] = useState(0);
+  const [officerName, setOfficerName] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -38,6 +40,11 @@ export default function ReviewMember() {
       const { data } = await supabase.from('profiles').select('*').eq('id', id).single();
       const member = data as Member;
       setM(member);
+      if (member.registered_by) {
+        const { data: o } = await supabase.from('profiles').select('full_name, phone').eq('id', member.registered_by).single();
+        const off = o as { full_name: string | null; phone: string } | null;
+        setOfficerName(off ? off.full_name ?? formatKenyanPhone(off.phone) : null);
+      }
       const { data: d } = await supabase.from('dukas').select('*').eq('owner_id', id).maybeSingle();
       setDuka(d as Duka | null);
       const paths = [member.id_front_path, member.id_back_path, member.selfie_path].filter(Boolean) as string[];
@@ -90,6 +97,7 @@ export default function ReviewMember() {
         <Row label="Date of birth" value={formatDate(m.date_of_birth)} />
         <Row label="Submitted" value={formatDate(m.submitted_at)} />
         <Row label="Data consent" value={m.consent_version ?? 'No'} />
+        <Row label="Registered by" value={officerName ? `Field officer ${officerName}` : 'Themselves'} />
       </Card>
       {photo(m.id_front_path, 'ID front')}
       {photo(m.id_back_path, 'ID back')}
@@ -153,6 +161,14 @@ export default function ReviewMember() {
         </>
       ) : (
         <Body muted>Status: {m.status}</Body>
+      )}
+      {m.role !== 'admin' && (
+        <>
+          <Heading>Role</Heading>
+          <Body muted>{m.role === 'officer' ? 'This person is a field officer and can register members.' : 'Field officers can register members on their phone.'}</Body>
+          <Button label={m.role === 'officer' ? 'Remove field officer role' : 'Make field officer'} variant="ghost" loading={busy === 'role'}
+            onPress={() => act('role', 'set_member_role', { p_member: id, p_role: m.role === 'officer' ? 'member' : 'officer' })} />
+        </>
       )}
       {error && <ErrorText>{error}</ErrorText>}
     </ScrollScreen>

@@ -2,9 +2,9 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { Body, Card, Heading, Pill, ScrollScreen, Segmented } from '@/components/ui';
+import { Body, Button, Card, ErrorText, Field, Heading, Pill, ScrollScreen, Segmented } from '@/components/ui';
 import { formatDate, formatKsh } from '@/lib/money';
-import { formatKenyanPhone } from '@/lib/phone';
+import { formatKenyanPhone, normalizeKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
 import { STATUS_LABEL, type StockRequest, type StockStatus } from '@/lib/types';
 import { colors } from '@/theme';
@@ -19,6 +19,17 @@ export default function Admin() {
   const [members, setMembers] = useState<Member[]>([]);
   const [orders, setOrders] = useState<(StockRequest & { profiles: { full_name: string | null } | null })[]>([]);
   const [waitlist, setWaitlist] = useState<number | null>(null);
+  const [find, setFind] = useState('');
+  const [findError, setFindError] = useState<string | null>(null);
+
+  async function findMember() {
+    setFindError(null);
+    const p = normalizeKenyanPhone(find);
+    if (!p) return setFindError('Enter a Kenyan mobile number.');
+    const { data } = await supabase.from('profiles').select('id').eq('phone', p).maybeSingle();
+    if (!data) return setFindError('Nobody has signed up with that number yet. Ask them to open the app and sign in once.');
+    router.push({ pathname: '/admin/member/[id]', params: { id: (data as { id: string }).id } });
+  }
 
   useFocusEffect(useCallback(() => {
     supabase.from('profiles').select('id, phone, full_name, submitted_at').eq('status', 'under_review')
@@ -37,6 +48,11 @@ export default function Admin() {
         onChange={setTab}
       />
       {waitlist != null && <Body muted>{waitlist} people on the website waitlist.</Body>}
+      <Card>
+        <Field label="Find a member by phone (e.g. to make them a field officer)" value={find} onChangeText={setFind} keyboardType="phone-pad" placeholder="0712 345 678" />
+        {findError && <ErrorText>{findError}</ErrorText>}
+        <Button label="Find" variant="ghost" icon="search" onPress={findMember} />
+      </Card>
 
       {tab === 'members' && (
         <>

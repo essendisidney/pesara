@@ -19,6 +19,15 @@ export const supabase = createClient(url, key, {
   },
 });
 
+// A short-lived, in-memory session used by a field officer while registering a member
+// on the officer's phone. It never touches the officer's own saved session.
+export function createMemberClient() {
+  return createClient(url!, key!, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'pesara-assisted' },
+  });
+}
+export type Client = typeof supabase;
+
 // Refresh tokens only while the app is in the foreground.
 AppState.addEventListener('change', (state) => {
   if (state === 'active') supabase.auth.startAutoRefresh();
