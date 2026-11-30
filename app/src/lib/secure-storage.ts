@@ -1,4 +1,4 @@
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from './store';
 
 // SecureStore caps each value at about 2 KB and a Supabase session is larger,
 // so the session is split into chunks. It never touches plain AsyncStorage.

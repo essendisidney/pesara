@@ -32,7 +32,11 @@ export function LockProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     (async () => {
       setPinSet(await hasPin());
-      setBiometricAvailable((await LocalAuthentication.hasHardwareAsync()) && (await LocalAuthentication.isEnrolledAsync()));
+      try {
+        setBiometricAvailable((await LocalAuthentication.hasHardwareAsync()) && (await LocalAuthentication.isEnrolledAsync()));
+      } catch {
+        setBiometricAvailable(false); // e.g. in a web browser
+      }
       setReady(true);
     })();
   }, []);
