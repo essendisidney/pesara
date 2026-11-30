@@ -42,6 +42,8 @@ const one = async (uid, sql) => (await as(uid, sql)).rows[0];
 // ---------- accounts
 const newUser = async (phone) => (await db.query(`insert into auth.users(phone) values ($1) returning id`, [phone])).rows[0].id;
 const admin = await newUser('254722210711');
+// The rules below are for ordinary admins; the owner override is tested at the end.
+await service(`delete from owner_phones`);
 const wanjiku = await newUser('254700000001');
 const otieno = await newUser('254700000002');
 (await one(admin, `select role, status from profiles where id='${admin}'`)).role === 'admin' ? pass('admin number becomes admin') : fail('admin role');
@@ -469,6 +471,16 @@ const mb = (await service(`select a.code, sum(l.credit_minor - l.debit_minor)::b
 mb.find((x) => x.code === '4130')?.b == 40000 ? pass('maintenance booked to its own income line') : fail('maint books ' + JSON.stringify(mb));
 const msms = (await service(`select message from sms_outbox where source_id='${mc3}'`)).rows.map((x) => x.message).join(' | ');
 msms.includes('maintenance KSh 400') ? pass('SMS receipt names the maintenance payment') : fail('maint sms ' + msms);
+
+// ---------- owner override (Sidney confirms alone, and it is logged)
+await service(`insert into owner_phones values ('254722210711')`);
+const ow = (await one(admin, `select admin_record_collection('254711000001','[{"mpesa_ref":"OWN1234567","amount_minor":1500000,"paid_to":"kcb"}]'::jsonb, '[{"name":"Owner Test","savings_minor":1500000}]'::jsonb) id`));
+const owId = Object.values(ow)[0];
+await as(admin, `select review_remittance('${owId}', true, null)`);
+(await service(`select status from remittances where id='${owId}'`)).rows[0].status === 'confirmed' ? pass('owner confirms his own large entry alone') : fail('owner confirm');
+(await service(`select count(*)::int n from audit_log where action='owner_override.remittance' and target_id='${owId}'`)).rows[0].n === 1 ? pass('owner override is written to the audit log') : fail('owner audit');
+const ow2 = Object.values(await one(admin2, `select admin_record_collection('254711000002','[{"mpesa_ref":"OWN7654321","amount_minor":5000,"paid_to":"kcb"}]'::jsonb, '[{"name":"Other Test","savings_minor":5000}]'::jsonb) id`))[0];
+await denied(admin2, `select review_remittance('${ow2}', true, null)`, 'other admins still cannot confirm their own entry', 'another admin');
 
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
