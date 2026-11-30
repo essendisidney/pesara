@@ -336,7 +336,10 @@ const rc = (await one(admin, `select admin_record_collection('254795881657', '[{
   '[{"name":"Alex Munga","phone":"254711500001","registration":true,"passbook":true,"savings_minor":40000},{"name":"Bakari","registration":true}]'::jsonb) id`)).id;
 pass('admin records a collection with members not yet in the app');
 await denied(irene, `select admin_record_collection('254795881657', '[]'::jsonb, '[]'::jsonb)`, 'officers cannot use the admin recorder', 'Only admins');
-await as(admin, `select review_remittance('${rc}', true, null)`);
+const admin2 = await newUser('254704770221');
+await denied(admin, `select review_remittance('${rc}', true, null)`, 'the admin who recorded a collection cannot confirm it', 'another admin must confirm');
+await as(admin2, `select review_remittance('${rc}', true, null)`);
+pass('a second admin confirms it');
 const off2 = await newUser('254795881657');
 (await service(`select officer_id from remittances where id='${rc}'`)).rows[0].officer_id === off2 ? pass('officer takes over the collection when they sign up') : fail('officer link');
 const alex = await newUser('254711500001');
@@ -381,7 +384,6 @@ ar.collections_confirmed === 1 && ar.already_had === 1 ? pass('all payments matc
 (await service(`select status from remittances where id='${qc2}'`)).rows[0].status === 'confirmed' ? pass('and it is marked confirmed') : fail('not confirmed');
 
 // ---------- Head of Operations: oversight without money powers
-await service(`insert into operations_phones (phone) values ('254781465923')`);
 const ops = await newUser('254781465923');
 (await service(`select role::text r, status::text s from profiles where id='${ops}'`)).rows[0].r === 'operations' ? pass('operations number opens as Head of Operations') : fail('ops role');
 (await one(ops, `select admin_overview() v`)).v.members > 0 ? pass('operations sees the overview') : fail('ops overview');
@@ -395,6 +397,22 @@ await denied(ops, `select admin_add_receipts('[]'::jsonb)`, 'operations cannot a
 await denied(ops, `select set_payment_settings('522522', '1234')`, 'operations cannot change where members pay');
 (await as(ops, `select count(*)::int n from journal_lines`)).rows[0].n === 0 ? pass('operations cannot read the ledger') : fail('ops ledger');
 await denied(ops, `select set_member_role('${admin}', 'member')`, 'operations cannot demote an admin');
+
+// ---------- dual approval for large amounts
+const big = (await one(mary, `select submit_collection('[{"mpesa_ref":"QWE555GGGG","amount_minor":1200000}]'::jsonb, '[{"member_id":"${gw}","savings_minor":1200000}]'::jsonb) id`)).id;
+await as(admin, `select review_remittance('${big}', true, null)`);
+(await service(`select status from remittances where id='${big}'`)).rows[0].status === 'pending' ? pass('KSh 12,000: first admin approval does not book the money') : fail('big first');
+await denied(admin, `select review_remittance('${big}', true, null)`, 'the same admin cannot approve twice', 'second admin');
+await as(admin2, `select review_remittance('${big}', true, null)`);
+(await service(`select status from remittances where id='${big}'`)).rows[0].status === 'confirmed' ? pass('second admin confirms and the money is booked') : fail('big second');
+const small = (await one(mary, `select submit_collection('[{"mpesa_ref":"QWE555HHHH","amount_minor":50000}]'::jsonb, '[{"member_id":"${gw}","savings_minor":50000}]'::jsonb) id`)).id;
+await as(admin, `select review_remittance('${small}', true, null)`);
+(await service(`select status from remittances where id='${small}'`)).rows[0].status === 'confirmed' ? pass('KSh 500: one admin is enough') : fail('small');
+const big2 = (await one(mary, `select submit_collection('[{"mpesa_ref":"QWE555JJJJ","amount_minor":1500000}]'::jsonb, '[{"member_id":"${gw}","savings_minor":1500000}]'::jsonb) id`)).id;
+let dr = (await one(admin, `select admin_add_receipts('[{"mpesa_ref":"QWE555JJJJ","amount_minor":1500000,"account":"kcb"}]'::jsonb) v`)).v;
+dr.need_second_admin === 1 && dr.collections_confirmed === 0 ? pass('SMS match on a large collection counts as the first approval') : fail('sms big ' + JSON.stringify(dr));
+dr = (await one(admin2, `select admin_add_receipts('[]'::jsonb) v`)).v;
+dr.collections_confirmed === 1 ? pass('second admin matching completes it') : fail('sms big 2 ' + JSON.stringify(dr));
 
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

@@ -15,7 +15,7 @@ import { colors } from '@/theme';
 type Member = { id: string; phone: string; full_name: string | null; submitted_at: string | null };
 type Tab = 'overview' | 'members' | 'stock' | 'payments' | 'officers' | 'enquiries';
 type Claim = {
-  id: string; member_id: string; fee_id: string | null; request_id: string | null; amount_minor: number; mpesa_ref: string; submitted_at: string;
+  id: string; first_approved_by: string | null; member_id: string; fee_id: string | null; request_id: string | null; amount_minor: number; mpesa_ref: string; submitted_at: string;
   profiles: { full_name: string | null; phone: string } | null;
   member_fees: { kind: string } | null;
   stock_requests: { ref: string } | null;
@@ -24,7 +24,9 @@ type Claim = {
 const STOCK_QUEUE: StockStatus[] = ['requested', 'offered', 'accepted', 'supplier_paid', 'delivered'];
 
 export default function Admin() {
-  const { profile } = useAuth();
+  const { profile, session } = useAuth();
+  const me = session?.user.id;
+  const [dualMin, setDualMin] = useState(1000000);
   // Segregation of duties: only finance admins confirm money; operations oversees people.
   const finance = profile?.role === 'admin';
   const [tab, setTab] = useState<Tab>('overview');
@@ -35,7 +37,7 @@ export default function Admin() {
   const [rejectNote, setRejectNote] = useState<Record<string, string>>({});
   const [claimBusy, setClaimBusy] = useState<string | null>(null);
   const [claimError, setClaimError] = useState<string | null>(null);
-  type Remit = { id: string; mpesa_ref: string; amount_minor: number; submitted_at: string; officer_phone: string | null;
+  type Remit = { id: string; mpesa_ref: string; amount_minor: number; submitted_at: string; officer_phone: string | null; entered_by: string | null; first_approved_by: string | null;
     officer: { full_name: string | null; phone: string } | null;
     remittance_lines: { item: string; amount_minor: number; member_name: string | null; member_phone: string | null; profiles: { full_name: string | null; phone: string } | null }[];
     remittance_payments: { mpesa_ref: string; amount_minor: number; paid_to: string }[] };
@@ -55,10 +57,11 @@ export default function Admin() {
     const { data, error } = await supabase.rpc('admin_add_receipts', { p_receipts: parsed });
     setSmsBusy(false);
     if (error) return setSmsMsg(error.message);
-    const r = data as { added: number; already_had: number; collections_confirmed: number; payments_confirmed: number };
+    const r = data as { added: number; already_had: number; collections_confirmed: number; payments_confirmed: number; need_second_admin: number };
     setSmsMsg(`Saved ${r.added} new receipt${r.added === 1 ? '' : 's'}${r.already_had ? ` (${r.already_had} already saved)` : ''}. `
       + `Confirmed ${r.collections_confirmed} collection${r.collections_confirmed === 1 ? '' : 's'} and ${r.payments_confirmed} member payment${r.payments_confirmed === 1 ? '' : 's'}.`
-      + (r.collections_confirmed + r.payments_confirmed === 0 ? ' Anything still listed below needs more SMS or a manual check.' : ''));
+      + (r.need_second_admin ? ` ${r.need_second_admin} large one${r.need_second_admin === 1 ? '' : 's'} now need${r.need_second_admin === 1 ? 's' : ''} a second admin.` : '')
+      + (r.collections_confirmed + r.payments_confirmed + r.need_second_admin === 0 ? ' Anything still listed below needs more SMS or a manual check.' : ''));
     setSmsText('');
     loadClaims();
     loadRemits();
@@ -66,7 +69,7 @@ export default function Admin() {
 
   const loadRemits = useCallback(() => {
     supabase.from('remittances')
-      .select('id, mpesa_ref, amount_minor, submitted_at, officer_phone, officer:profiles!remittances_officer_id_fkey(full_name, phone), remittance_lines(item, amount_minor, member_name, member_phone, profiles(full_name, phone)), remittance_payments(mpesa_ref, amount_minor, paid_to)')
+      .select('id, mpesa_ref, amount_minor, submitted_at, officer_phone, entered_by, first_approved_by, officer:profiles!remittances_officer_id_fkey(full_name, phone), remittance_lines(item, amount_minor, member_name, member_phone, profiles(full_name, phone)), remittance_payments(mpesa_ref, amount_minor, paid_to)')
       .eq('status', 'pending').order('submitted_at')
       .then(({ data }) => setRemits((data as never) ?? []));
   }, []);
@@ -140,6 +143,10 @@ export default function Admin() {
       const ps = data as { paybill: string; account_no: string | null } | null;
       if (ps) { setPaybill(ps.paybill); setAccountNo(ps.account_no ?? ''); }
     });
+    supabase.from('approval_settings').select('dual_approval_minor').maybeSingle().then(({ data }) => {
+      const a = data as { dual_approval_minor: number } | null;
+      if (a) setDualMin(a.dual_approval_minor);
+    });
     loadClaims();
     loadRemits();
   }, [loadClaims, loadRemits]));
@@ -195,7 +202,7 @@ export default function Admin() {
           {!finance && <Body muted>Collections waiting for finance to confirm against the bank. Operations can follow up with officers but cannot confirm money.</Body>}
           {finance && <Card>
             <Heading>Paste bank SMS</Heading>
-            <Body muted>Paste KCB, GAB or M-Pesa messages, as many as you like. Collections and payments whose codes and amounts all match are confirmed automatically.</Body>
+            <Body muted>{`Paste KCB, GAB or M-Pesa messages, as many as you like. Collections and payments whose codes and amounts all match are confirmed automatically. From ${formatKsh(dualMin)}, a second admin must also approve.`}</Body>
             <Field label="Messages" value={smsText} onChangeText={setSmsText} multiline numberOfLines={5}
               placeholder="Ksh 2000.00 received in a/c PESARA LIMITED … M-PESA Ref UKU754JAHB …" />
             {parsed.map((r) => <Row key={r.mpesa_ref} label={`${r.mpesa_ref} · ${r.account === 'gab' ? 'old GAB account' : 'KCB'}`} value={formatKsh(r.amount_minor)} />)}
@@ -215,7 +222,13 @@ export default function Admin() {
                 <Row key={i} label={`${l.profiles?.full_name ?? l.member_name ?? (l.profiles ? formatKenyanPhone(l.profiles.phone) : 'Member')}${!l.profiles ? ' (not on the app yet)' : ''} · ${({ registration: 'Registration', passbook: 'Passbook', savings: 'Savings' } as Record<string, string>)[l.item]}`}
                   value={formatKsh(l.amount_minor)} />
               ))}
-              {finance && <Button label={r.remittance_payments.some((p) => p.paid_to === 'gab') ? 'Confirm, every payment is on the statements' : 'Confirm, it is on the KCB statement'} onPress={() => reviewRemit(r, true)} loading={claimBusy === r.id + 'true'} />}
+              {r.first_approved_by && <Pill label={r.first_approved_by === me ? 'You approved this. A second admin must confirm it' : 'Approved once. Needs your second approval'} tone="warn" />}
+              {finance && r.entered_by === me && <Pill label="You recorded this, so another admin must confirm it" tone="warn" />}
+              {finance && r.entered_by !== me && r.first_approved_by !== me && (
+                <Button label={r.amount_minor >= dualMin && !r.first_approved_by ? 'Approve (1 of 2): it is on the statement'
+                  : r.remittance_payments.some((p) => p.paid_to === 'gab') ? 'Confirm, every payment is on the statements' : 'Confirm, it is on the KCB statement'}
+                  onPress={() => reviewRemit(r, true)} loading={claimBusy === r.id + 'true'} />
+              )}
               {finance ? (
                 <>
                   <Field label="Reason (to reject)" value={rejectNote[r.id] ?? ''} onChangeText={(v) => setRejectNote((n) => ({ ...n, [r.id]: v }))} />
@@ -229,7 +242,11 @@ export default function Admin() {
               <Text style={{ fontWeight: '800', color: colors.ink }}>{c.profiles?.full_name ?? (c.profiles ? formatKenyanPhone(c.profiles.phone) : 'Member')}</Text>
               <Body>{`${formatKsh(c.amount_minor)} · ${c.mpesa_ref}`}</Body>
               <Body muted>{`For: ${c.member_fees ? (c.member_fees.kind === 'registration' ? 'Registration' : 'Upfront payment') : `Instalment, order ${c.stock_requests?.ref ?? ''}`} · sent ${formatDate(c.submitted_at)}`}</Body>
-              <Button label="Confirm, it is on the KCB statement" onPress={() => reviewClaim(c, true)} loading={claimBusy === c.id + 'true'} />
+              {c.first_approved_by && <Pill label={c.first_approved_by === me ? 'You approved this. A second admin must confirm it' : 'Approved once. Needs your second approval'} tone="warn" />}
+              {c.first_approved_by !== me && (
+                <Button label={c.amount_minor >= dualMin && !c.first_approved_by ? 'Approve (1 of 2): it is on the KCB statement' : 'Confirm, it is on the KCB statement'}
+                  onPress={() => reviewClaim(c, true)} loading={claimBusy === c.id + 'true'} />
+              )}
               <Field label="Reason (to reject)" value={rejectNote[c.id] ?? ''} onChangeText={(v) => setRejectNote((n) => ({ ...n, [c.id]: v }))} placeholder="e.g. not found on the KCB statement" />
               <Button label="Reject" variant="ghost" onPress={() => reviewClaim(c, false)} loading={claimBusy === c.id + 'false'} />
             </Card>
