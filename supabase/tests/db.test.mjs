@@ -106,8 +106,8 @@ await denied(admin, `select make_offer('${reqId}','duka_30',2000000,null,300000,
 await denied(admin, `select make_offer('${reqId}','duka_30',2000050,null,400000,null)`, 'amount must be whole shillings', 'whole shillings');
 await as(admin, `select make_offer('${reqId}','duka_30',2000000,null,400000,'Delivered Thursday')`);
 const off = await one(wanjiku, `select deposit_minor d, cost_minor - deposit_minor f, markup_minor m, sale_price_minor s, processing_fee_minor p, instalment_count n from stock_requests where id='${reqId}'`);
-off.d === 300000 && off.f === 1700000 && off.m === 204000 && off.s === 1904000 && off.p === 200000 && off.n === 4
-  ? pass("Mary's offer: deposit 3,000 · financed 17,000 · markup 2,040 · owes 19,040 · fee 2,000 (15,001-30,000 band) · 4 weeks")
+off.d === 300000 && off.f === 1700000 && off.m === 204000 && off.s === 1904000 && off.p === 150000 && off.n === 4
+  ? pass("Mary's offer: deposit 3,000 · financed 17,000 · markup 2,040 · owes 19,040 · fee 1,500 (15,001-20,000 band) · 4 weeks")
   : fail('offer maths ' + JSON.stringify(off));
 await denied(admin, `select mark_supplier_paid('${reqId}','QWE123ABC')`, 'cannot pay supplier before acceptance', 'after the member accepts');
 await denied(otieno, `select respond_to_stock_offer('${reqId}', true)`, "other member cannot accept someone's offer", 'no open offer');
@@ -120,10 +120,10 @@ const firstGap = (sched[0].due_date - new Date(new Date().toISOString().slice(0,
 firstGap >= 6 && firstGap <= 14 ? pass('first Friday is at least a week away') : fail('first friday gap ' + firstGap);
 await denied(admin, `select record_stock_payment('${reqId}',100000,'MPESA1','mpesa')`, 'no payments before supplier is paid', 'not taking payments');
 const up = await one(wanjiku, `select id, amount_minor, kind from member_fees where request_id='${reqId}'`);
-up && up.kind === 'upfront' && up.amount_minor === 500000 ? pass('one upfront payment of KSh 5,000 (deposit 3,000 + fee 2,000)') : fail('upfront ' + JSON.stringify(up));
+up && up.kind === 'upfront' && up.amount_minor === 450000 ? pass('one upfront payment of KSh 4,500 (deposit 3,000 + fee 1,500)') : fail('upfront ' + JSON.stringify(up));
 await denied(admin, `select mark_supplier_paid('${reqId}','KCB-TRF-001')`, 'no payout until upfront payment is made', 'upfront payment');
 await denied(admin, `select record_fee_payment('${up.id}',150000,'QUP1','mpesa')`, 'wrong upfront amount refused', 'Fee is');
-await service(`select record_fee_payment('${up.id}',500000,'QUP1AB2CD3','mpesa')`);
+await service(`select record_fee_payment('${up.id}',450000,'QUP1AB2CD3','mpesa')`);
 await as(admin, `select mark_supplier_paid('${reqId}','KCB-TRF-001')`);
 await as(wanjiku, `select confirm_stock_delivered('${reqId}')`);
 pass('member confirms delivery');
@@ -143,9 +143,9 @@ console.log('   balances (KSh):', Object.entries(b).map(([k, v]) => `${k}=${v / 
 const total = Object.values(b).reduce((s, v) => s + v, 0);
 const memberCode = (await one(wanjiku, `select code from ledger_accounts where owner_id='${wanjiku}'`)).code;
 total === 0 && b[memberCode] === 0 && b['2200'] === 0 && b['2100'] === 0 && b['1100'] === -2000000
-  && b['4000'] === -204000 && b['4100'] === -200000 && b['4110'] === -60000 && !b['4120']
-  && b['1000'] === 60000 + 500000 + 476000 && b['1300'] === 1428000
-  ? pass('books: wholesaler paid 20,000; deposit used; markup 2,040 + fee 2,000 + registration 600 earned')
+  && b['4000'] === -204000 && b['4100'] === -150000 && b['4110'] === -60000 && !b['4120']
+  && b['1000'] === 60000 + 450000 + 476000 && b['1300'] === 1428000
+  ? pass('books: wholesaler paid 20,000; deposit used; markup 2,040 + fee 1,500 + registration 600 earned')
   : fail('ledger');
 (await as(wanjiku, `select * from journal_entries`)).rows.length === 0 ? pass('members cannot read the ledger') : fail('ledger leak');
 await denied(admin, `delete from stock_payments`, 'payments cannot be deleted');
@@ -200,8 +200,8 @@ await denied(wanjiku, `select create_financing_request('qard','x',null,'x','${sc
 
 // ---------- fee grid
 const q1 = (await service(`select processing_fee_for('duka_stock', 1700000) a, processing_fee_for('duka_stock', 4250000) b, processing_fee_for('duka_stock', 8500000) c, processing_fee_for('duka_stock', 17000000) d, processing_fee_for('qard', 2000000) e, processing_fee_for('qard', 500000) f`)).rows[0];
-q1.a === 200000 && q1.b === 300000 && q1.c === 500000 && q1.d === 500000 && q1.e === 100000 && q1.f === 100000
-  ? pass('fee grid: 17,000 -> 2,000 · 42,500 -> 3,000 · 85,000 -> 5,000 · capped at 5,000 · Qard flat 1,000 at any amount') : fail('grid ' + JSON.stringify(q1));
+q1.a === 150000 && q1.b === 300000 && q1.c === 500000 && q1.d === 500000 && q1.e === 100000 && q1.f === 100000
+  ? pass('fee grid: 17,000 -> 1,500 · 42,500 -> 3,000 · 85,000 -> 5,000 · capped at 5,000 · Qard flat 1,000 at any amount') : fail('grid ' + JSON.stringify(q1));
 
 // ---------- member numbers and statement
 const nums = (await service(`select phone, member_no from profiles order by member_no nulls last`)).rows;

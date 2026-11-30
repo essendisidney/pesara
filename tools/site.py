@@ -313,7 +313,7 @@ PAGES["how-it-works.html"] = ("How Pesara works | Murabaha, chamas and Qard Hasa
         <div class="table-wrap"><table class="table">
           <tr><td>Stock from her supplier</td><td class="num">KSh 20,000</td></tr>
           <tr><td>Deposit (15%), paid upfront</td><td class="num">KSh 3,000</td></tr>
-          <tr><td>Processing fee, paid upfront</td><td class="num">KSh 2,000</td></tr>
+          <tr><td>Processing fee, paid upfront</td><td class="num">KSh 1,500</td></tr>
           <tr><td>Amount Pesara finances</td><td class="num">KSh 17,000</td></tr>
           <tr><td>Markup (12% for 30 days)</td><td class="num">KSh 2,040</td></tr>
           <tr class="total"><td>Mary pays after delivery</td><td class="num">KSh 19,040</td></tr>
@@ -523,7 +523,8 @@ PAGES["fees.html"] = ("Fees and pricing | Pesara",
         <tr><th>Amount financed</th><th class="num">Fee</th></tr>
         <tr><td>Up to KSh 5,000</td><td class="num">KSh 500</td></tr>
         <tr><td>KSh 5,001 – 15,000</td><td class="num">KSh 1,000</td></tr>
-        <tr><td>KSh 15,001 – 30,000</td><td class="num">KSh 2,000</td></tr>
+        <tr><td>KSh 15,001 – 20,000</td><td class="num">KSh 1,500</td></tr>
+        <tr><td>KSh 20,001 – 30,000</td><td class="num">KSh 2,000</td></tr>
         <tr><td>KSh 30,001 – 50,000</td><td class="num">KSh 3,000</td></tr>
         <tr><td>KSh 50,001 – 70,000</td><td class="num">KSh 4,000</td></tr>
         <tr><td>KSh 70,001 and above</td><td class="num">KSh 5,000</td></tr>
