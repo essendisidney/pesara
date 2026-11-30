@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { Body, Button, Card, ErrorText, Field, Heading, Pill, ScrollScreen, Segmented } from '@/components/ui';
+import { Body, Button, Card, ErrorText, Field, Heading, Pill, ProgressBar, ScrollScreen, Segmented } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
 import { shillingsToMinor } from '@/lib/money';
@@ -158,7 +158,13 @@ export default function Onboarding() {
   );
 
   return (
-    <ScrollScreen title={`Set up your account · ${step} of 4`}>
+    <ScrollScreen title="Open your account">
+      <View style={{ gap: 8 }}>
+        <ProgressBar value={step / 4} />
+        <Text style={{ color: colors.muted, fontWeight: '700', fontSize: 13 }}>
+          Step {step} of 4 · {['Your details', 'Your duka', 'Photos', 'Agree and submit'][step - 1]}
+        </Text>
+      </View>
       {step === 1 && (
         <>
           <Heading>Your details</Heading>
@@ -231,8 +237,11 @@ export default function Onboarding() {
             </View>
             <Text style={{ flex: 1, fontSize: 15, color: colors.ink }}>I agree to Pesara using my data as described above.</Text>
           </Pressable>
+          <Card style={{ backgroundColor: colors.greenSoft }}>
+            <Body>When we approve you, you get a Pesara member number and your own member account. Every payout and payment you make is recorded there, so your statement in the app matches our books.</Body>
+          </Card>
           {error && <ErrorText>{error}</ErrorText>}
-          <Button label="Submit for review" onPress={submit} loading={busy} />
+          <Button label="Submit for review" variant="accent" onPress={submit} loading={busy} />
           <Button label="Back" variant="ghost" onPress={() => setStep(3)} />
         </>
       )}

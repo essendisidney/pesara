@@ -71,60 +71,86 @@ await denied(wanjiku, `insert into storage.objects(bucket_id, name) values ('kyc
 // ---------- review
 await denied(wanjiku, `select review_member('${wanjiku}','approve',null)`, 'member cannot approve self', 'Only admins');
 await denied(admin, `select review_member('${wanjiku}','reject','')`, 'reject needs a reason', 'note');
+// Registration fee (Starter Pack) must be paid before approval.
+const reg = await one(wanjiku, `select id, amount_minor, status from member_fees where kind='registration'`);
+reg && reg.amount_minor === 90000 && reg.status === 'due' ? pass('KSh 900 registration fee due on submit') : fail('registration fee ' + JSON.stringify(reg));
+await denied(admin, `select review_member('${wanjiku}','approve',null)`, 'cannot approve before registration fee is paid', 'registration fee');
+await denied(wanjiku, `select record_fee_payment('${reg.id}',90000,'FAKE01','mpesa')`, 'member cannot mark own fee paid', 'Only admins');
+await denied(null, `select record_fee_payment('${reg.id}',90000,'FAKE01','mpesa')`, 'public cannot mark fees paid');
+await service(`select record_fee_payment('${reg.id}',90000,'QRG1AB2CD3','mpesa')`);
+await service(`select record_fee_payment('${reg.id}',90000,'QRG1AB2CD3','mpesa')`);
+(await service(`select count(*)::int n from journal_entries where source_type='fee_payment'`)).rows[0].n === 1 ? pass('registration fee paid once even if M-Pesa repeats') : fail('fee idempotency');
 await as(admin, `select review_member('${wanjiku}','approve',null)`);
 (await one(wanjiku, `select status from profiles where id='${wanjiku}'`)).status === 'active' ? pass('admin approves member') : fail('approve');
 (await as(wanjiku, `select * from member_reviews`)).rows.length === 1 ? pass('member sees their review') : fail('review visible');
 (await as(otieno, `select * from dukas`)).rows.length === 1 ? pass('member sees only own duka') : fail('duka leak');
 
-// ---------- stock
-const items = JSON.stringify([{ name: 'Unga 2kg (bale)', qty: 10, unit_cost_minor: 220000 }, { name: 'Sugar 1kg (bale)', qty: 5, unit_cost_minor: 330000 }]);
-await denied(otieno, `select create_stock_request('Bidco','0711000000','Till 555555','${items}'::jsonb,null)`, 'unapproved member cannot request stock', 'approved');
-const reqId = (await one(wanjiku, `select create_stock_request('Bidco Distributor','0711000000','Till 555555','${items}'::jsonb,'Need before Friday') id`)).id;
-(await one(wanjiku, `select requested_total_minor t from stock_requests`)).t === 3850000 ? pass('request total computed (KSh 38,500)') : fail('total');
-await denied(wanjiku, `select create_stock_request('Bidco','0711000000','Till 555555','${items}'::jsonb,null)`, 'only one open order at a time', 'open stock order');
-await denied(wanjiku, `select make_stock_offer('${reqId}',3850000,300000,4,'weekly',current_date+7,3,null)`, 'member cannot make offers', 'Only admins');
-await denied(admin, `select make_stock_offer('${reqId}',3850050,300000,4,'weekly',current_date+7,3,null)`, 'offer must be whole shillings', 'whole shillings');
-await denied(admin, `select make_stock_offer('${reqId}',3850000,3000000,4,'weekly',current_date+7,3,null)`, 'excessive markup blocked', 'too high');
-await as(admin, `select make_stock_offer('${reqId}',3850000,300000,3,'weekly',current_date+7,3,'Delivered Thursday')`);
-(await one(wanjiku, `select sale_price_minor s, status from stock_requests`)).s === 4150000 ? pass('sale price = cost + markup (KSh 41,500)') : fail('sale price');
+// ---------- Duka Stock: Mary's pilot (KSh 20,000 stock, 30 days)
+const items = JSON.stringify([{ name: 'Unga 2kg (bale)', qty: 5, unit_cost_minor: 200000 }, { name: 'Sugar 1kg (bale)', qty: 5, unit_cost_minor: 200000 }]);
+const chamaG = JSON.stringify([{ role: 'chama', full_name: 'Achieng Otieno', phone: '254711222333', relationship: 'Chama member' }]);
+await denied(otieno, `select create_financing_request('duka_stock','Bidco','0711000000','Till 555555','${items}'::jsonb,'${chamaG}'::jsonb,null)`, 'unapproved member cannot request stock', 'approved');
+await denied(wanjiku, `select create_financing_request('duka_stock','Bidco','0711000000','Till 555555','${items}'::jsonb,'[]'::jsonb,null)`, 'Duka Stock needs a chama guarantor', 'chama guarantor');
+await denied(wanjiku, `select create_financing_request('duka_stock','Bidco','0711000000','Till 555555','${items}'::jsonb,'${JSON.stringify([{ role: 'chama', full_name: 'Me Myself', phone: '254700000001' }])}'::jsonb,null)`, 'member cannot guarantee themselves', 'own guarantor');
+const reqId = (await one(wanjiku, `select create_financing_request('duka_stock','Bidco Distributor','0711000000','Till 555555','${items}'::jsonb,'${chamaG}'::jsonb,'Need before Friday') id`)).id;
+(await one(wanjiku, `select requested_total_minor t from stock_requests`)).t === 2000000 ? pass('request total computed (KSh 20,000)') : fail('total');
+(await as(wanjiku, `select role from request_guarantors`)).rows.length === 1 ? pass('guarantor saved with the request') : fail('guarantor');
+await denied(wanjiku, `select create_financing_request('duka_stock','Bidco','0711000000','Till 555555','${items}'::jsonb,'${chamaG}'::jsonb,null)`, 'only one open order at a time', 'already have an open');
+await denied(wanjiku, `select make_offer('${reqId}','duka_30',2000000,null,400000,null)`, 'member cannot make offers', 'Only admins');
+await denied(admin, `select make_offer('${reqId}','qard_12',2000000,null,400000,null)`, 'plan must match the product', 'not available for this product');
+await denied(admin, `select make_offer('${reqId}','duka_30',2000000,null,300000,null)`, 'Duka Stock limited to 5x savings', 'qualify for up to KSh 15,000');
+await denied(admin, `select make_offer('${reqId}','duka_30',2000050,null,400000,null)`, 'amount must be whole shillings', 'whole shillings');
+await as(admin, `select make_offer('${reqId}','duka_30',2000000,null,400000,'Delivered Thursday')`);
+const off = await one(wanjiku, `select deposit_minor d, cost_minor - deposit_minor f, markup_minor m, sale_price_minor s, processing_fee_minor p, instalment_count n from stock_requests where id='${reqId}'`);
+off.d === 300000 && off.f === 1700000 && off.m === 204000 && off.s === 1904000 && off.p === 200000 && off.n === 4
+  ? pass("Mary's offer: deposit 3,000 · financed 17,000 · markup 2,040 · owes 19,040 · fee 2,000 (15,001-30,000 band) · 4 weeks")
+  : fail('offer maths ' + JSON.stringify(off));
 await denied(admin, `select mark_supplier_paid('${reqId}','QWE123ABC')`, 'cannot pay supplier before acceptance', 'after the member accepts');
 await denied(otieno, `select respond_to_stock_offer('${reqId}', true)`, "other member cannot accept someone's offer", 'no open offer');
 await as(wanjiku, `select respond_to_stock_offer('${reqId}', true)`);
-const sched = (await as(wanjiku, `select seq, amount_minor, due_date from stock_instalments order by seq`)).rows;
-const schedSum = sched.reduce((s, r) => s + r.amount_minor, 0);
+const sched = (await as(wanjiku, `select seq, amount_minor, due_date, extract(isodow from due_date)::int dow from stock_instalments where request_id='${reqId}' order by seq`)).rows;
 console.log('   schedule:', sched.map((r) => `${r.seq}: KSh ${r.amount_minor / 100} on ${r.due_date.toISOString().slice(0, 10)}`).join(' | '));
-schedSum === 4150000 && sched.every((r) => r.amount_minor % 100 === 0) ? pass('instalments add up exactly, whole shillings') : fail('schedule sum');
-(sched[1].due_date - sched[0].due_date) / 86400000 === 7 ? pass('weekly due dates') : fail('weekly');
+sched.length === 4 && sched.every((r) => r.amount_minor === 476000) ? pass('4 weekly payments of KSh 4,760') : fail('schedule amounts');
+sched.every((r) => r.dow === 5) && (sched[1].due_date - sched[0].due_date) / 86400000 === 7 ? pass('due every Friday') : fail('fridays');
+const firstGap = (sched[0].due_date - new Date(new Date().toISOString().slice(0, 10))) / 86400000;
+firstGap >= 6 && firstGap <= 14 ? pass('first Friday is at least a week away') : fail('first friday gap ' + firstGap);
 await denied(admin, `select record_stock_payment('${reqId}',100000,'MPESA1','mpesa')`, 'no payments before supplier is paid', 'not taking payments');
+const up = await one(wanjiku, `select id, amount_minor, kind from member_fees where request_id='${reqId}'`);
+up && up.kind === 'upfront' && up.amount_minor === 500000 ? pass('one upfront payment of KSh 5,000 (deposit 3,000 + fee 2,000)') : fail('upfront ' + JSON.stringify(up));
+await denied(admin, `select mark_supplier_paid('${reqId}','KCB-TRF-001')`, 'no payout until upfront payment is made', 'upfront payment');
+await denied(admin, `select record_fee_payment('${up.id}',150000,'QUP1','mpesa')`, 'wrong upfront amount refused', 'Fee is');
+await service(`select record_fee_payment('${up.id}',500000,'QUP1AB2CD3','mpesa')`);
 await as(admin, `select mark_supplier_paid('${reqId}','KCB-TRF-001')`);
 await as(wanjiku, `select confirm_stock_delivered('${reqId}')`);
 pass('member confirms delivery');
 await denied(wanjiku, `select record_stock_payment('${reqId}',100000,'FAKE1','mpesa')`, 'member cannot record own payment', 'Only admins');
-
-// M-Pesa callback (service key) pays the first instalment twice; second time is a no-op.
-const p1 = (await service(`select record_stock_payment('${reqId}',1383300,'QKX1AB2CD3','mpesa') id`)).rows[0].id;
-const p1again = (await service(`select record_stock_payment('${reqId}',1383300,'QKX1AB2CD3','mpesa') id`)).rows[0].id;
+const p1 = (await service(`select record_stock_payment('${reqId}',476000,'QKX1AB2CD3','mpesa') id`)).rows[0].id;
+const p1again = (await service(`select record_stock_payment('${reqId}',476000,'QKX1AB2CD3','mpesa') id`)).rows[0].id;
 p1 === p1again ? pass('repeated M-Pesa callback recorded once') : fail('idempotent payment');
-(await one(wanjiku, `select paid_minor from stock_instalments where seq=1`)).paid_minor === 1383300 ? pass('first instalment marked paid') : fail('alloc');
 await denied(admin, `select record_stock_payment('${reqId}',5000000,'BIG1','cash')`, 'overpayment refused', 'more than');
-await as(admin, `select record_stock_payment('${reqId}',2766700,'CASH-0002','cash')`);
-const done = await one(wanjiku, `select status, paid_minor, profit_recognised_minor from stock_requests`);
-done.status === 'completed' && done.profit_recognised_minor === 300000 ? pass('order completes; full KSh 3,000 profit recognised') : fail(JSON.stringify(done));
+await as(admin, `select record_stock_payment('${reqId}',1428000,'CASH-0002','cash')`);
+const done = await one(wanjiku, `select status, profit_recognised_minor from stock_requests where id='${reqId}'`);
+done.status === 'completed' && done.profit_recognised_minor === 204000 ? pass('order completes; KSh 2,040 markup earned') : fail(JSON.stringify(done));
 
 // Ledger must balance and match the story.
 const bal = (await service(`select a.code, sum(l.debit_minor - l.credit_minor)::bigint bal from journal_lines l join ledger_accounts a on a.id=l.account_id group by a.code order by a.code`)).rows;
 const b = Object.fromEntries(bal.map((r) => [r.code, Number(r.bal)]));
 console.log('   balances (KSh):', Object.entries(b).map(([k, v]) => `${k}=${v / 100}`).join(' '));
 const total = Object.values(b).reduce((s, v) => s + v, 0);
-total === 0 && b['1200'] === 0 && b['2100'] === 0 && b['4000'] === -300000 && b['1000'] === 4150000 && b['1100'] === -3850000
-  ? pass('ledger balances: receivable cleared, deferred profit fully earned') : fail('ledger');
+const memberCode = (await one(wanjiku, `select code from ledger_accounts where owner_id='${wanjiku}'`)).code;
+total === 0 && b[memberCode] === 0 && b['2200'] === 0 && b['2100'] === 0 && b['1100'] === -2000000
+  && b['4000'] === -204000 && b['4100'] === -200000 && b['4110'] === -60000 && b['4120'] === -30000
+  && b['1000'] === 90000 + 500000 + 476000 && b['1300'] === 1428000
+  ? pass('books: wholesaler paid 20,000; deposit used; markup 2,040 + fee 2,000 + Starter Pack 900 earned')
+  : fail('ledger');
 (await as(wanjiku, `select * from journal_entries`)).rows.length === 0 ? pass('members cannot read the ledger') : fail('ledger leak');
 await denied(admin, `delete from stock_payments`, 'payments cannot be deleted');
 
-// Decline + expiry paths
+// Expiry path on the 14-day plan.
 await as(admin, `select review_member('${otieno}','more_info','Please retake the ID photo')`).catch(() => {});
-const r2 = (await one(wanjiku, `select create_stock_request('Unilever','0711000001','Paybill 222222 acc 99','${JSON.stringify([{ name: 'Soap', qty: 20, unit_cost_minor: 15000 }])}'::jsonb,null) id`)).id;
-await as(admin, `select make_stock_offer('${r2}',300000,20000,1,'monthly',current_date+30,1,null)`);
+const r2 = (await one(wanjiku, `select create_financing_request('duka_stock','Unilever','0711000001','Paybill 222222 acc 99','${JSON.stringify([{ name: 'Soap', qty: 20, unit_cost_minor: 100000 }])}'::jsonb,'${chamaG}'::jsonb,null) id`)).id;
+await as(admin, `select make_offer('${r2}','duka_14',2000000,null,400000,null)`);
+const o14 = await one(wanjiku, `select markup_minor m, sale_price_minor s, instalment_count n from stock_requests where id='${r2}'`);
+o14.m === 170000 && o14.s === 1870000 && o14.n === 2 ? pass('14-day plan: markup 1,700 · owes 18,700 · 2 weeks (Small Kiosk model)') : fail('14 day ' + JSON.stringify(o14));
 await service(`update stock_requests set offer_expires_at = now() - interval '1 minute' where id='${r2}'`);
 await as(wanjiku, `select respond_to_stock_offer('${r2}', true)`);
 (await one(wanjiku, `select status from stock_requests where id='${r2}'`)).status === 'expired' ? pass('expired offer cannot be accepted') : fail('expiry');
@@ -134,6 +160,54 @@ await as(null, `insert into waitlist (full_name, phone, interest) values ('Amina
 pass('public can join waitlist');
 await denied(null, `select * from waitlist`, 'public cannot read waitlist');
 (await as(wanjiku, `select * from waitlist`)).rows.length === 0 ? pass('members cannot read waitlist') : fail('waitlist leak');
+
+
+// ---------- products and Qard Hassan
+(await as(wanjiku, `select code from financing_products where active order by sort`)).rows.map((r) => r.code).join() === 'duka_stock,qard'
+  ? pass('Duka Stock and Qard Hassan offered; Asset Finance off until its terms are set') : fail('products');
+const qg = JSON.stringify([
+  { role: 'treasurer', full_name: 'Fatuma Ali', phone: '254722333444', relationship: 'Chama treasurer' },
+  { role: 'household', full_name: 'John Kamau', phone: '254733444555', relationship: 'Husband' },
+]);
+const school = JSON.stringify([{ name: 'School fees', qty: 1, unit_cost_minor: 2000000 }]);
+await denied(wanjiku, `select create_financing_request('qard','x',null,'x','${school}'::jsonb,'${JSON.stringify([JSON.parse(qg)[0]])}'::jsonb,null)`, 'Qard Hassan needs a household guarantor too', 'household guarantor');
+const q = (await one(wanjiku, `select create_financing_request('qard','ignored',null,'ignored','${school}'::jsonb,'${qg}'::jsonb,null) id`)).id;
+(await one(wanjiku, `select supplier_payment from stock_requests where id='${q}'`)).supplier_payment === '254700000001' ? pass("Qard Hassan is paid to the member's own M-Pesa") : fail('qard payee');
+await denied(admin, `select make_offer('${q}','qard_12',2000000,false,1000000,null)`, 'Qard Hassan needs 3 months of savings', '3 months');
+await denied(admin, `select make_offer('${q}','qard_12',2000000,true,300000,null)`, 'Qard Hassan capped at 5x savings', 'qualify for up to KSh 15,000');
+await as(admin, `select make_offer('${q}','qard_12',2000000,true,400000,null)`);
+const qo = await one(wanjiku, `select markup_minor m, deposit_minor d, sale_price_minor s, processing_fee_minor p, eligibility e from stock_requests where id='${q}'`);
+qo.m === 0 && qo.d === 0 && qo.s === 2000000 && qo.p === 100000 && qo.e.savings_minor === 400000
+  ? pass('Qard Hassan: owes exactly 20,000; one flat fee 1,000 charged separately; eligibility recorded') : fail('qard offer ' + JSON.stringify(qo));
+await as(wanjiku, `select respond_to_stock_offer('${q}', true)`);
+const qs = (await as(wanjiku, `select amount_minor a from stock_instalments where request_id='${q}' order by seq`)).rows.map((r) => r.a / 100);
+qs.length === 12 && qs.reduce((x, y) => x + y, 0) === 20000 && qs[0] === 1667 && qs[11] === 1666
+  ? pass('12 weekly payments: 1,667 x 8 then 1,666 x 4 = exactly 20,000') : fail('qard schedule ' + qs.join(','));
+const qfee = await one(wanjiku, `select id, amount_minor from member_fees where request_id='${q}'`);
+qfee.amount_minor === 100000 ? pass('upfront for Qard is the processing fee only (no deposit)') : fail('qard fee');
+await denied(admin, `select waive_fee('${qfee.id}','')`, 'waiving needs a reason', 'reason');
+await as(admin, `select waive_fee('${qfee.id}','Hardship case approved by board')`);
+pass('admin can waive a fee with a reason');
+await as(admin, `select mark_supplier_paid('${q}','MPESA-B2C-1')`);
+const qb = (await service(`select coalesce(sum(debit_minor - credit_minor),0)::bigint b from journal_lines l join ledger_accounts a on a.id=l.account_id where a.code='${memberCode}'`)).rows[0].b;
+Number(qb) === 2000000 ? pass('Qard Hassan: member owes KSh 20,000 in the books, no markup') : fail('qard ledger ' + qb);
+await denied(wanjiku, `select create_financing_request('qard','x',null,'x','${school}'::jsonb,'${qg}'::jsonb,null)`, 'one open request per product', 'already have an open');
+
+// ---------- fee grid
+const q1 = (await service(`select processing_fee_for('duka_stock', 1700000) a, processing_fee_for('duka_stock', 4250000) b, processing_fee_for('duka_stock', 8500000) c, processing_fee_for('duka_stock', 17000000) d, processing_fee_for('qard', 2000000) e, processing_fee_for('qard', 500000) f`)).rows[0];
+q1.a === 200000 && q1.b === 300000 && q1.c === 500000 && q1.d === 500000 && q1.e === 100000 && q1.f === 100000
+  ? pass('fee grid: 17,000 -> 2,000 · 42,500 -> 3,000 · 85,000 -> 5,000 · capped at 5,000 · Qard flat 1,000 at any amount') : fail('grid ' + JSON.stringify(q1));
+
+// ---------- member numbers and statement
+const nums = (await service(`select phone, member_no from profiles order by member_no nulls last`)).rows;
+nums.find((r) => r.phone === '254722210711').member_no === 'PSR000001' && nums.find((r) => r.phone === '254700000001').member_no === 'PSR000002'
+  ? pass('member numbers given in order on approval') : fail('member numbers');
+(await service(`select member_no from profiles where id='${otieno}'`)).rows[0].member_no === null ? pass('unapproved member has no number yet') : fail('premature number');
+(await as(wanjiku, `select code from ledger_accounts`)).rows.map((r) => r.code).join() === '1200-PSR000002' ? pass('member sees only their own account in the books') : fail('account visibility');
+const act = (await as(wanjiku, `select kind from member_activity`)).rows.map((r) => r.kind);
+act.filter((k) => k === 'fee').length === 2 && act.filter((k) => k === 'payment').length === 2 && act.filter((k) => k === 'financed').length === 2
+  ? pass('statement shows payouts, payments, Starter Pack and upfront payment') : fail('activity ' + act.join(','));
+(await as(otieno, `select * from member_activity`)).rows.length === 0 ? pass("member cannot see someone else's statement") : fail('activity leak');
 
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

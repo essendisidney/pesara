@@ -12,6 +12,13 @@ Supabase project: `pesara` (ref `xuykevtljyotigeyefok`, eu-west-1). All migratio
 
 ## What is built
 
+**Latest (redesign):** banking-style app with four tabs (Home, Finance, Activity, Profile). Sign in once with an SMS code,
+then open the app with a 4-digit PIN or fingerprint. Every approved member gets a member number (PSR000001…) and their own
+account in the books (`1200-PSR000001`); all payouts and payments post there, so the in-app statement matches the ledger.
+Three financing products share one simple request flow: **Duka Stock**, **Asset Finance** (both murabaha: cost plus a fixed
+markup) and **Qard Hassan** (interest-free, no markup, paid to the member's own M-Pesa). Product limits live in the
+`financing_products` table, so new products need no app update.
+
 1. **Foundation**: phone login with SMS code, member profiles and roles, append-only ledger, audit log.
 2. **Onboarding**: details, duka profile, ID front/back and selfie (camera), data consent, submit for review.
 3. **Admin review**: queue of members, ID photos via 10-minute links, approve / ask for more / reject with a note the member sees.
@@ -55,7 +62,7 @@ npm start          # scan the QR code with Expo Go
 
 ```bash
 cd app && npm run typecheck && npm test
-cd supabase/tests && npm i @electric-sql/pglite && node db.test.mjs     # 46 database rule checks
+cd supabase/tests && npm i @electric-sql/pglite && node db.test.mjs     # 57 database rule checks
 ```
 
 ## Website

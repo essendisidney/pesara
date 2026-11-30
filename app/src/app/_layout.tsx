@@ -4,26 +4,39 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { LockProvider, useLock } from '@/lib/lock';
 
 SplashScreen.preventAutoHideAsync();
 
 function RootNavigator() {
   const { ready, session } = useAuth();
+  const lock = useLock();
+  const loaded = ready && lock.ready;
 
   useEffect(() => {
-    if (ready) SplashScreen.hideAsync();
-  }, [ready]);
+    if (loaded) SplashScreen.hideAsync();
+  }, [loaded]);
 
-  if (!ready) return null;
+  if (!loaded) return null;
+  const signedIn = !!session;
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={!session}>
+    <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
+      {/* 1. Not signed in: phone number and SMS code */}
+      <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="index" />
-        <Stack.Screen name="sign-in" />
-        <Stack.Screen name="verify" />
+        <Stack.Screen name="sign-in" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="verify" options={{ animation: 'slide_from_right' }} />
       </Stack.Protected>
-      <Stack.Protected guard={!!session}>
+      {/* 2. Signed in for the first time on this phone: choose a PIN */}
+      <Stack.Protected guard={signedIn && !lock.pinSet}>
+        <Stack.Screen name="create-pin" />
+      </Stack.Protected>
+      {/* 3. Every time the app opens: enter PIN or use fingerprint */}
+      <Stack.Protected guard={signedIn && lock.pinSet && lock.locked}>
+        <Stack.Screen name="unlock" />
+      </Stack.Protected>
+      <Stack.Protected guard={signedIn && lock.pinSet && !lock.locked}>
         <Stack.Screen name="(app)" />
       </Stack.Protected>
     </Stack>
@@ -33,8 +46,10 @@ function RootNavigator() {
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <StatusBar style="dark" />
-      <RootNavigator />
+      <LockProvider>
+        <StatusBar style="auto" />
+        <RootNavigator />
+      </LockProvider>
     </AuthProvider>
   );
 }

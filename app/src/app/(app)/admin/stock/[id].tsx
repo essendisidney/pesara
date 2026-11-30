@@ -1,14 +1,18 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Body, Button, Card, ErrorText, Field, Heading, Loading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
 import { formatDate, formatKsh, shillingsToMinor } from '@/lib/money';
+import { offerNumbers, savingsLimit } from '@/lib/offer';
 import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
-import { STATUS_LABEL, type Duka, type Instalment, type StockRequest } from '@/lib/types';
+import {
+  GUARANTOR_LABEL, STATUS_LABEL,
+  type Duka, type FinancingPlan, type FinancingProduct, type Guarantor, type Instalment, type MemberFee, type StockRequest,
+} from '@/lib/types';
+import { colors } from '@/theme';
 
-type Freq = 'daily' | 'weekly' | 'monthly';
 type Method = 'cash' | 'bank' | 'mpesa';
 type Payment = { id: string; amount_minor: number; method: string; reference: string; received_at: string };
 type Owner = { full_name: string | null; phone: string };
@@ -17,19 +21,22 @@ export default function AdminStock() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [req, setReq] = useState<StockRequest | null>(null);
   const [owner, setOwner] = useState<Owner | null>(null);
+  const [product, setProduct] = useState<FinancingProduct | null>(null);
+  const [plans, setPlans] = useState<FinancingPlan[]>([]);
   const [duka, setDuka] = useState<Duka | null>(null);
+  const [guarantors, setGuarantors] = useState<Guarantor[]>([]);
+  const [upfront, setUpfront] = useState<MemberFee | null>(null);
   const [inst, setInst] = useState<Instalment[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   // Offer form
+  const [planCode, setPlanCode] = useState<string | null>(null);
   const [cost, setCost] = useState('');
-  const [markup, setMarkup] = useState('');
-  const [count, setCount] = useState('4');
-  const [freq, setFreq] = useState<Freq>('weekly');
-  const [firstDue, setFirstDue] = useState('');
-  const [validDays, setValidDays] = useState('3');
+  const [savings, setSavings] = useState('');
+  const [saved3, setSaved3] = useState<'yes' | 'no' | null>(null);
+  const [fee, setFee] = useState<number | null>(null);
   const [note, setNote] = useState('');
   // Other actions
   const [reference, setReference] = useState('');
@@ -41,23 +48,49 @@ export default function AdminStock() {
     const { data: r } = await supabase.from('stock_requests').select('*').eq('id', id).single();
     const request = r as StockRequest;
     setReq(request);
-    if (!prefilled.current) {
-      prefilled.current = true;
-      setCost(String(request.requested_total_minor / 100));
-    }
-    const [{ data: o }, { data: d }, { data: i }, { data: p }] = await Promise.all([
+    const [{ data: fp }, { data: pl }, { data: o }, { data: d }, { data: g }, { data: f }, { data: i }, { data: p }] = await Promise.all([
+      supabase.from('financing_products').select('*').eq('code', request.product_code).single(),
+      supabase.from('financing_plans').select('*').eq('product_code', request.product_code).eq('active', true).order('sort'),
       supabase.from('profiles').select('full_name, phone').eq('id', request.member_id).single(),
-      supabase.from('dukas').select('*').eq('owner_id', request.member_id).single(),
+      supabase.from('dukas').select('*').eq('owner_id', request.member_id).maybeSingle(),
+      supabase.from('request_guarantors').select('role, full_name, phone, relationship').eq('request_id', id),
+      supabase.from('member_fees').select('*').eq('request_id', id).maybeSingle(),
       supabase.from('stock_instalments').select('*').eq('request_id', id).order('seq'),
       supabase.from('stock_payments').select('*').eq('request_id', id).order('received_at'),
     ]);
+    const planList = (pl as FinancingPlan[]) ?? [];
+    setProduct(fp as FinancingProduct);
+    setPlans(planList);
     setOwner(o as Owner);
-    setDuka(d as Duka);
+    setDuka(d as Duka | null);
+    setGuarantors((g as Guarantor[]) ?? []);
+    setUpfront(f as MemberFee | null);
     setInst((i as Instalment[]) ?? []);
     setPayments((p as Payment[]) ?? []);
+    if (!prefilled.current) {
+      prefilled.current = true;
+      setCost(String(request.requested_total_minor / 100));
+      setPlanCode(planList.length === 1 ? planList[0].code : null);
+    }
   }, [id]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  const plan = plans.find((p) => p.code === planCode) ?? null;
+  const c = shillingsToMinor(cost) ?? 0;
+  const s = shillingsToMinor(savings) ?? 0;
+  const o = plan && c > 0 ? offerNumbers(c, plan) : null;
+
+  // Ask the database for the processing fee whenever the amount financed changes.
+  const financed = o?.financed ?? 0;
+  const productCode = req?.product_code;
+  useEffect(() => {
+    if (!productCode || financed <= 0) return setFee(null);
+    let live = true;
+    supabase.rpc('processing_fee_for', { p_product: productCode, p_amount_minor: financed })
+      .then(({ data }) => { if (live) setFee(typeof data === 'number' ? data : null); });
+    return () => { live = false; };
+  }, [productCode, financed]);
 
   async function run(name: string, fn: string, args: Record<string, unknown>) {
     setError(null);
@@ -71,13 +104,13 @@ export default function AdminStock() {
   }
 
   function makeOffer() {
-    const c = shillingsToMinor(cost);
-    const m = shillingsToMinor(markup || '0');
-    if (c == null || m == null) return setError('Cost and markup must be whole shillings.');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(firstDue)) return setError('First payment date must be YYYY-MM-DD.');
-    run('offer', 'make_stock_offer', {
-      p_request: id, p_cost_minor: c, p_markup_minor: m, p_instalments: Number(count),
-      p_frequency: freq, p_first_due: firstDue, p_valid_days: Number(validDays), p_note: note,
+    if (!plan) return setError('Choose a plan.');
+    if (c <= 0) return setError('Enter the confirmed cost in whole shillings.');
+    if (product?.requires_3_months && saved3 !== 'yes') return setError(`${product.name} needs 3 months of saving.`);
+    if (product && product.savings_multiple > 0 && s <= 0) return setError('Enter the member’s total savings with their chama.');
+    run('offer', 'make_offer', {
+      p_request: id, p_plan: plan.code, p_cost_minor: c,
+      p_saved_3_months: saved3 === 'yes', p_savings_minor: s > 0 ? s : null, p_note: note,
     });
   }
 
@@ -88,16 +121,16 @@ export default function AdminStock() {
     run('pay', 'record_stock_payment', { p_request: id, p_amount_minor: a, p_reference: reference.trim(), p_method: payMethod });
   }
 
-  if (!req) return <ScrollScreen title="Stock order"><Loading /></ScrollScreen>;
+  if (!req || !product) return <ScrollScreen title="Request"><Loading /></ScrollScreen>;
 
-  const c = shillingsToMinor(cost) ?? 0;
-  const m = shillingsToMinor(markup || '0') ?? 0;
-  const n = Number(count) || 1;
-  const perInstalment = Math.floor((c + m) / 100 / n) * 100;
+  const qard = product.structure === 'qard';
+  const limit = savingsLimit(s, product.savings_multiple);
+  const overLimit = s > 0 && c > limit;
   const outstanding = (req.sale_price_minor ?? 0) - req.paid_minor;
+  const upfrontDue = upfront?.status === 'due';
 
   return (
-    <ScrollScreen title={`Order ${req.ref}`}>
+    <ScrollScreen title={`${product.name} ${req.ref}`}>
       <Pill label={STATUS_LABEL[req.status]} />
       <Card>
         <Row label="Member" value={owner?.full_name ?? '—'} />
@@ -108,35 +141,64 @@ export default function AdminStock() {
 
       <Heading>Request</Heading>
       <Card>
-        <Row label="Supplier" value={req.supplier_name} />
+        {!qard && <Row label="Supplier" value={req.supplier_name} />}
         {req.supplier_phone && <Row label="Supplier phone" value={req.supplier_phone} />}
-        <Row label="Pay supplier via" value={req.supplier_payment} />
+        <Row label={qard ? 'Send to' : 'Pay supplier via'} value={qard ? formatKenyanPhone(req.supplier_payment) : req.supplier_payment} />
         {req.items.map((it, k) => (
-          <Row key={k} label={`${it.qty} × ${it.name} @ ${formatKsh(it.unit_cost_minor)}`} value={formatKsh(it.qty * it.unit_cost_minor)} />
+          <Row key={k} label={qard ? `For: ${it.name}` : `${it.qty} × ${it.name} @ ${formatKsh(it.unit_cost_minor)}`} value={formatKsh(it.qty * it.unit_cost_minor)} />
         ))}
         <Row label="Requested total" value={formatKsh(req.requested_total_minor)} strong />
         {req.member_note && <Body>“{req.member_note}”</Body>}
       </Card>
 
+      {guarantors.length > 0 && (
+        <>
+          <Heading>Guarantors</Heading>
+          <Card>
+            {guarantors.map((x) => (
+              <Row key={x.role} label={`${GUARANTOR_LABEL[x.role]}${x.relationship ? ` (${x.relationship})` : ''}`}
+                value={`${x.full_name} · ${formatKenyanPhone(x.phone)}`} />
+            ))}
+          </Card>
+          <Body muted>Call each guarantor to confirm before making an offer.</Body>
+        </>
+      )}
+
       {req.status === 'requested' && (
         <>
           <Heading>Make an offer</Heading>
-          <Body muted>Confirm the real cost with the supplier first. The markup is a fixed amount and cannot change after the member accepts.</Body>
-          <Field label="Stock cost (KSh)" value={cost} onChangeText={setCost} keyboardType="number-pad" />
-          <Field label="Pesara markup (KSh)" value={markup} onChangeText={setMarkup} keyboardType="number-pad" />
-          <Field label="Number of instalments" value={count} onChangeText={setCount} keyboardType="number-pad" />
-          <Segmented<Freq> label="Paid every" options={[{ value: 'daily', label: 'Day' }, { value: 'weekly', label: 'Week' }, { value: 'monthly', label: 'Month' }]} value={freq} onChange={setFreq} />
-          <Field label="First payment date (YYYY-MM-DD)" value={firstDue} onChangeText={setFirstDue} placeholder="2026-12-07" />
-          <Field label="Offer open for (days)" value={validDays} onChangeText={setValidDays} keyboardType="number-pad" />
+          <Body muted>{qard ? 'Check the member’s savings with their chama first.' : 'Confirm the real cost with the supplier and the member’s savings with their chama first.'}</Body>
+          {plans.length > 1 && (
+            <Segmented label="Plan" options={plans.map((p) => ({ value: p.code, label: `${p.name.split(' · ')[0]} · ${p.markup_bps / 100}%` }))}
+              value={planCode} onChange={setPlanCode} />
+          )}
+          {plans.length === 1 && <Body>{plans[0].name}</Body>}
+          <Field label={qard ? 'Amount (KSh)' : 'Confirmed stock cost (KSh)'} value={cost} onChangeText={setCost} keyboardType="number-pad" />
+          {product.savings_multiple > 0 && (
+            <Field label="Member’s total chama savings (KSh)" value={savings} onChangeText={setSavings} keyboardType="number-pad"
+              hint={s > 0 ? `Qualifies for up to ${formatKsh(limit)} (${product.savings_multiple}x savings)` : `They can get up to ${product.savings_multiple}x their savings.`} />
+          )}
+          {product.requires_3_months && (
+            <Segmented label="Saved with the chama for at least 3 months?" options={[{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]}
+              value={saved3} onChange={setSaved3} />
+          )}
           <Field label="Note to member (optional)" value={note} onChangeText={setNote} />
-          <Card>
-            <Row label="Member pays in total" value={formatKsh(c + m)} strong />
-            <Row label="About each instalment" value={formatKsh(perInstalment)} />
-            {duka && duka.daily_sales_minor > 0 && freq === 'daily' && (
-              <Row label="Share of daily sales" value={`${Math.round((perInstalment / duka.daily_sales_minor) * 100)}%`} />
-            )}
-          </Card>
-          <Button label="Send offer" onPress={makeOffer} loading={busy === 'offer'} />
+          {o && (
+            <Card style={overLimit ? { backgroundColor: colors.dangerSoft } : undefined}>
+              {!qard && <Row label="Deposit (paid upfront)" value={formatKsh(o.deposit)} />}
+              <Row label="Pesara finances" value={formatKsh(o.financed)} />
+              {!qard && <Row label="Markup" value={formatKsh(o.markup)} />}
+              <Row label="Processing fee (paid upfront)" value={fee != null ? formatKsh(fee) : '…'} />
+              <Row label="Upfront total" value={fee != null ? formatKsh(o.deposit + fee) : '…'} strong />
+              <Row label="Member owes after payout" value={formatKsh(o.owed)} strong />
+              <Row label={`${plan!.weeks} weekly payments of about`} value={formatKsh(o.weekly)} />
+              {duka && duka.daily_sales_minor > 0 && (
+                <Row label="Weekly payment vs a week's sales" value={`${Math.round((o.weekly / (duka.daily_sales_minor * 7)) * 100)}%`} />
+              )}
+              {overLimit && <ErrorText>{`Over the savings limit of ${formatKsh(limit)}.`}</ErrorText>}
+            </Card>
+          )}
+          <Button label="Send offer" onPress={makeOffer} loading={busy === 'offer'} disabled={overLimit} />
           <Field label="Reason (to reject)" value={reference} onChangeText={setReference} />
           <Button label="Reject request" variant="ghost" onPress={() => run('reject', 'reject_stock_request', { p_request: id, p_reason: reference })} loading={busy === 'reject'} />
         </>
@@ -144,22 +206,54 @@ export default function AdminStock() {
 
       {req.sale_price_minor != null && (
         <Card>
-          <Row label="Cost" value={formatKsh(req.cost_minor)} />
-          <Row label="Markup" value={formatKsh(req.markup_minor)} />
-          <Row label="Sale price" value={formatKsh(req.sale_price_minor)} strong />
+          <Row label={qard ? 'Amount' : 'Stock cost'} value={formatKsh(req.cost_minor)} />
+          {!qard && <Row label="Deposit" value={formatKsh(req.deposit_minor)} />}
+          {!qard && <Row label="Markup" value={formatKsh(req.markup_minor)} />}
+          <Row label="Processing fee" value={formatKsh(req.processing_fee_minor)} />
+          <Row label="Member owes" value={formatKsh(req.sale_price_minor)} strong />
           <Row label="Paid" value={formatKsh(req.paid_minor)} />
           <Row label="Outstanding" value={formatKsh(outstanding)} strong />
+          {req.eligibility && (
+            <Row label="Savings checked" value={`${formatKsh(req.eligibility.savings_minor)}${req.eligibility.saved_3_months ? ' · 3 months' : ''}`} />
+          )}
           {req.offer_expires_at && req.status === 'offered' && <Row label="Offer expires" value={formatDate(req.offer_expires_at)} />}
         </Card>
       )}
 
-      {req.status === 'accepted' && (
+      {upfront && (
         <>
-          <Heading>Pay the supplier</Heading>
-          <Body muted>Pay {formatKsh(req.cost_minor)} to {req.supplier_payment}, then enter the transaction reference.</Body>
-          <Field label="Payment reference" value={reference} onChangeText={setReference} autoCapitalize="characters" />
-          <Button label="Supplier paid" onPress={() => run('supplier', 'mark_supplier_paid', { p_request: id, p_reference: reference })} loading={busy === 'supplier'} />
+          <Heading>Upfront payment</Heading>
+          <Card>
+            {upfront.breakdown.map((b, k) => <Row key={k} label={b.label} value={formatKsh(b.amount_minor)} />)}
+            <Row label="Total" value={formatKsh(upfront.amount_minor)} strong />
+            <Pill label={upfront.status === 'due' ? 'Not paid yet' : upfront.status === 'paid' ? `Paid · ${upfront.reference}` : 'Waived'}
+              tone={upfront.status === 'due' ? 'warn' : 'good'} />
+          </Card>
+          {upfrontDue && (
+            <>
+              <Body muted>M-Pesa payments from the app are recorded automatically. Record cash or bank payments here.</Body>
+              <Segmented<Method> label="Method" options={[{ value: 'cash', label: 'Cash' }, { value: 'bank', label: 'Bank' }, { value: 'mpesa', label: 'M-Pesa (manual)' }]} value={payMethod} onChange={setPayMethod} />
+              <Field label="Receipt / reference" value={reference} onChangeText={setReference} autoCapitalize="characters" />
+              <Button label={`Record ${formatKsh(upfront.amount_minor)} received`} variant="ghost"
+                onPress={() => run('fee', 'record_fee_payment', { p_fee: upfront.id, p_amount_minor: upfront.amount_minor, p_reference: reference.trim(), p_method: payMethod })}
+                loading={busy === 'fee'} />
+            </>
+          )}
         </>
+      )}
+
+      {req.status === 'accepted' && !upfrontDue && (
+        <>
+          <Heading>{qard ? 'Send the money' : 'Pay the supplier'}</Heading>
+          <Body muted>{qard
+            ? `Send ${formatKsh(req.cost_minor)} to ${formatKenyanPhone(req.supplier_payment)}, then enter the M-Pesa reference.`
+            : `Pay ${formatKsh(req.cost_minor)} to ${req.supplier_payment}, then enter the transaction reference.`}</Body>
+          <Field label="Payment reference" value={reference} onChangeText={setReference} autoCapitalize="characters" />
+          <Button label={qard ? 'Money sent' : 'Supplier paid'} onPress={() => run('supplier', 'mark_supplier_paid', { p_request: id, p_reference: reference })} loading={busy === 'supplier'} />
+        </>
+      )}
+      {req.status === 'accepted' && upfrontDue && (
+        <Body muted>Waiting for the member to pay the upfront amount before paying out.</Body>
       )}
 
       {req.status === 'supplier_paid' && (

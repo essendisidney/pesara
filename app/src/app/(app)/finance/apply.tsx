@@ -1,0 +1,163 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+
+import { Body, Button, Card, ErrorText, Field, Heading, IconCircle, Loading, Row, ScrollScreen, Segmented } from '@/components/ui';
+import { friendlyError } from '@/lib/errors';
+import { formatKsh, shillingsToMinor } from '@/lib/money';
+import { normalizeKenyanPhone } from '@/lib/phone';
+import { supabase } from '@/lib/supabase';
+import { GUARANTOR_LABEL, PRODUCT_ICON, type FinancingProduct, type GuarantorRole } from '@/lib/types';
+import { colors } from '@/theme';
+
+type Line = { name: string; qty: string; price: string };
+const blank: Line = { name: '', qty: '1', price: '' };
+const PURPOSES = ['Medical', 'School fees', 'Rent', 'Funeral', 'Other'] as const;
+type GuarantorInput = { full_name: string; phone: string; relationship: string };
+const GUARANTOR_HINT: Record<GuarantorRole, string> = {
+  chama: 'Your chama stands behind this request. Give the chama name and the phone of its chair or treasurer.',
+  treasurer: 'The treasurer of the chama you save with.',
+  household: 'Someone you live with, e.g. your spouse, parent or adult child.',
+};
+
+export default function Apply() {
+  const { product: code } = useLocalSearchParams<{ product: string }>();
+  const [product, setProduct] = useState<FinancingProduct | null>(null);
+  const [supplierName, setSupplierName] = useState('');
+  const [supplierPhone, setSupplierPhone] = useState('');
+  const [supplierPayment, setSupplierPayment] = useState('');
+  const [lines, setLines] = useState<Line[]>([{ ...blank }]);
+  const [purpose, setPurpose] = useState<string | null>(null);
+  const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
+  const [guarantors, setGuarantors] = useState<Partial<Record<GuarantorRole, GuarantorInput>>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    supabase.from('financing_products').select('*').eq('code', code).single().then(({ data }) => setProduct(data as FinancingProduct));
+  }, [code]);
+
+  if (!product) return <ScrollScreen title="Finance"><Loading /></ScrollScreen>;
+  const qard = product.structure === 'qard';
+
+  const items = qard
+    ? [{ name: purpose ?? '', qty: 1, unit_cost_minor: shillingsToMinor(amount) ?? 0 }]
+    : lines.map((l) => ({
+        name: l.name.trim(),
+        qty: /^\d{1,5}$/.test(l.qty.trim()) ? Number(l.qty) : 0,
+        unit_cost_minor: shillingsToMinor(l.price) ?? 0,
+      }));
+  const total = items.reduce((s, l) => s + l.qty * l.unit_cost_minor, 0);
+  const inRange = total >= product.min_minor && total <= product.max_minor;
+
+  const roles = product.guarantor_roles ?? [];
+  const g = (role: GuarantorRole) => guarantors[role] ?? { full_name: '', phone: '', relationship: '' };
+  const setG = (role: GuarantorRole, patch: Partial<GuarantorInput>) => setGuarantors((all) => ({ ...all, [role]: { ...g(role), ...patch } }));
+
+  const update = (i: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+
+  async function submit() {
+    setError(null);
+    if (qard && !purpose) return setError('Choose what the money is for.');
+    if (!qard) {
+      if (items.some((l) => l.name.length < 2 || l.qty <= 0 || l.unit_cost_minor <= 0)) return setError('Each item needs a name, a quantity and a price.');
+      if (supplierName.trim().length < 2) return setError('Enter who you are buying from.');
+      if (supplierPayment.trim().length < 3) return setError('Enter how the seller is paid, e.g. Till 123456.');
+    }
+    if (!inRange) return setError(`${product!.name} is for ${formatKsh(product!.min_minor)} to ${formatKsh(product!.max_minor)}.`);
+    const guarantorList = [];
+    for (const role of roles) {
+      const x = g(role);
+      const phone = normalizeKenyanPhone(x.phone);
+      if (x.full_name.trim().length < 3 || !phone) return setError(`Add a full name and phone number for ${GUARANTOR_LABEL[role].toLowerCase()}.`);
+      guarantorList.push({ role, full_name: x.full_name.trim(), phone, relationship: x.relationship.trim() || null });
+    }
+    setBusy(true);
+    const { data, error: e } = await supabase.rpc('create_financing_request', {
+      p_product: product!.code,
+      p_supplier_name: supplierName,
+      p_supplier_phone: supplierPhone,
+      p_supplier_payment: supplierPayment,
+      p_items: items,
+      p_guarantors: guarantorList,
+      p_note: note,
+    });
+    setBusy(false);
+    if (e) return setError(friendlyError(e));
+    router.replace({ pathname: '/finance/[id]', params: { id: data as string } });
+  }
+
+  return (
+    <ScrollScreen title={product.name}>
+      <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
+        <IconCircle name={PRODUCT_ICON[product.code] ?? 'wallet'} tone={qard ? 'yellow' : 'green'} size={52} />
+        <Body muted>{product.tagline}</Body>
+      </View>
+
+      {qard ? (
+        <>
+          <Segmented label="What is it for?" options={PURPOSES.map((p) => ({ value: p, label: p }))} value={purpose} onChange={setPurpose} />
+          <Field label="How much do you need? (KSh)" value={amount} onChangeText={setAmount} keyboardType="number-pad" placeholder="e.g. 5000"
+            hint={`${formatKsh(product.min_minor)} to ${formatKsh(product.max_minor)}. Sent to your own M-Pesa.`} />
+        </>
+      ) : (
+        <>
+          <Heading>What do you need?</Heading>
+          {lines.map((l, i) => (
+            <Card key={i}>
+              <Field label={lines.length > 1 ? `Item ${i + 1}` : 'Item'} value={l.name} onChangeText={(v) => update(i, { name: v })}
+                placeholder={product.code === 'asset' ? 'e.g. Display fridge 300L' : 'e.g. Unga 2kg bale'} />
+              <View style={{ flexDirection: 'row', gap: 12 }}>
+                <View style={{ flex: 1 }}><Field label="Quantity" value={l.qty} onChangeText={(v) => update(i, { qty: v })} keyboardType="number-pad" /></View>
+                <View style={{ flex: 1.4 }}><Field label="Price each (KSh)" value={l.price} onChangeText={(v) => update(i, { price: v })} keyboardType="number-pad" /></View>
+              </View>
+              {lines.length > 1 && (
+                <Pressable onPress={() => setLines((ls) => ls.filter((_, j) => j !== i))}>
+                  <Text style={{ color: colors.danger, fontWeight: '700' }}>Remove</Text>
+                </Pressable>
+              )}
+            </Card>
+          ))}
+          {lines.length < 30 && <Button label="Add another item" variant="ghost" icon="add" onPress={() => setLines((ls) => [...ls, { ...blank }])} />}
+
+          <Heading>Who are you buying from?</Heading>
+          <Field label="Seller name" value={supplierName} onChangeText={setSupplierName} placeholder="e.g. Bidco distributor, Kawangware" />
+          <Field label="How we pay them" value={supplierPayment} onChangeText={setSupplierPayment} placeholder="Till 123456 or Paybill 222222 acc 45"
+            hint="Pesara pays the seller directly. No cash comes to you." />
+          <Field label="Seller phone (optional)" value={supplierPhone} onChangeText={setSupplierPhone} keyboardType="phone-pad" />
+        </>
+      )}
+
+      {roles.length > 0 && <Heading>{roles.length > 1 ? 'Your guarantors' : 'Your guarantor'}</Heading>}
+      {roles.map((role) => (
+        <Card key={role}>
+          <Text style={{ fontWeight: '800', color: colors.ink, fontSize: 16 }}>{GUARANTOR_LABEL[role]}</Text>
+          <Body muted>{GUARANTOR_HINT[role]}</Body>
+          <Field label={role === 'chama' ? 'Chama name' : 'Full name'} value={g(role).full_name} onChangeText={(v) => setG(role, { full_name: v })} />
+          <Field label={role === 'chama' ? 'Chair or treasurer phone' : 'Phone number'} value={g(role).phone}
+            onChangeText={(v) => setG(role, { phone: v })} keyboardType="phone-pad" placeholder="0712 345 678" />
+          {role === 'household' && (
+            <Field label="How are they related to you?" value={g(role).relationship} onChangeText={(v) => setG(role, { relationship: v })} placeholder="e.g. Wife" />
+          )}
+        </Card>
+      ))}
+
+      <Field label="Anything else? (optional)" value={note} onChangeText={setNote} multiline />
+
+      <Card style={{ backgroundColor: inRange || total === 0 ? colors.card : colors.dangerSoft }}>
+        <Row label={qard ? 'You are asking for' : 'Total cost'} value={formatKsh(total)} strong />
+        <Body muted>
+          {qard
+            ? 'Interest-free. You pay back exactly this amount over 12 weeks. You need 3 months of saving with your chama.'
+            : 'You will get an offer with the deposit, fee, price and every payment before anything is bought.'}
+        </Body>
+        {product.savings_multiple > 0 && (
+          <Body muted>{`You can get up to ${product.savings_multiple} times your chama savings.`}</Body>
+        )}
+      </Card>
+      {error && <ErrorText>{error}</ErrorText>}
+      <Button label="Send request" variant="accent" onPress={submit} loading={busy} icon="paper-plane-outline" />
+    </ScrollScreen>
+  );
+}

@@ -1,4 +1,4 @@
-// Starts an M-Pesa STK push for a member's stock instalment.
+// Starts an M-Pesa STK push for a stock instalment, or for a member fee (Starter Pack or upfront payment).
 // Secrets: MPESA_ENV, MPESA_CONSUMER_KEY, MPESA_CONSUMER_SECRET, MPESA_SHORTCODE, MPESA_PASSKEY, MPESA_CALLBACK_TOKEN
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -21,17 +21,30 @@ Deno.serve(async (req) => {
   const { data: { user } } = await userClient.auth.getUser();
   if (!user) return json(401, { error: 'Sign in again' });
 
-  const { stock_request_id, amount_minor } = await req.json().catch(() => ({}));
-  if (typeof stock_request_id !== 'string' || !Number.isInteger(amount_minor) || amount_minor < 100 || amount_minor % 100 !== 0) {
-    return json(400, { error: 'Invalid payment request' });
-  }
-
+  const body = await req.json().catch(() => ({}));
+  const { stock_request_id, fee_id } = body;
+  let { amount_minor } = body;
   const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-  const { data: order } = await admin.from('stock_requests')
-    .select('id, ref, member_id, status, sale_price_minor, paid_minor').eq('id', stock_request_id).single();
-  if (!order || order.member_id !== user.id) return json(404, { error: 'Order not found' });
-  if (!['supplier_paid', 'delivered'].includes(order.status)) return json(409, { error: 'This order is not taking payments' });
-  if (amount_minor > order.sale_price_minor - order.paid_minor) return json(409, { error: 'That is more than you owe' });
+  let target: { stock_request_id: string | null; fee_id: string | null; reference: string };
+
+  if (typeof fee_id === 'string') {
+    // A fee is always paid in full, so the amount comes from the fee itself.
+    const { data: fee } = await admin.from('member_fees').select('id, member_id, kind, amount_minor, status').eq('id', fee_id).single();
+    if (!fee || fee.member_id !== user.id) return json(404, { error: 'Payment not found' });
+    if (fee.status !== 'due') return json(409, { error: 'This has already been paid' });
+    amount_minor = fee.amount_minor;
+    target = { stock_request_id: null, fee_id: fee.id, reference: fee.kind === 'registration' ? 'STARTER' : 'UPFRONT' };
+  } else {
+    if (typeof stock_request_id !== 'string' || !Number.isInteger(amount_minor) || amount_minor < 100 || amount_minor % 100 !== 0) {
+      return json(400, { error: 'Invalid payment request' });
+    }
+    const { data: order } = await admin.from('stock_requests')
+      .select('id, ref, member_id, status, sale_price_minor, paid_minor').eq('id', stock_request_id).single();
+    if (!order || order.member_id !== user.id) return json(404, { error: 'Order not found' });
+    if (!['supplier_paid', 'delivered'].includes(order.status)) return json(409, { error: 'This order is not taking payments' });
+    if (amount_minor > order.sale_price_minor - order.paid_minor) return json(409, { error: 'That is more than you owe' });
+    target = { stock_request_id: order.id, fee_id: null, reference: order.ref };
+  }
 
   const { data: profile } = await admin.from('profiles').select('phone').eq('id', user.id).single();
 
@@ -40,12 +53,13 @@ Deno.serve(async (req) => {
     const push = await stkPush({
       phone: profile!.phone,
       amountShillings: amount_minor / 100,
-      reference: order.ref,
+      reference: target.reference,
       callbackUrl: `${url}/functions/v1/mpesa-callback?token=${encodeURIComponent(token)}`,
     });
     const { data: row, error } = await admin.from('mpesa_requests').insert({
       member_id: user.id,
-      stock_request_id: order.id,
+      stock_request_id: target.stock_request_id,
+      fee_id: target.fee_id,
       phone: profile!.phone,
       amount_minor,
       checkout_request_id: push.checkoutRequestId,

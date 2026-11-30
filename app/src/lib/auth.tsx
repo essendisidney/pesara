@@ -9,6 +9,7 @@ export type MemberStatus = 'pending_kyc' | 'under_review' | 'active' | 'suspende
 export type Profile = {
   id: string;
   phone: string;
+  member_no: string | null;
   full_name: string | null;
   role: Role;
   status: MemberStatus;
@@ -35,7 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!s) return setProfile(null);
     const { data } = await supabase
       .from('profiles')
-      .select('id, phone, full_name, role, status')
+      .select('id, phone, member_no, full_name, role, status')
       .eq('id', s.user.id)
       .single();
     setProfile((data as Profile | null) ?? null);
@@ -54,6 +55,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub.subscription.unsubscribe();
   }, [loadProfile]);
 
+  // Stable identity so screens can safely use it in effect dependencies.
+  const refreshProfile = useCallback(() => loadProfile(session), [loadProfile, session]);
+
   const value: AuthState = {
     ready,
     session,
@@ -67,7 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { error } = await supabase.auth.verifyOtp({ phone: `+${phone}`, token: code, type: 'sms' });
       return error ? 'That code is wrong or has expired.' : null;
     },
-    refreshProfile: () => loadProfile(session),
+    refreshProfile,
     async signOut() {
       await supabase.auth.signOut();
     },

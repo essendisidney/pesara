@@ -8,6 +8,7 @@ export type StockRequest = {
   id: string;
   ref: string;
   member_id: string;
+  product_code: string;
   supplier_name: string;
   supplier_phone: string | null;
   supplier_payment: string;
@@ -25,7 +26,42 @@ export type StockRequest = {
   admin_note: string | null;
   paid_minor: number;
   supplier_payment_ref: string | null;
+  plan_code: string | null;
+  deposit_minor: number;
+  processing_fee_minor: number | null;
+  eligibility: { saved_3_months: boolean; savings_minor: number; savings_multiple: number } | null;
   created_at: string;
+};
+
+export type FinancingPlan = {
+  code: string;
+  product_code: string;
+  name: string;
+  weeks: number;
+  markup_bps: number;
+  deposit_bps: number;
+  sort: number;
+};
+
+export type GuarantorRole = 'chama' | 'treasurer' | 'household';
+export type Guarantor = { role: GuarantorRole; full_name: string; phone: string; relationship: string | null };
+export const GUARANTOR_LABEL: Record<GuarantorRole, string> = {
+  chama: 'Your chama',
+  treasurer: 'Your chama treasurer',
+  household: 'Someone in your household',
+};
+
+export type MemberFee = {
+  id: string;
+  member_id: string;
+  request_id: string | null;
+  kind: 'registration' | 'upfront';
+  amount_minor: number;
+  breakdown: { account_code: string; label: string; amount_minor: number }[];
+  status: 'due' | 'paid' | 'waived';
+  method: string | null;
+  reference: string | null;
+  paid_at: string | null;
 };
 
 export type Instalment = { id: number; seq: number; due_date: string; amount_minor: number; paid_minor: number };
@@ -43,12 +79,33 @@ export type Duka = {
   main_supplier: string | null;
 };
 
+export type FinancingProduct = {
+  code: string;
+  name: string;
+  tagline: string;
+  structure: 'murabaha' | 'qard';
+  min_minor: number;
+  max_minor: number;
+  max_instalments: number;
+  sort: number;
+  guarantor_roles: GuarantorRole[];
+  savings_multiple: number;
+  requires_3_months: boolean;
+  flat_fee_minor: number | null;
+};
+
+export const PRODUCT_ICON: Record<string, 'storefront' | 'construct' | 'heart'> = {
+  duka_stock: 'storefront',
+  asset: 'construct',
+  qard: 'heart',
+};
+
 export const STATUS_LABEL: Record<StockStatus, string> = {
   requested: 'Waiting for an offer',
   offered: 'Offer ready',
-  accepted: 'Accepted, buying stock',
-  supplier_paid: 'Supplier paid, awaiting delivery',
-  delivered: 'Delivered, paying',
+  accepted: 'Pay the upfront amount',
+  supplier_paid: 'Paid out, confirm delivery',
+  delivered: 'Repaying',
   completed: 'Fully paid',
   declined: 'You declined',
   rejected: 'Not approved',

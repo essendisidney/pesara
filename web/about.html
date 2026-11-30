@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About Pesara</title>
+<meta name="description" content="Pesara Limited is a Kenyan company building fair, Shariah-guided tools for chamas and duka owners. Founded by Sidney Essendi.">
+<link rel="canonical" href="https://pesara.ke/about">
+<meta property="og:title" content="About Pesara">
+<meta property="og:description" content="Pesara Limited is a Kenyan company building fair, Shariah-guided tools for chamas and duka owners. Founded by Sidney Essendi.">
+<meta property="og:url" content="https://pesara.ke/about">
+<meta property="og:type" content="website">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="brand" href="index.html"><img src="logo.svg" alt="">PESARA</a>
+    <nav class="main" aria-label="Main"><a href="index.html">Home</a><a href="how-it-works.html">How it works</a><a href="shariah.html">Shariah</a><a href="fees.html">Fees</a><a href="zakat.html">Zakat calculator</a><a href="faq.html">FAQ</a><a href="about.html" aria-current="page">About</a></nav>
+    <button class="menu-btn" aria-expanded="false" aria-label="Menu">Menu</button>
+    <a class="btn" href="index.html#waitlist">Join the waitlist</a>
+  </div>
+</header>
+<main>
+
+<div class="page-hero">
+  <div class="wrap narrow">
+    <div class="eyebrow">About Pesara</div>
+    <h1>Fair tools for the people who keep Kenya trading</h1>
+    <p class="lead">Chamas and dukas move billions of shillings a year on trust and handwritten books. Pesara gives them clear records, fair terms and payments over M-Pesa, built on principles they can believe in.</p>
+  </div>
+</div>
+
+<section>
+  <div class="wrap grid2">
+    <div>
+      <div class="eyebrow">Our company</div>
+      <h2>Pesara Limited</h2>
+      <p class="muted">A Kenyan company based in Nairobi. We are completing our regulatory registrations ahead of launch and registering with the Office of the Data Protection Commissioner.</p>
+      <p class="muted">Our books are kept to banking standards: double entry, every shilling recorded once, and a permanent history that cannot be edited.</p>
+    </div>
+    <div class="card">
+      <h3>Sidney Essendi</h3>
+      <p class="eyebrow" style="margin-bottom:10px">Founder</p>
+      <p class="muted">More than 15 years implementing core banking systems across over 50 institutions in East Africa. Former Head of ICT at Faulu Microfinance Bank.</p>
+    </div>
+  </div>
+</section>
+
+<section id="waitlist">
+  <div class="wrap grid2">
+    <div>
+      <div class="eyebrow">Be first in line</div>
+      <h2>Join the waitlist</h2>
+      <p class="muted">We will SMS you when the app is ready to download. We only use your number to tell you about Pesara.</p>
+    </div>
+    <form id="wl" novalidate>
+      <label>Your name<input name="fullname" required maxlength="80" autocomplete="name"></label>
+      <label>Phone number<input name="phone" required inputmode="tel" placeholder="0712 345 678" autocomplete="tel"></label>
+      <label>I'm interested in
+        <select name="interest">
+          <option value="chama">Running a chama or group</option>
+          <option value="duka">Stock for my duka</option>
+          <option value="both">Both</option>
+        </select>
+      </label>
+      <button class="btn" type="submit">Join the waitlist</button>
+      <div class="msg" role="status"></div>
+    </form>
+  </div>
+</section>
+</main>
+<footer>
+  <div class="wrap">
+    <div class="cols">
+      <div>
+        <a class="brand" href="index.html" style="margin-bottom:14px"><img src="logo.svg" alt="">PESARA</a>
+        <p>Chamas, dukas and fair trade, in one app. Guided by Shariah principles. Built in Nairobi.</p>
+      </div>
+      <div>
+        <h4>Products</h4>
+        <a href="how-it-works.html#chamas">Chamas and groups</a>
+        <a href="how-it-works.html#duka">Duka Stock</a>
+        <a href="how-it-works.html#qard">Qard Hasan</a>
+      </div>
+      <div>
+        <h4>Trust</h4>
+        <a href="shariah.html">Shariah governance</a>
+        <a href="fees.html">Fees</a>
+        <a href="zakat.html">Zakat calculator</a>
+      </div>
+      <div>
+        <h4>Company</h4>
+        <a href="about.html">About Pesara</a>
+        <a href="faq.html">FAQ</a>
+        <a href="index.html#waitlist">Join the waitlist</a>
+      </div>
+    </div>
+    <div class="base">
+      <span>© <span class="yr"></span> Pesara Limited · Nairobi, Kenya</span>
+      <span>pesara.ke</span>
+    </div>
+  </div>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>

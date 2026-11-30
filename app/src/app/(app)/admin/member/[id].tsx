@@ -2,19 +2,20 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, Text } from 'react-native';
 
-import { Body, Button, Card, ErrorText, Field, Heading, Loading, Row, ScrollScreen } from '@/components/ui';
+import { Body, Button, Card, ErrorText, Field, Heading, Loading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
 import { formatDate, formatKsh } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
-import type { Duka } from '@/lib/types';
+import type { Duka, MemberFee } from '@/lib/types';
 import { colors } from '@/theme';
 
 type Member = {
   id: string; phone: string; full_name: string | null; national_id: string | null; date_of_birth: string | null;
   id_front_path: string | null; id_back_path: string | null; selfie_path: string | null;
-  status: string; submitted_at: string | null; consent_version: string | null;
+  status: string; submitted_at: string | null; consent_version: string | null; member_no: string | null; passbook_no: string | null;
 };
+type Method = 'cash' | 'bank' | 'mpesa';
 
 export default function ReviewMember() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -24,9 +25,16 @@ export default function ReviewMember() {
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [starter, setStarter] = useState<MemberFee | null>(null);
+  const [feeRef, setFeeRef] = useState('');
+  const [feeMethod, setFeeMethod] = useState<Method>('cash');
+  const [passbook, setPassbook] = useState('');
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
     (async () => {
+      const { data: f } = await supabase.from('member_fees').select('*').eq('member_id', id).eq('kind', 'registration').maybeSingle();
+      setStarter(f as MemberFee | null);
       const { data } = await supabase.from('profiles').select('*').eq('id', id).single();
       const member = data as Member;
       setM(member);
@@ -39,7 +47,17 @@ export default function ReviewMember() {
         setUrls(Object.fromEntries((signed ?? []).flatMap((s) => (s.path && s.signedUrl ? [[s.path, s.signedUrl]] : []))));
       }
     })();
-  }, [id]);
+  }, [id, tick]);
+
+  async function act(name: string, fn: string, args: Record<string, unknown>) {
+    setError(null);
+    setBusy(name);
+    const { error: e } = await supabase.rpc(fn, args);
+    setBusy(null);
+    if (e) return setError(friendlyError(e));
+    setFeeRef('');
+    setTick((t) => t + 1);
+  }
 
   async function decide(decision: 'approve' | 'more_info' | 'reject') {
     setError(null);
@@ -90,11 +108,45 @@ export default function ReviewMember() {
           </Card>
         </>
       )}
+      <Heading>Starter Pack</Heading>
+      <Card>
+        {starter ? (
+          <>
+            {starter.breakdown.map((b, k) => <Row key={k} label={b.label} value={formatKsh(b.amount_minor)} />)}
+            <Row label="Total" value={formatKsh(starter.amount_minor)} strong />
+            <Pill label={starter.status === 'due' ? 'Not paid yet' : starter.status === 'paid' ? `Paid · ${starter.reference}` : 'Waived'}
+              tone={starter.status === 'due' ? 'warn' : 'good'} />
+          </>
+        ) : (
+          <Body muted>Created when the member submits their details.</Body>
+        )}
+      </Card>
+      {starter?.status === 'due' && (
+        <>
+          <Body muted>M-Pesa payments from the app are recorded automatically. Record cash or bank payments here.</Body>
+          <Segmented<Method> label="Method" options={[{ value: 'cash', label: 'Cash' }, { value: 'bank', label: 'Bank' }, { value: 'mpesa', label: 'M-Pesa (manual)' }]} value={feeMethod} onChange={setFeeMethod} />
+          <Field label="Receipt / reference (or reason to waive)" value={feeRef} onChangeText={setFeeRef} autoCapitalize="characters" />
+          <Button label="Record KSh 900 received" variant="ghost" loading={busy === 'fee'}
+            onPress={() => act('fee', 'record_fee_payment', { p_fee: starter.id, p_amount_minor: starter.amount_minor, p_reference: feeRef.trim(), p_method: feeMethod })} />
+          <Button label="Waive" variant="ghost" loading={busy === 'waive'}
+            onPress={() => act('waive', 'waive_fee', { p_fee: starter.id, p_reason: feeRef.trim() })} />
+        </>
+      )}
+
+      <Heading>Passbook</Heading>
+      <Card>
+        <Row label="Member number" value={m.member_no ?? 'Given on approval'} />
+        <Row label="Passbook number" value={m.passbook_no ?? 'Not issued'} />
+      </Card>
+      <Field label="Passbook number" value={passbook} onChangeText={setPassbook} autoCapitalize="characters" placeholder="e.g. PB-000123" />
+      <Button label="Save passbook number" variant="ghost" loading={busy === 'passbook'}
+        onPress={() => act('passbook', 'set_passbook_no', { p_member: id, p_passbook_no: passbook })} />
+
       {m.status === 'under_review' ? (
         <>
           <Heading>Decision</Heading>
           <Field label="Note to the member (needed to reject or ask for more)" value={note} onChangeText={setNote} multiline />
-          {error && <ErrorText>{error}</ErrorText>}
+          {starter?.status === 'due' && <Body muted>Approve once the Starter Pack is paid or waived.</Body>}
           <Button label="Approve" onPress={() => decide('approve')} loading={busy === 'approve'} />
           <Button label="Ask for better photos or details" variant="ghost" onPress={() => decide('more_info')} loading={busy === 'more_info'} />
           <Button label="Reject" variant="ghost" onPress={() => decide('reject')} loading={busy === 'reject'} />
@@ -102,6 +154,7 @@ export default function ReviewMember() {
       ) : (
         <Body muted>Status: {m.status}</Body>
       )}
+      {error && <ErrorText>{error}</ErrorText>}
     </ScrollScreen>
   );
 }

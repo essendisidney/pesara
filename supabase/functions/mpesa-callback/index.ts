@@ -31,12 +31,14 @@ Deno.serve(async (req) => {
   const receipt = String(get('MpesaReceiptNumber') ?? '');
   const amountMinor = Math.round(Number(get('Amount') ?? 0) * 100);
 
-  const { error } = await db.rpc('record_stock_payment', {
-    p_request: row.stock_request_id,
-    p_amount_minor: amountMinor,
-    p_reference: receipt,
-    p_method: 'mpesa',
-  });
+  const { error } = row.fee_id
+    ? await db.rpc('record_fee_payment', { p_fee: row.fee_id, p_amount_minor: amountMinor, p_reference: receipt, p_method: 'mpesa' })
+    : await db.rpc('record_stock_payment', {
+        p_request: row.stock_request_id,
+        p_amount_minor: amountMinor,
+        p_reference: receipt,
+        p_method: 'mpesa',
+      });
 
   await db.from('mpesa_requests').update({
     status: 'success',

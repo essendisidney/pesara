@@ -37,7 +37,7 @@ export async function stkPush(opts: { phone: string; amountShillings: number; re
       PhoneNumber: opts.phone,
       CallBackURL: opts.callbackUrl,
       AccountReference: opts.reference.slice(0, 12),
-      TransactionDesc: 'Pesara stock',
+      TransactionDesc: 'Pesara payment',
     }),
   });
   const body = await res.json();

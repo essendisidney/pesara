@@ -68,7 +68,7 @@ export default function Admin() {
                         <Text style={{ fontWeight: '800', color: colors.ink }}>{o.profiles?.full_name ?? 'Member'}</Text>
                         <Text style={{ color: colors.muted }}>{o.ref}</Text>
                       </View>
-                      <Body muted>{o.supplier_name} · {formatKsh(o.sale_price_minor ?? o.requested_total_minor)}</Body>
+                      <Body muted>{({ duka_stock: 'Duka Stock', asset: 'Asset Finance', qard: 'Qard Hassan' } as Record<string, string>)[o.product_code] ?? o.product_code} · {o.supplier_name} · {formatKsh(o.sale_price_minor ?? o.requested_total_minor)}</Body>
                       {s === 'requested' && <Pill label="Needs an offer" tone="warn" />}
                       {s === 'accepted' && <Pill label="Pay the supplier" tone="warn" />}
                     </Card>

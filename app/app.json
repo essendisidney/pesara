@@ -37,6 +37,12 @@
           "cameraPermission": "Pesara uses your camera to photograph your ID and take a selfie so we can verify your account.",
           "photosPermission": false
         }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Use Face ID to unlock Pesara."
+        }
       ]
     ],
     "experiments": {
