@@ -180,6 +180,7 @@ export function FacilitationPanel({ finance }: { finance: boolean }) {
   const [rows, setRows] = useState<WeekRow[] | null>(null);
   const [rule, setRule] = useState<Rule | null>(null);
   const [refs, setRefs] = useState<Record<string, string>>({});
+  const [from, setFrom] = useState<Record<string, 'kcb' | 'staff'>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ weekly: string; regs: string; collected: string } | null>(null);
@@ -198,7 +199,7 @@ export function FacilitationPanel({ finance }: { finance: boolean }) {
     setErr(null);
     setBusy(r.officer_phone);
     const { error } = await supabase.rpc('record_facilitation', {
-      p_officer_phone: r.officer_phone, p_week_start: r.week_start, p_amount_minor: r.due_minor, p_ref: refs[r.officer_phone] ?? '',
+      p_officer_phone: r.officer_phone, p_week_start: r.week_start, p_amount_minor: r.due_minor, p_ref: refs[r.officer_phone] ?? '', p_paid_from: from[r.officer_phone] ?? 'kcb',
     });
     setBusy(null);
     if (error) return setErr(error.message);
@@ -263,6 +264,8 @@ export function FacilitationPanel({ finance }: { finance: boolean }) {
             <>
               <Field label="M-Pesa code of the payment you sent" value={refs[r.officer_phone] ?? ''} autoCapitalize="characters" maxLength={12}
                 onChangeText={(v) => setRefs((x) => ({ ...x, [r.officer_phone]: v }))} placeholder="e.g. UKU754JAHB" />
+              <Segmented<'kcb' | 'staff'> label="Paid from" value={from[r.officer_phone] ?? 'kcb'} onChange={(v) => setFrom((x) => ({ ...x, [r.officer_phone]: v }))}
+                options={[{ value: 'kcb', label: 'Pesara KCB' }, { value: 'staff', label: 'Staff member’s own M-Pesa' }]} />
               <Button label={`Record ${formatKsh(r.due_minor)} paid`} variant="ghost" onPress={() => pay(r)} loading={busy === r.officer_phone} />
             </>
           )}
