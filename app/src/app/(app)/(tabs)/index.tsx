@@ -115,8 +115,9 @@ export default function Home() {
           <View style={styles.workRow}>
             <WorkTile icon="person-add" label="Register" onPress={() => router.push('/officer/quick')} />
             <WorkTile icon="cart" label="Express" onPress={() => router.push('/officer/express')} />
-            <WorkTile icon="calendar" label="Repayments" onPress={() => router.push('/officer/repayments')} />
-            <WorkTile icon="people" label="My people" onPress={() => router.push('/officer')} />
+            <WorkTile icon="calculator" label="Calculator" onPress={() => router.push('/calculator')} />
+            <WorkTile icon="calendar" label="Due" onPress={() => router.push('/officer/repayments')} />
+            <WorkTile icon="people" label="People" onPress={() => router.push('/officer')} />
           </View>
         )}
 
@@ -172,7 +173,7 @@ export default function Home() {
               <QuickAction icon="add-circle-outline" label="Get finance" onPress={() => router.push('/finance')} />
               <QuickAction icon="phone-portrait-outline" label="Pay" onPress={() => summary.next ? router.push({ pathname: '/finance/[id]', params: { id: summary.next.requestId } }) : router.push('/finance')} />
               <QuickAction icon="document-text-outline" label="Statement" onPress={() => router.push('/activity')} />
-              <QuickAction icon="chatbubbles-outline" label="Help" onPress={() => router.push('/profile')} />
+              <QuickAction icon="calculator-outline" label="Prices" onPress={() => router.push('/calculator')} />
             </View>
 
             <Heading action={open.length ? 'See all' : undefined} onAction={() => router.push('/finance')}>Your financing</Heading>
