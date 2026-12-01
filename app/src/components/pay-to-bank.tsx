@@ -8,9 +8,10 @@ import { supabase as defaultClient, type Client } from '@/lib/supabase';
 import { colors } from '@/theme';
 import { useT } from '@/lib/i18n';
 import { PAYBILL, PAY_ACCOUNT } from '@/lib/pay-to';
+import { useMpesaPay } from '@/lib/mpesa';
 import { router } from 'expo-router';
 
-type Settings = { paybill: string; account_no: string | null; account_name: string };
+type Settings = { paybill: string; account_no: string | null; account_name: string; online_pay?: boolean };
 type Claim = { id: string; amount_minor: number; mpesa_ref: string; status: 'pending' | 'confirmed' | 'rejected'; submitted_at: string; review_note: string | null };
 type Target = { fee_id: string } | { request_id: string };
 
@@ -30,7 +31,7 @@ export function PayToBank({ target, amountMinor, fixedAmount, client = defaultCl
 
   const load = useCallback(async () => {
     const [{ data: s }, { data: c }] = await Promise.all([
-      client.from('payment_settings').select('paybill, account_no, account_name').single(),
+      client.from('payment_settings').select('paybill, account_no, account_name, online_pay').single(),
       feeId
         ? client.from('payment_claims').select('*').eq('fee_id', feeId).order('submitted_at', { ascending: false }).limit(5)
         : client.from('payment_claims').select('*').eq('request_id', requestId!).order('submitted_at', { ascending: false }).limit(5),
@@ -58,6 +59,12 @@ export function PayToBank({ target, amountMinor, fixedAmount, client = defaultCl
   }
 
   const pending = claims.find((c) => c.status === 'pending');
+  const mpesa = useMpesaPay(async () => { await load(); await onSubmitted?.(); }, client);
+  const payNow = () => {
+    const a = fixedAmount ? amountMinor : shillingsToMinor(amount);
+    if (!a || a <= 0) return setError(t('Enter the amount you want to pay.'));
+    return mpesa.pay(feeId ? { fee_id: feeId } : { stock_request_id: requestId!, amount_minor: a });
+  };
   const step = (n: number, text: string) => (
     <View style={{ flexDirection: 'row', gap: 10 }}>
       <Text style={{ fontWeight: '800', color: colors.green, width: 18 }}>{n}.</Text>
@@ -74,6 +81,15 @@ export function PayToBank({ target, amountMinor, fixedAmount, client = defaultCl
             : t('{ref} not accepted: {why}', { ref: c.mpesa_ref, why: c.review_note ?? t('check the code and try again') })}
           tone={c.status === 'pending' ? 'warn' : c.status === 'confirmed' ? 'good' : 'bad'} />
       ))}
+      {!pending && settings?.online_pay && (
+        <View style={{ gap: 8 }}>
+          {!fixedAmount && <Field label={t('Amount to pay (KSh)')} value={amount} onChangeText={setAmount} keyboardType="number-pad" />}
+          <Button label={t('Pay now with M-Pesa')} icon="phone-portrait-outline" onPress={payNow} loading={mpesa.busy} />
+          {mpesa.message && <Body>{t(mpesa.message)}</Body>}
+          {mpesa.error && <ErrorText>{t(mpesa.error)}</ErrorText>}
+          <Body muted>{t('We send a prompt to your phone. Enter your M-Pesa PIN and the payment is recorded at once. Or pay by Paybill below.')}</Body>
+        </View>
+      )}
       {!pending && (
         <>
           <View style={{ backgroundColor: colors.yellowSoft, borderRadius: 12, padding: 12, gap: 6 }}>

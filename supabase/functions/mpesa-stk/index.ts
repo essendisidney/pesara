@@ -1,8 +1,10 @@
 // Starts an M-Pesa STK push for a stock instalment, or for a member fee (Starter Pack or upfront payment).
-// Secrets: MPESA_ENV, MPESA_CONSUMER_KEY, MPESA_CONSUMER_SECRET, MPESA_SHORTCODE, MPESA_PASSKEY, MPESA_CALLBACK_TOKEN
+// KCB BUNI (Paybill 522533, account 8170860) when KCB_CLIENT_ID/SECRET are set; otherwise Safaricom Daraja
+// (MPESA_ENV, MPESA_CONSUMER_KEY, MPESA_CONSUMER_SECRET, MPESA_SHORTCODE, MPESA_PASSKEY). MPESA_CALLBACK_TOKEN is optional.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { stkPush } from './daraja.ts';
+import { kcbConfigured, kcbStkPush } from './kcb.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -49,13 +51,14 @@ Deno.serve(async (req) => {
   const { data: profile } = await admin.from('profiles').select('phone').eq('id', user.id).single();
 
   try {
-    const token = Deno.env.get('MPESA_CALLBACK_TOKEN')!;
-    const push = await stkPush({
+    const token = Deno.env.get('MPESA_CALLBACK_TOKEN');
+    const args = {
       phone: profile!.phone,
       amountShillings: amount_minor / 100,
       reference: target.reference,
-      callbackUrl: `${url}/functions/v1/mpesa-callback?token=${encodeURIComponent(token)}`,
-    });
+      callbackUrl: `${url}/functions/v1/mpesa-callback${token ? `?token=${encodeURIComponent(token)}` : ''}`,
+    };
+    const push = kcbConfigured() ? await kcbStkPush(args) : await stkPush(args);
     const { data: row, error } = await admin.from('mpesa_requests').insert({
       member_id: user.id,
       stock_request_id: target.stock_request_id,
