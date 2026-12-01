@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { parseReceipts } from '../src/lib/sms-receipts.ts';
+import { parsePayout, parseReceipts } from '../src/lib/sms-receipts.ts';
 
 test('reads a KCB receipt', () => {
   const r = parseReceipts('Ksh 2000.00 received in a/c PESARA LIMITED 135***8931 on 30/11/2026 09:03 AM. M-PESA Ref UKU754JAHB. To reverse, forward this SMS to 16120');
@@ -26,4 +26,10 @@ test('ignores text without a code and de-duplicates', () => {
   const sms = 'Ksh 100.00 received in a/c PESARA LIMITED. M-PESA Ref UKU754JCOU.';
   assert.equal(parseReceipts(`hello\n\n${sms}\n\n${sms}`).length, 1);
   assert.equal(parseReceipts('Sawa hii na follow up').length, 0);
+});
+
+test('reads an M-Pesa payout confirmation: code, amount, charge, name and phone', () => {
+  const p = parsePayout('UL1NL4V7ZM Confirmed. Ksh5,000.00 sent to LILIAN  WANGUI 0714553926 on 1/12/26 at 5:09 PM. New M-PESA balance is Ksh. Transaction cost, Ksh57.00.  Amount you can transact within the day is 397,287.18.');
+  assert.deepEqual(p, { mpesa_ref: 'UL1NL4V7ZM', amount_minor: 500000, fee_minor: 5700, name: 'LILIAN WANGUI', phone: '254714553926' });
+  assert.equal(parsePayout('Ksh 2500.00 received in a/c PESARA LIMITED 135***8931 on 01/12/2026 04:01 PM. M-PESA Ref UL10248ROQ.'), null);
 });

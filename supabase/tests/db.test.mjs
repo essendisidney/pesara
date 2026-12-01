@@ -977,6 +977,17 @@ await service(`update express_settings set contracts_required_from = null`);
   await denied(mary, `select send_day_summary()`, 'day report: officers cannot trigger the summary', 'permission denied');
 }
 
+// ---------- finance home: repayments board and matching bank messages
+{
+  const fr = (await one(admin2, `select finance_repayments() r`)).r;
+  Array.isArray(fr.due_today) && Array.isArray(fr.due_tomorrow) && Array.isArray(fr.late) ? pass(`finance: repayments due today, tomorrow and late (${fr.late.length} late)`) : fail('finance repayments ' + JSON.stringify(fr));
+  const known = (await service(`select split_part(reference, '-', 1) r from member_fees where status = 'paid' and reference ~ '^[A-Z0-9]{10}' limit 1`)).rows[0]?.r;
+  const m = (await one(admin2, `select match_receipts(array['${known}', 'ZZ9ZZ9ZZ9Z', 'not-a-code']) r`)).r;
+  m.length === 2 && m[0].found === true && /Fee/.test(m[0].where) && m[1].found === false ? pass('finance: pasted codes are matched to the books, and an unknown one is flagged') : fail('match ' + JSON.stringify(m));
+  await denied(mary, `select match_receipts(array['ZZ9ZZ9ZZ9Z'])`, 'finance: officers cannot match bank messages', 'Admins only');
+  await denied(mary, `select finance_repayments()`, 'finance: officers use their own repayments list', 'Admins only');
+}
+
 // ---------- investors (Mudaraba pool) and default rates
 {
   const inv = (await one(admin2, `select save_investor(null, 'Amani Capital', '254733000111', 70, 'MUD-001') id`)).id;
