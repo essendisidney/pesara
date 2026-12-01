@@ -19,7 +19,7 @@ NAV = [
 ]
 
 HEAD = """<!DOCTYPE html>
-<html lang="en">
+<html lang="{lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -33,20 +33,22 @@ HEAD = """<!DOCTYPE html>
 <meta property="og:site_name" content="Pesara">
 <meta name="twitter:card" content="summary">
 <meta name="theme-color" content="#F4F5F1">
-<link rel="icon" href="logo.svg" type="image/svg+xml">
+<script src="/theme.js"></script>
+{alternates}<link rel="icon" href="/logo.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..600&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="/site.css">
 {extra}</head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
+<a class="skip" href="#main">{skip}</a>
 <header>
   <div class="wrap">
-    <a class="brand" href="index.html"><img src="logo.svg" alt="">PESARA</a>
+    <a class="brand" href="{home}"><img src="/logo.svg" alt="">PESARA</a>
     <nav class="main" aria-label="Main">{nav}</nav>
-    <button class="menu-btn" aria-expanded="false" aria-label="Menu">Menu</button>
-    <a class="btn" href="{app}">Open the app</a>
+    <a class="lang" href="{switch_url}" hreflang="{switch_lang}" lang="{switch_lang}">{switch}</a>
+    <button class="menu-btn" aria-expanded="false" aria-label="{menu}">{menu}</button>
+    <a class="btn" href="{app}">{open_app}</a>
   </div>
 </header>
 <main id="main">
@@ -57,7 +59,7 @@ FOOT = """</main>
   <div class="wrap">
     <div class="cols">
       <div>
-        <a class="brand" href="index.html" style="margin-bottom:14px"><img src="logo.svg" alt="">PESARA</a>
+        <a class="brand" href="index.html" style="margin-bottom:14px"><img src="/logo.svg" alt="">PESARA</a>
         <p>Shariah-compliant trade finance for small businesses and savings groups. Starting in Kenya.</p>
       </div>
       <div>
@@ -80,6 +82,7 @@ FOOT = """</main>
         <a href="contact.html">Partner with us</a>
         <a href="contact.html">Contact</a>
         <a href="{app}">Open the app</a>
+        <button class="theme-btn" type="button">Look: Auto</button>
       </div>
     </div>
     <p class="disclosure">Pesara Limited is a private company incorporated in Kenya. Products are offered subject to eligibility and approval.
@@ -91,7 +94,7 @@ FOOT = """</main>
     </div>
   </div>
 </footer>
-<script src="site.js"></script>
+<script src="/site.js"></script>
 </body>
 </html>
 """
@@ -138,10 +141,10 @@ PAGES["index.html"] = ("Pesara | Shariah-compliant trade finance for small busin
     <div class="passbook" aria-label="Example: a Duka Stock plan in a Pesara Passbook">
       <div class="head"><b>Pesara Passbook</b><span>Mary W. · Duka Stock, 30 days</span></div>
       <div class="line"><span class="d">2 Dec</span><span>Stock paid to her supplier</span><b>KSh 20,000</b></div>
-      <div class="line"><span class="d">2 Dec</span><span>Deposit and processing fee</span><b>KSh 5,000</b></div>
-      <div class="line"><span class="d">5 Dec</span><span>First weekly payment</span><b>KSh 4,760</b></div>
-      <div class="line"><span class="d">12 Dec</span><span>Second weekly payment</span><b>KSh 4,760</b></div>
-      <div class="line"><span class="d">19 Dec</span><span>Paid late? No extra charge</span><b>KSh 0</b></div>
+      <div class="line"><span class="d">2 Dec</span><span>Deposit and processing fee</span><b>KSh 4,500</b></div>
+      <div class="line"><span class="d">9 Dec</span><span>First weekly payment</span><b>KSh 4,760</b></div>
+      <div class="line"><span class="d">16 Dec</span><span>Second weekly payment</span><b>KSh 4,760</b></div>
+      <div class="line"><span class="d">23 Dec</span><span>Paid late? No extra charge</span><b>KSh 0</b></div>
       <div class="total"><span>Her price, fixed on day one</span><b>KSh 19,040</b></div>
       <div class="stamp" aria-hidden="true"><span>PRICE<em>fixed</em>2 DEC 2026</span></div>
     </div>
@@ -803,15 +806,45 @@ FAQ_LD = '<script type="application/ld+json">{"@context":"https://schema.org","@
         __import__("json").dumps(q), __import__("json").dumps(__import__("re").sub("<[^>]+>", "", a)))
     for q, a in FAQ) + "]}</script>\n"
 
+import site_sw as SW  # noqa: E402
+
+def slug(name: str) -> str:
+    return "" if name == "index.html" else name.removesuffix(".html")
+
+
+def render(lang: str, name: str, title: str, desc: str, body: str, extra: str) -> str:
+    sw = lang == "sw"
+    has_sw = name in SW.PAGES
+    url = f"{SITE}/sw/{slug(name)}" if sw else f"{SITE}/{slug(name)}"
+    alternates = (f'<link rel="alternate" hreflang="en" href="{SITE}/{slug(name)}">\n'
+                  f'<link rel="alternate" hreflang="sw" href="{SITE}/sw/{slug(name)}">\n') if has_sw else ""
+    if sw:
+        nav = "".join(
+            f'<a href="{"/sw/" + slug(h) if h in SW.PAGES else "/" + slug(h)}"{" aria-current=\"page\"" if h == name else ""}>{SW.NAV[h]}</a>'
+            for h, _ in NAV)
+        switch_url, switch_lang, switch = f"/{slug(name)}", "en", "English"
+    else:
+        nav = nav_html(name)
+        switch_url = f"/sw/{slug(name)}" if has_sw else "/sw/"
+        switch_lang, switch = "sw", "Kiswahili"
+    head = HEAD.format(title=title, desc=desc, url=url, nav=nav, app=APP, extra=extra, lang=lang, alternates=alternates,
+                       skip=SW.UI["Skip to content"] if sw else "Skip to content", menu=SW.UI["Menu"] if sw else "Menu",
+                       open_app=SW.UI["Open the app"] if sw else "Open the app", home="/sw/" if sw else "/",
+                       switch_url=switch_url, switch_lang=switch_lang, switch=switch)
+    return head + body + (SW.FOOT if sw else FOOT.replace("{app}", APP))
+
+
 for name, (title, desc, body) in PAGES.items():
-    url = SITE + "/" if name == "index.html" else f"{SITE}/{name.removesuffix('.html')}"
     extra = ORG_LD if name == "index.html" else FAQ_LD if name == "faq.html" else ""
-    html = HEAD.format(title=title, desc=desc, url=url, nav=nav_html(name), app=APP, extra=extra) + body + FOOT.replace("{app}", APP)
-    (OUT / name).write_text(html, encoding="utf-8")
+    (OUT / name).write_text(render("en", name, title, desc, body, extra), encoding="utf-8")
+
+(OUT / "sw").mkdir(exist_ok=True)
+for name, (title, desc, body) in SW.PAGES.items():
+    (OUT / "sw" / name).write_text(render("sw", name, title, desc, body, ""), encoding="utf-8")
 
 urls = "".join(
     f"<url><loc>{SITE}/{'' if n == 'index.html' else n.removesuffix('.html')}</loc></url>" for n in PAGES
-)
+) + "".join(f"<url><loc>{SITE}/sw/{slug(n)}</loc></url>" for n in SW.PAGES)
 (OUT / "sitemap.xml").write_text(
     f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n',
     encoding="utf-8",

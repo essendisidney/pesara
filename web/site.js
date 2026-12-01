@@ -72,3 +72,17 @@ if (zk) {
   zk.addEventListener('input', calc);
   calc();
 }
+
+// Day / Night / Auto switch in the footer.
+const lookBtn = document.querySelector('.theme-btn');
+if (lookBtn && window.pesaraLook) {
+  const sw = document.documentElement.lang === 'sw';
+  const names = sw ? { auto: 'Otomatiki', light: 'Mchana', dark: 'Usiku' } : { auto: 'Auto', light: 'Day', dark: 'Night' };
+  const label = () => { lookBtn.textContent = `${sw ? 'Mwonekano' : 'Look'}: ${names[window.pesaraLook.get()]}`; };
+  label();
+  lookBtn.addEventListener('click', () => {
+    const order = ['auto', 'light', 'dark'];
+    window.pesaraLook.set(order[(order.indexOf(window.pesaraLook.get()) + 1) % 3]);
+    label();
+  });
+}

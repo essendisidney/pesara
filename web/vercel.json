@@ -35,7 +35,7 @@
       ]
     },
     {
-      "source": "/(site.css|site.js|logo.svg)",
+      "source": "/(site.css|site.js|theme.js|logo.svg)",
       "headers": [
         {
           "key": "Cache-Control",
