@@ -33,3 +33,10 @@ test('reads an M-Pesa payout confirmation: code, amount, charge, name and phone'
   assert.deepEqual(p, { mpesa_ref: 'UL1NL4V7ZM', amount_minor: 500000, fee_minor: 5700, name: 'LILIAN WANGUI', phone: '254714553926' });
   assert.equal(parsePayout('Ksh 2500.00 received in a/c PESARA LIMITED 135***8931 on 01/12/2026 04:01 PM. M-PESA Ref UL10248ROQ.'), null);
 });
+
+test('reads the KCB merchant message for Paybill 522533, account 8170860', () => {
+  const r = parseReceipts('Confirmed KES 1200 received from YUSSUF HUSSEIN 254708532672 to a/c PESARA LIMITED 8170860 on 01/12/2026 06:57 PM. Ref UL1J2458OR.');
+  assert.equal(r.length, 1);
+  assert.equal(r[0].mpesa_ref, 'UL1J2458OR');
+  assert.equal(r[0].amount_minor, 120000);
+});
