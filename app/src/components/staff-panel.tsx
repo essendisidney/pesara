@@ -15,14 +15,14 @@ import { colors } from '@/theme';
 type Employee = {
   id: string; profile_id: string | null; full_name: string; phone: string; job_title: string; employment_type: string; start_date: string;
   end_date: string | null; status: 'active' | 'exited'; national_id: string | null; kra_pin: string | null; nssf_no: string | null; sha_no: string | null;
-  basic_salary_minor: number; allowance_minor: number; pay_method: 'mpesa' | 'bank'; pay_account: string | null; annual_leave_days: number;
+  basic_salary_minor: number; allowance_minor: number; pay_basis: 'gross' | 'net' | 'stipend'; pay_method: 'mpesa' | 'bank'; pay_account: string | null; annual_leave_days: number;
   exit_reason: string | null;
 };
 type Contract = { id: string; employee_id: string; status: string; signed_at: string | null };
 type Run = { id: string; period: string; status: 'draft' | 'approved' | 'paid'; paid_from: string | null; paid_ref: string | null; paid_at: string | null };
 type Slip = {
   id: string; employee_id: string; days_worked: number; days_in_month: number; gross_minor: number; nssf_minor: number; shif_minor: number; ahl_minor: number;
-  paye_minor: number; deductions: { label: string; amount_minor: number }[]; deductions_minor: number; net_minor: number;
+  paye_minor: number; deductions: { label: string; amount_minor: number }[]; deductions_minor: number; net_minor: number; unpaid_leave_days: number; pay_basis: string;
   employer_nssf_minor: number; employer_ahl_minor: number; nita_minor: number;
 };
 type Score = {
@@ -37,12 +37,22 @@ const monthStart = (offset = 0) => {
 };
 const monthLabel = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('en-KE', { month: 'long', year: 'numeric' });
 const sh = (minor: number) => String(Math.round(minor / 100));
+const payLabel = (e: Employee) => {
+  const m = Number(e.basic_salary_minor) + Number(e.allowance_minor);
+  if (!m) return 'Not set';
+  return e.pay_basis === 'net' ? `${formatKsh(m)} take-home` : e.pay_basis === 'stipend' ? `${formatKsh(m)} stipend` : `${formatKsh(m)} gross`;
+};
+const LEAVE_KINDS = [
+  { value: 'annual', label: 'Annual' }, { value: 'sick', label: 'Sick' }, { value: 'compassionate', label: 'Compassionate' },
+  { value: 'maternity', label: 'Maternity' }, { value: 'paternity', label: 'Paternity' }, { value: 'unpaid', label: 'Unpaid' },
+];
+type Leave = { id: string; employee_id: string; kind: string; start_date: string; end_date: string; days: number; reason: string | null; status: string; decision_note: string | null };
 
 export function StaffPanel() {
   const [staff, setStaff] = useState<Employee[] | null>(null);
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [editing, setEditing] = useState<Employee | 'new' | null>(null);
-  const [section, setSection] = useState<'people' | 'payroll' | 'targets'>('people');
+  const [section, setSection] = useState<'people' | 'payroll' | 'leave' | 'targets'>('people');
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -64,12 +74,12 @@ export function StaffPanel() {
   return (
     <>
       <Segmented label="" value={section} onChange={setSection}
-        options={[{ value: 'people', label: 'People' }, { value: 'payroll', label: 'Payroll' }, { value: 'targets', label: 'Targets' }]} />
+        options={[{ value: 'people', label: 'People' }, { value: 'payroll', label: 'Payroll' }, { value: 'leave', label: 'Leave' }, { value: 'targets', label: 'Targets' }]} />
       {section === 'people' && (
         <>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             <Stat dark icon="people" label="Staff" value={String(active.length)} note={`${staff.length - active.length} have left`} />
-            <Stat icon="cash" label="Monthly pay (gross)" value={formatKsh(monthly)} note="Basic plus allowances" />
+            <Stat icon="cash" label="Pay a month" value={formatKsh(monthly)} note="As set: take-home, stipend or gross" />
           </View>
           {active.some((s) => !Number(s.basic_salary_minor) && !Number(s.allowance_minor)) && (
             <Body muted>Staff with no pay set are left out of payroll. Open each one and add their pay.</Body>
@@ -85,13 +95,14 @@ export function StaffPanel() {
                     : c.status === 'signed' ? <Pill label="Contract signed" tone="good" /> : <Pill label="Contract to sign" tone="warn" />}
                 </View>
                 <Body muted>{`${s.job_title} · ${formatKenyanPhone(s.phone)} · since ${formatDate(s.start_date)}${s.profile_id ? '' : ' · not on the app yet'}`}</Body>
-                <Row label="Pay a month" value={Number(s.basic_salary_minor) + Number(s.allowance_minor) ? formatKsh(Number(s.basic_salary_minor) + Number(s.allowance_minor)) : 'Not set'} />
+                <Row label="Pay a month" value={payLabel(s)} />
               </Card>
             );
           })}
         </>
       )}
       {section === 'payroll' && <PayrollSection staff={staff} />}
+      {section === 'leave' && <LeaveSection staff={staff} />}
       {section === 'targets' && <TargetsSection />}
     </>
   );
@@ -102,7 +113,7 @@ function EmployeeForm({ employee, contract, staff, onDone }: { employee: Employe
     full_name: employee?.full_name ?? '', phone: employee ? formatKenyanPhone(employee.phone) : '', job_title: employee?.job_title ?? 'Field officer',
     employment_type: employee?.employment_type ?? 'permanent', start_date: employee?.start_date ?? new Date().toISOString().slice(0, 10),
     national_id: employee?.national_id ?? '', kra_pin: employee?.kra_pin ?? '', nssf_no: employee?.nssf_no ?? '', sha_no: employee?.sha_no ?? '',
-    basic: employee ? sh(employee.basic_salary_minor) : '', allowance: employee ? sh(employee.allowance_minor) : '',
+    pay_basis: employee?.pay_basis ?? 'net', basic: employee ? sh(employee.basic_salary_minor) : '', allowance: employee ? sh(employee.allowance_minor) : '',
     pay_method: employee?.pay_method ?? 'mpesa', pay_account: employee?.pay_account ?? '', leave: String(employee?.annual_leave_days ?? 21),
   });
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
@@ -114,13 +125,14 @@ function EmployeeForm({ employee, contract, staff, onDone }: { employee: Employe
   const [exitReason, setExitReason] = useState('');
   const [handover, setHandover] = useState('');
 
-  const gross = (shillingsToMinor(f.basic || '0') ?? 0) + (shillingsToMinor(f.allowance || '0') ?? 0);
+  const amount = shillingsToMinor(f.basic || '0') ?? 0;
+  const allowance = shillingsToMinor(f.allowance || '0') ?? 0;
   useEffect(() => {
-    if (!gross) { setPreview(null); return; }
+    if (!amount && !allowance) { setPreview(null); return; }
     let live = true;
-    supabase.rpc('payroll_calc', { p_gross: gross }).then(({ data }) => { if (live) setPreview(data as Record<string, number>); });
+    supabase.rpc('pay_calc', { p_basis: f.pay_basis, p_amount: amount, p_allowance: allowance }).then(({ data }) => { if (live) setPreview(data as Record<string, number>); });
     return () => { live = false; };
-  }, [gross]);
+  }, [amount, allowance, f.pay_basis]);
 
   async function save() {
     setError(null); setMsg(null);
@@ -133,7 +145,7 @@ function EmployeeForm({ employee, contract, staff, onDone }: { employee: Employe
       full_name: f.full_name, phone, job_title: f.job_title, employment_type: f.employment_type, start_date: f.start_date,
       national_id: f.national_id, kra_pin: f.kra_pin, nssf_no: f.nssf_no, sha_no: f.sha_no,
       basic_salary_minor: shillingsToMinor(f.basic || '0') ?? 0, allowance_minor: shillingsToMinor(f.allowance || '0') ?? 0,
-      pay_method: f.pay_method, pay_account: f.pay_account, annual_leave_days: Number(f.leave) || 21,
+      pay_method: f.pay_method, pay_account: f.pay_account, annual_leave_days: Number(f.leave) || 21, pay_basis: f.pay_basis,
     } });
     setBusy(false);
     if (e) return setError(friendlyError(e));
@@ -172,7 +184,12 @@ function EmployeeForm({ employee, contract, staff, onDone }: { employee: Employe
         <Field label="Start date (YYYY-MM-DD)" value={f.start_date} onChangeText={set('start_date')} />
       </Card>
       <Card>
-        <Field label="Basic pay a month (KSh)" value={f.basic} onChangeText={set('basic')} keyboardType="number-pad" />
+        <Segmented label="Pay is set as" value={f.pay_basis} onChange={set('pay_basis')}
+          options={[{ value: 'net', label: 'Take-home' }, { value: 'gross', label: 'Gross salary' }, { value: 'stipend', label: 'Stipend' }]} />
+        <Field label={f.pay_basis === 'net' ? 'Take-home a month (KSh)' : f.pay_basis === 'stipend' ? 'Stipend a month (KSh)' : 'Basic pay a month (KSh)'}
+          value={f.basic} onChangeText={set('basic')} keyboardType="number-pad" />
+        {f.pay_basis === 'net' && <Body muted>Pesara works out the gross so they get exactly this after PAYE, NSSF, SHIF and the housing levy.</Body>}
+        {f.pay_basis === 'stipend' && <Body muted>Paid in full with no deductions. Check with your accountant: KRA may still treat a stipend for regular work as taxable pay.</Body>}
         <Field label="Allowance a month (KSh, transport and airtime)" value={f.allowance} onChangeText={set('allowance')} keyboardType="number-pad" />
         {preview && (
           <View style={{ gap: 2, backgroundColor: colors.greenSoft, borderRadius: 12, padding: 12 }}>
@@ -250,12 +267,30 @@ function PayrollSection({ staff }: { staff: Employee[] }) {
     if (e) setError(friendlyError(e)); else load();
   };
   const sum = (k: keyof Slip) => slips.reduce((a, s) => a + Number(s[k] as number), 0);
+  const [payDay, setPayDay] = useState<number | null>(null);
+  const [newDay, setNewDay] = useState('');
+  useEffect(() => { supabase.from('payroll_settings').select('pay_day').maybeSingle().then(({ data }) => setPayDay((data as { pay_day: number } | null)?.pay_day ?? 5)); }, []);
+  const payDate = (() => { const d = new Date(period + 'T00:00:00'); return new Date(d.getFullYear(), d.getMonth() + 1, payDay ?? 5); })();
+  async function saveDay() {
+    const n = Number(newDay);
+    if (!(n >= 1 && n <= 28)) return setError('Pick a day from 1 to 28.');
+    const { error: e } = await supabase.rpc('set_pay_day', { p_day: n });
+    if (e) setError(friendlyError(e)); else { setPayDay(n); setNewDay(''); }
+  }
   const name = (id: string) => staff.find((s) => s.id === id)?.full_name ?? 'Staff';
 
   return (
     <>
       <Segmented label="Month" value={period} onChange={setPeriod}
         options={[{ value: monthStart(-1), label: monthLabel(monthStart(-1)) }, { value: monthStart(0), label: monthLabel(monthStart(0)) }]} />
+      <Card>
+        <Row label={`Pay for ${monthLabel(period)} is due`} value={payDate.toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' })} strong />
+        <Body muted>{`Pay day is the ${payDay ?? 5}${payDay === 1 || payDay === 21 ? 'st' : payDay === 2 || payDay === 22 ? 'nd' : payDay === 3 || payDay === 23 ? 'rd' : 'th'} of the next month. You get an SMS 3 days before and on the day.`}</Body>
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+          <View style={{ flex: 1 }}><Field label="Change pay day (1 to 28)" value={newDay} onChangeText={setNewDay} keyboardType="number-pad" /></View>
+          <Button label="Save" variant="ghost" onPress={saveDay} />
+        </View>
+      </Card>
       {!run && <Body muted>No payroll for this month yet. Preparing it works out every payslip; nothing is posted until you approve.</Body>}
       {(!run || run.status === 'draft') && (
         <Button label={run ? 'Recalculate the draft' : 'Prepare payroll'} icon="calculator-outline" onPress={() => call('prepare_payroll', { p_period: period })} loading={busy} />
@@ -269,7 +304,8 @@ function PayrollSection({ staff }: { staff: Employee[] }) {
           {slips.map((s) => (
             <Card key={s.id}>
               <Text style={{ fontWeight: '800', color: colors.ink }}>{name(s.employee_id)}</Text>
-              {s.days_worked < s.days_in_month && <Body muted>{`${s.days_worked} of ${s.days_in_month} days`}</Body>}
+              {s.days_worked < s.days_in_month && <Body muted>{`Paid for ${s.days_worked} of ${s.days_in_month} days${s.unpaid_leave_days ? ` (${s.unpaid_leave_days} days unpaid leave)` : ''}`}</Body>}
+              {s.pay_basis === 'stipend' && <Body muted>Stipend, no deductions</Body>}
               <Row label="Gross" value={formatKsh(s.gross_minor)} />
               <Row label="NSSF · SHIF · Housing levy" value={`${formatKsh(s.nssf_minor)} · ${formatKsh(s.shif_minor)} · ${formatKsh(s.ahl_minor)}`} />
               <Row label="PAYE" value={formatKsh(s.paye_minor)} />
@@ -352,6 +388,93 @@ function TargetsSection() {
           </Card>
         );
       })}
+      {error && <ErrorText>{error}</ErrorText>}
+    </>
+  );
+}
+
+function LeaveSection({ staff }: { staff: Employee[] }) {
+  const [rows, setRows] = useState<Leave[] | null>(null);
+  const [bal, setBal] = useState<Record<string, { accrued: number; used: number; left: number }>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [rec, setRec] = useState({ who: '', kind: 'annual', from: '', to: '', reason: '' });
+  const active = staff.filter((s) => s.status === 'active');
+  const name = (id: string) => staff.find((s) => s.id === id)?.full_name ?? 'Staff';
+  const load = useCallback(async () => {
+    const { data, error: e } = await supabase.from('leave_requests').select('*').neq('status', 'cancelled').order('start_date', { ascending: false }).limit(60);
+    if (e) return setError(friendlyError(e));
+    setRows((data as Leave[]) ?? []);
+    const out: Record<string, { accrued: number; used: number; left: number }> = {};
+    await Promise.all(active.map(async (s) => { const { data: b } = await supabase.rpc('leave_balance', { p_employee: s.id }); if (b) out[s.id] = b as never; }));
+    setBal(out);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [staff]);
+  useEffect(() => { load(); }, [load]);
+
+  const decide = (l: Leave, ok: boolean) => confirmAction(ok ? 'Approve this leave?' : 'Decline this leave?', `${name(l.employee_id)}: ${l.days} days, ${formatDate(l.start_date)} to ${formatDate(l.end_date)}. They get an SMS.`,
+    ok ? 'Approve' : 'Decline', async () => {
+      const { error: e } = await supabase.rpc('decide_leave', { p_id: l.id, p_approve: ok, p_note: null });
+      if (e) setError(friendlyError(e)); else load();
+    });
+  async function record() {
+    setError(null);
+    if (!rec.who) return setError('Pick who the leave is for.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(rec.from) || !/^\d{4}-\d{2}-\d{2}$/.test(rec.to)) return setError('Dates as YYYY-MM-DD.');
+    const { error: e } = await supabase.rpc('request_leave', { p_kind: rec.kind, p_start: rec.from, p_end: rec.to, p_reason: rec.reason, p_employee: rec.who });
+    if (e) return setError(friendlyError(e));
+    setRec({ who: '', kind: 'annual', from: '', to: '', reason: '' }); load();
+  }
+  async function cancel(l: Leave) {
+    const { error: e } = await supabase.rpc('cancel_leave', { p_id: l.id });
+    if (e) setError(friendlyError(e)); else load();
+  }
+  if (!rows) return <Loading />;
+  const pending = rows.filter((r) => r.status === 'pending');
+  const kind = (k: string) => LEAVE_KINDS.find((x) => x.value === k)?.label ?? k;
+  return (
+    <>
+      <Heading>{pending.length ? `Waiting for you (${pending.length})` : 'Nothing waiting'}</Heading>
+      {pending.map((l) => (
+        <Card key={l.id}>
+          <Text style={{ fontWeight: '800', color: colors.ink }}>{`${name(l.employee_id)} · ${kind(l.kind)} leave`}</Text>
+          <Body muted>{`${l.days} days, ${formatDate(l.start_date)} to ${formatDate(l.end_date)}${l.reason ? ` · ${l.reason}` : ''}`}</Body>
+          {l.kind === 'annual' && bal[l.employee_id] && <Body muted>{`Annual leave earned so far: ${bal[l.employee_id].accrued} days, used ${bal[l.employee_id].used}`}</Body>}
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1 }}><Button label="Approve" variant="accent" onPress={() => decide(l, true)} /></View>
+            <View style={{ flex: 1 }}><Button label="Decline" variant="ghost" onPress={() => decide(l, false)} /></View>
+          </View>
+        </Card>
+      ))}
+
+      <Heading>Record leave for someone</Heading>
+      <Card>
+        <Segmented label="Who" value={rec.who} onChange={(v) => setRec((r) => ({ ...r, who: v }))} options={active.map((s) => ({ value: s.id, label: s.full_name.split(' ')[0] }))} />
+        <Segmented label="Type" value={rec.kind} onChange={(v) => setRec((r) => ({ ...r, kind: v }))} options={LEAVE_KINDS} />
+        <Field label="First day (YYYY-MM-DD)" value={rec.from} onChangeText={(v) => setRec((r) => ({ ...r, from: v }))} />
+        <Field label="Last day (YYYY-MM-DD)" value={rec.to} onChangeText={(v) => setRec((r) => ({ ...r, to: v }))} />
+        <Field label="Note (optional)" value={rec.reason} onChangeText={(v) => setRec((r) => ({ ...r, reason: v }))} />
+        <Button label="Record leave" variant="ghost" icon="calendar-outline" onPress={record} />
+        <Body muted>Unpaid leave is taken off that month's pay. Sundays are not counted.</Body>
+      </Card>
+
+      <Heading>Leave balances this year</Heading>
+      <Card>
+        {active.map((s) => <Row key={s.id} label={s.full_name} value={bal[s.id] ? `${bal[s.id].left} of ${bal[s.id].accrued} days left` : '—'} />)}
+        <Body muted>Annual leave is earned month by month (21 days a year is 1.75 a month).</Body>
+      </Card>
+
+      <Heading>Recent leave</Heading>
+      {rows.filter((r) => r.status !== 'pending').map((l) => (
+        <Card key={l.id}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
+            <Text style={{ fontWeight: '700', color: colors.ink, flex: 1 }}>{`${name(l.employee_id)} · ${kind(l.kind)}`}</Text>
+            <Pill label={l.status === 'approved' ? 'Approved' : 'Declined'} tone={l.status === 'approved' ? 'good' : undefined} />
+          </View>
+          <Body muted>{`${l.days} days, ${formatDate(l.start_date)} to ${formatDate(l.end_date)}`}</Body>
+          {l.status === 'approved' && <Pressable onPress={() => confirmAction('Cancel this leave?', 'It comes off their record.', 'Cancel leave', () => cancel(l))}>
+            <Text style={{ color: colors.green, fontWeight: '700' }}>Cancel</Text></Pressable>}
+        </Card>
+      ))}
       {error && <ErrorText>{error}</ErrorText>}
     </>
   );

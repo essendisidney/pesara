@@ -813,6 +813,42 @@ await service(`update express_settings set contracts_required_from = null`);
   sc.some((x) => x.id === eid && x.target_registrations === 20) ? pass('hr: monthly targets with actuals') : fail('scorecard ' + JSON.stringify(sc));
   await denied(bz, `select staff_scorecard('2026-12-01')`, 'hr: members cannot see scorecards', 'Staff only');
 
+  // Take-home pay: the gross is worked out so the take-home is exact.
+  const g = Number((await one(admin2, `select gross_for_net(2000000) r`)).r);
+  const gn = (await one(admin2, `select payroll_calc(${g}) r`)).r;
+  Number(gn.net_minor) >= 2000000 && Number(gn.net_minor) <= 2000001 && Number((await one(admin2, `select payroll_calc(${g - 1}) r`)).r.net_minor) < 2000000
+    ? pass(`payroll: KSh 20,000 take-home needs gross ${g / 100}`) : fail('gross_for_net ' + g + ' ' + gn.net_minor);
+  const st = (await one(admin2, `select pay_calc('stipend', 3000000, 0) r`)).r;
+  Number(st.net_minor) === 3000000 && Number(st.paye_minor) === 0 ? pass('payroll: stipend paid in full') : fail('stipend ' + JSON.stringify(st));
+  const n1 = await newUser('254799111301');
+  const neid = (await one(admin2, `select save_employee(null, '{"full_name":"Otieno Ouma","phone":"254799111301","job_title":"Field officer","start_date":"2026-12-01","basic_salary_minor":2000000,"pay_basis":"net"}'::jsonb) r`)).r;
+  const sid = (await one(admin2, `select save_employee(null, '{"full_name":"Halima Said","phone":"254799111302","job_title":"Operations","start_date":"2026-12-01","basic_salary_minor":3000000,"pay_basis":"stipend"}'::jsonb) r`)).r;
+  // Leave: new starter has none earned yet; an admin can record it; unpaid leave comes off pay.
+  await denied(n1, `select request_leave('annual', '2026-12-14', '2026-12-15', 'Family')`, 'leave: cannot take annual leave not yet earned', 'days of annual leave left');
+  const lid = (await one(n1, `select request_leave('sick', '2026-12-07', '2026-12-08', 'Flu') r`)).r;
+  (await service(`select days, status from leave_requests where id = $1`, [lid])).rows[0].status === 'pending' ? pass('leave: staff ask for leave in the app') : fail('leave pending');
+  (await service(`select count(*)::int n from sms_outbox where source_type = 'leave_request'`)).rows[0].n >= 1 ? pass('leave: owner gets an SMS about the request') : fail('leave sms owner');
+  await denied(bz, `select decide_leave('${lid}', true, null)`, 'leave: members cannot approve leave', 'Admins only');
+  (await as(emp, `select count(*)::int n from leave_requests`)).rows[0].n === 0 ? pass('leave: staff cannot see each other\'s leave') : fail('leave rls');
+  await one(admin2, `select decide_leave('${lid}', true, null) r`);
+  (await service(`select message from sms_outbox where source_type = 'leave' and source_id = $1`, [lid])).rows[0].message.includes('approved') ? pass('leave: approval SMS to the staff member') : fail('leave approved sms');
+  await denied(n1, `select request_leave('sick', '2026-12-08', '2026-12-09', null)`, 'leave: overlapping leave refused', 'already leave');
+  await one(admin2, `select request_leave('unpaid', '2026-12-21', '2026-12-30', 'Travel', '${neid}') r`);
+  (await service(`select days from leave_requests where employee_id = $1 and kind = 'unpaid'`, [neid])).rows[0].days === 9 ? pass('leave: Sundays are not counted') : fail('leave days');
+  const dec = (await one(admin2, `select prepare_payroll('2026-12-01') r`)).r;
+  const ns = (await service(`select * from payslips where run_id = $1 and employee_id = $2`, [dec, neid])).rows[0];
+  ns.days_worked === 21 && ns.unpaid_leave_days === 10 && Number(ns.net_minor) >= Math.round(2000000 * 21 / 31 / 100) * 100 && Number(ns.net_minor) <= Math.round(2000000 * 21 / 31 / 100) * 100 + 1
+    ? pass('payroll: take-home pay, less 10 days unpaid leave') : fail('net slip ' + JSON.stringify(ns));
+  const ss = (await service(`select * from payslips where run_id = $1 and employee_id = $2`, [dec, sid])).rows[0];
+  Number(ss.net_minor) === 3000000 && Number(ss.paye_minor) === 0 ? pass('payroll: stipend slip has no deductions') : fail('stipend slip ' + JSON.stringify(ss));
+  await one(admin2, `select set_pay_day(5) r`);
+  (await one(admin2, `select payroll_pay_date('2026-12-01')::text r`)).r === '2027-01-05' ? pass('payroll: December pay is due 5 Jan') : fail('pay date');
+  await denied(admin2, `select set_pay_day(31)`, 'payroll: pay day must be 1 to 28', 'from 1 to 28');
+  Number((await one(admin2, `select payroll_reminder('2027-01-02') r`)).r) >= 1 ? pass('payroll: owner reminded 3 days before pay day') : fail('reminder');
+  Number((await one(admin2, `select payroll_reminder('2027-01-03') r`)).r) === 0 ? pass('payroll: no reminder on other days') : fail('reminder other day');
+  const nk = (await one(admin2, `select prepare_employment_contract('${neid}') r`)).r;
+  (await service(`select body from employment_contracts where id = $1`, [nk])).rows[0].body.includes('Take-home pay: KSh 20,000') ? pass('hr: contract states the take-home and pay day') : fail('contract net');
+
   // Leaving: access removed, record kept.
   await service(`insert into officer_phones (phone) values ($1) on conflict do nothing`, [empPhone]);
   await service(`update profiles set role = 'officer' where id = $1`, [emp]);
