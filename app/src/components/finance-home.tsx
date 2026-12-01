@@ -7,6 +7,7 @@ import { Linking, Pressable, Text, TextInput, View } from 'react-native';
 
 import { DayReportPanel } from '@/components/day-report';
 import { DownloadButton } from '@/components/download-button';
+import { KycGaps } from '@/components/kyc-gaps';
 import { NewClients } from '@/components/new-clients';
 import { Body, Button, Card, ErrorText, Heading, Pill } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
@@ -25,6 +26,7 @@ export function FinanceHome({ counts, onOpen }: { counts: Counts; onOpen: (t: De
     <>
       <NeedsYou counts={counts} onOpen={onOpen} />
       <NewClients finance />
+      <KycGaps showOfficer />
       <DayReportPanel />
       <RepaymentsBoard />
       <BankMatch />

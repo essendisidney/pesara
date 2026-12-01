@@ -41,11 +41,14 @@ type Props = {
   initialType?: string | null;
   // True when a field officer fills this in for the member, on the officer's phone.
   assisted?: boolean;
+  // 'complete': an approved member finishing missing ID details. Skips the work step; status stays the same.
+  mode?: 'open' | 'complete';
   onSubmitted: () => void | Promise<void>;
 };
 
 // The four onboarding steps. Used by members themselves and by field officers.
-export function OnboardingForm({ client, uid, initialName, initialType, assisted, onSubmitted }: Props) {
+export function OnboardingForm({ client, uid, initialName, initialType, assisted, mode = 'open', onSubmitted }: Props) {
+  const complete = mode === 'complete';
   const supabase = client;
   const t = useT();
   const [step, setStep] = useState(1);
@@ -124,7 +127,7 @@ export function OnboardingForm({ client, uid, initialName, initialType, assisted
       if (fullName.trim().split(/\s+/).length < 2) return setError(t('Enter the full name as on the ID.'));
       if (!/^\d{6,9}$/.test(nationalId.trim())) return setError(t('Enter the ID number (digits only).'));
       if (!parseDob(dob)) return setError(t('Enter the date of birth as DD/MM/YYYY.'));
-      return setStep(2);
+      return setStep(complete ? 3 : 2);
     }
   }
 
@@ -217,7 +220,7 @@ export function OnboardingForm({ client, uid, initialName, initialType, assisted
     setError(null);
     if (!agreed) return setError(t('Tick the box to agree before you submit.'));
     setBusy(true);
-    const { error: e } = await supabase.rpc('submit_onboarding', {
+    const { error: e } = await supabase.rpc(complete ? 'complete_kyc' : 'submit_onboarding', {
       p_full_name: fullName,
       p_national_id: nationalId.trim(),
       p_date_of_birth: parseDob(dob),
@@ -251,9 +254,9 @@ export function OnboardingForm({ client, uid, initialName, initialType, assisted
   return (
     <>
       <View style={{ gap: 8 }}>
-        <ProgressBar value={step / 4} />
+        <ProgressBar value={complete ? [0, 1, 1, 2, 3][step] / 3 : step / 4} />
         <Text style={{ color: colors.muted, fontWeight: '700', fontSize: 13 }}>
-          {t('Step {n} of 4', { n: step })} · {t(['Your details', memberType ? STEP2_TITLE[memberType] : 'Work', 'Photos', 'Agree and submit'][step - 1])}
+          {complete ? t('Step {n} of 3', { n: [0, 1, 1, 2, 3][step] }) : t('Step {n} of 4', { n: step })} · {t(['Your details', memberType ? STEP2_TITLE[memberType] : 'Work', 'Photos', complete ? 'Agree and save' : 'Agree and submit'][step - 1])}
         </Text>
       </View>
       {step === 1 && (
@@ -340,7 +343,7 @@ export function OnboardingForm({ client, uid, initialName, initialType, assisted
             onPress={() => setStep(4)}
             disabled={!photos['id-front'] || !photos['id-back'] || !photos.selfie}
           />
-          <Button label={t('Back')} variant="ghost" onPress={() => setStep(2)} />
+          <Button label={t('Back')} variant="ghost" onPress={() => setStep(complete ? 1 : 2)} />
         </>
       )}
 
@@ -369,7 +372,7 @@ export function OnboardingForm({ client, uid, initialName, initialType, assisted
             <Body>{assisted ? t('Once approved, the member gets a Pesara member number and their own member account. Every payout and payment is recorded there.') : t('When we approve you, you get a Pesara member number and your own member account. Every payout and payment you make is recorded there, so your statement in the app matches our books.')}</Body>
           </Card>
           {error && <ErrorText>{error}</ErrorText>}
-          <Button label={t('Submit for review')} variant="accent" onPress={submit} loading={busy} />
+          <Button label={complete ? t('Save my details') : t('Submit for review')} variant="accent" onPress={submit} loading={busy} />
           <Button label={t('Back')} variant="ghost" onPress={() => setStep(3)} />
         </>
       )}

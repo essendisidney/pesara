@@ -19,6 +19,8 @@ export type Profile = {
   role: Role;
   status: MemberStatus;
   language?: 'en' | 'sw';
+  // Approved members entered by hand may still need their ID number, photos and consent.
+  needs_details?: boolean;
 };
 
 type AuthState = {
@@ -42,12 +44,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!s) return setProfile(null);
     const { data } = await supabase
       .from('profiles')
-      .select('id, phone, member_no, full_name, role, status, member_type, language')
+      .select('id, phone, member_no, full_name, role, status, member_type, language, national_id, date_of_birth, id_front_path, id_back_path, selfie_path, consent_at')
       .eq('id', s.user.id)
       .single();
     if (data) {
-      setProfile(data as Profile);
-      setItemAsync(PROFILE_KEY, JSON.stringify(data)).catch(() => undefined);
+      const d = data as Record<string, unknown>;
+      const p: Profile = {
+        id: d.id as string, phone: d.phone as string, member_no: d.member_no as string | null, full_name: d.full_name as string | null,
+        member_type: d.member_type as string | null, role: d.role as Role, status: d.status as MemberStatus, language: d.language as Profile['language'],
+        needs_details: d.role === 'member' && (d.status === 'active' || d.status === 'under_review')
+          && ['national_id', 'date_of_birth', 'id_front_path', 'id_back_path', 'selfie_path', 'consent_at'].some((k) => d[k] == null),
+      };
+      setProfile(p);
+      setItemAsync(PROFILE_KEY, JSON.stringify(p)).catch(() => undefined);
     }
   }, []);
 

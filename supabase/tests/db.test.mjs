@@ -10,7 +10,7 @@ const db = new PGlite();
 await db.exec(`
 create role anon; create role authenticated; create role service_role;
 create schema auth;
-create table auth.users (id uuid primary key default gen_random_uuid(), phone text, instance_id uuid, aud text, role text, raw_app_meta_data jsonb, raw_user_meta_data jsonb, is_sso_user boolean default false, is_anonymous boolean default false, created_at timestamptz default now(), updated_at timestamptz default now());
+create table auth.users (id uuid primary key default gen_random_uuid(), phone text, instance_id uuid, aud text, role text, raw_app_meta_data jsonb, raw_user_meta_data jsonb, is_sso_user boolean default false, is_anonymous boolean default false, created_at timestamptz default now(), updated_at timestamptz default now(), last_sign_in_at timestamptz);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.uid', true), '')::uuid $$;
 create schema storage;
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
@@ -986,6 +986,23 @@ await service(`update express_settings set contracts_required_from = null`);
   m.length === 2 && m[0].found === true && /Fee/.test(m[0].where) && m[1].found === false ? pass('finance: pasted codes are matched to the books, and an unknown one is flagged') : fail('match ' + JSON.stringify(m));
   await denied(mary, `select match_receipts(array['ZZ9ZZ9ZZ9Z'])`, 'finance: officers cannot match bank messages', 'Admins only');
   await denied(mary, `select finance_repayments()`, 'finance: officers use their own repayments list', 'Admins only');
+}
+
+// ---------- approved members finish missing ID details; officers see the gaps
+{
+  const hid = (await service(`select id from profiles where phone = '254755000111'`)).rows[0].id;
+  const g1 = (await one(mary, `select kyc_gaps() r`)).r;
+  const mine = g1.find((x) => x.phone === '254755000111');
+  mine && mine.missing.includes('ID number') && mine.missing.includes('consent') && mine.open_order ? pass('kyc: an officer sees their approved client missing ID details, with the order') : fail('kyc gaps ' + JSON.stringify(g1));
+  await denied(bz, `select kyc_gaps()`, 'kyc: members cannot see the list', 'Field officers');
+  await denied(hid, `select complete_kyc('Halima Said Omar', '12345', '1990-01-01', '${hid}/id-front-1.jpg', '${hid}/id-back-1.jpg', '${hid}/selfie-1.jpg', '2026-11-v1')`, 'kyc: a valid ID number is required', 'valid ID');
+  await denied(hid, `select complete_kyc('Halima Said Omar', '23456789', '1990-01-01', 'someone-else/id-front-1.jpg', '${hid}/id-back-1.jpg', '${hid}/selfie-1.jpg', '2026-11-v1')`, 'kyc: photos must be in the member\'s own folder', 'Upload your ID');
+  await as(hid, `select complete_kyc('Halima Said Omar', '23456789', '1990-01-01', '${hid}/id-front-1.jpg', '${hid}/id-back-1.jpg', '${hid}/selfie-1.jpg', '2026-11-v1')`);
+  const after = (await service(`select status::text st, national_id, consent_at is not null c from profiles where id = '${hid}'`)).rows[0];
+  after.st === 'active' && after.national_id === '23456789' && after.c ? pass('kyc: an approved member finishes their details and stays approved') : fail('kyc after ' + JSON.stringify(after));
+  !(await one(mary, `select kyc_gaps() r`)).r.some((x) => x.phone === '254755000111') ? pass('kyc: they drop off the officer\'s list') : fail('kyc still listed');
+  const pend = await newUser('254755000999');
+  await denied(pend, `select complete_kyc('Pending Person Here', '34567890', '1990-01-01', '${pend}/a.jpg', '${pend}/b.jpg', '${pend}/c.jpg', '2026-11-v1')`, 'kyc: new members use account opening instead', 'Open your account first');
 }
 
 // ---------- investors (Mudaraba pool) and default rates

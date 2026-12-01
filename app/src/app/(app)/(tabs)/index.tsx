@@ -155,6 +155,14 @@ export default function Home() {
           </View>
         )}
 
+        {profile?.needs_details && (
+          <Card style={{ backgroundColor: colors.yellowSoft }}>
+            <IconCircle name="id-card-outline" tone="yellow" />
+            <Text style={styles.cardTitle}>{t('Finish your details')}</Text>
+            <Text style={styles.cardBody}>{t('Your account is open, but we still need your ID number, date of birth, ID photos and a selfie. Takes about 3 minutes.')}</Text>
+            <Button label={t('Finish now')} onPress={() => router.push('/my-details')} icon="arrow-forward" />
+          </Card>
+        )}
         {profile?.status === 'pending_kyc' && (
           <Card>
             <IconCircle name="id-card-outline" tone="yellow" />

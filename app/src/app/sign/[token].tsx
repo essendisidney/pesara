@@ -1,10 +1,10 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ContractGuide, ContractPaper, ContractSign, type Contract } from '@/components/contract-view';
-import { Body, Loading, Mark, Segmented } from '@/components/ui';
+import { Body, Button, Card, Loading, Mark, Segmented } from '@/components/ui';
 import { useLang, type Lang } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 import { colors, fonts } from '@/theme';
@@ -42,6 +42,13 @@ export default function SignByLink() {
             send={async () => (await supabase.rpc('send_code_by_token', { p_token: token }))}
             sign={async (name, code) => (await supabase.rpc('sign_by_token', { p_token: token, p_name: name, p_code: code }))}
             onSigned={load} />
+        )}
+        {c?.kind === 'murabaha' && c.status === 'signed' && (
+          <Card style={{ backgroundColor: colors.yellowSoft }}>
+            <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink }}>{t('One more step: finish your details')}</Text>
+            <Body>{t('Sign in to the Pesara app with this phone number. It will ask for your ID number, date of birth, ID photos and a selfie, if we do not have them yet.')}</Body>
+            <Button label={t('Sign in to Pesara')} onPress={() => router.replace('/sign-in')} icon="arrow-forward" />
+          </Card>
         )}
       </ScrollView>
     </SafeAreaView>
