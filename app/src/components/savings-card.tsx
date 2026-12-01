@@ -11,7 +11,7 @@ import { useT } from '@/lib/i18n';
 
 type Position = { balance_minor: number; pending_withdrawal_minor: number };
 
-// Pesara no longer holds savings. Members who saved with Pesara before get their money back.
+// A member's savings with Pesara, and taking them out to M-Pesa.
 export function SavingsCard({ memberId, balance, onChanged }: { memberId: string; balance: number; onChanged: () => void }) {
   const t = useT();
   const [pos, setPos] = useState<Position | null>(null);
@@ -35,12 +35,12 @@ export function SavingsCard({ memberId, balance, onChanged }: { memberId: string
 
   return (
     <Card>
-      <ListItem icon="wallet-outline" tone="yellow" title={t('Savings to return: {amount}', { amount: formatKsh(balance) })}
-        subtitle={t('Pesara no longer holds savings. Keep your savings with your chama or a bank.')} />
+      <ListItem icon="wallet-outline" tone="yellow" title={t('Your savings: {amount}', { amount: formatKsh(balance) })}
+        subtitle={t('Add to it through your field officer. You can take it out to M-Pesa any time.')} />
       {pos && pos.pending_withdrawal_minor > 0 && (
         <Body muted>{t('{amount} is on its way to your M-Pesa.', { amount: formatKsh(pos.pending_withdrawal_minor) })}</Body>
       )}
-      {refundable > 0 && <Button label={t('Send {amount} to my M-Pesa', { amount: formatKsh(refundable) })} variant="ghost" onPress={refund} loading={busy} />}
+      {refundable > 0 && <Button label={t('Withdraw {amount} to my M-Pesa', { amount: formatKsh(refundable) })} variant="ghost" onPress={refund} loading={busy} />}
       {error && <ErrorText>{error}</ErrorText>}
       {pos && refundable === 0 && pos.pending_withdrawal_minor > 0 && <Text style={{ color: colors.good, fontWeight: '700' }}>{t('Asked. You get an SMS when it is sent.')}</Text>}
     </Card>
