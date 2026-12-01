@@ -569,7 +569,7 @@ PAGES["zakat.html"] = ("Zakat calculator | Pesara",
 
 <section class="light">
   <div class="wrap grid2">
-    <form id="zakat" onsubmit="return false" style="max-width:none">
+    <form id="zakat" style="max-width:none">
       <label>Cash at home and on mobile money<input name="cash" inputmode="numeric" placeholder="0"></label>
       <label>Bank, SACCO and savings group balances<input name="savings" inputmode="numeric" placeholder="0"></label>
       <label>Value of your shop stock, at cost<input name="stock" inputmode="numeric" placeholder="0"></label>

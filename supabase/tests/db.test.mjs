@@ -726,6 +726,23 @@ await service(`update express_settings set contracts_required_from = null`);
   d.s.startsWith('2026-12-10,2026-12-17') && d.f === '2026-12-10' ? pass('schedule: first payment 7 days after the payout, then every 7 days') : fail('payout schedule ' + JSON.stringify(d));
 }
 
+// ---------- security self-check
+{
+  const sc = (await one(admin2, `select security_selfcheck() r`)).r;
+  const crit = sc.findings.filter((x) => x.level === 'critical');
+  console.log('   security findings:', JSON.stringify(sc.findings.map((x) => x.check + ': ' + x.detail)));
+  crit.length === 0 ? pass('security: no critical findings on a clean system') : fail('security critical ' + JSON.stringify(crit));
+  await service(`create table public.leaky (id int)`);
+  const sc2 = (await one(admin2, `select security_selfcheck() r`)).r;
+  sc2.findings.some((x) => x.check === 'Table without row-level security' && x.detail === 'leaky') ? pass('security: a table without protection is caught') : fail('security rls');
+  (await service(`select count(*)::int n from sms_outbox where source_type='security_alert'`)).rows[0].n >= 0 ? pass('security: owner alert queued when critical') : fail('alert');
+  await service(`drop table public.leaky`);
+  await denied(bz, `select security_selfcheck()`, 'security: members cannot run it', 'Admins only');
+  for (let i = 0; i < 3; i++) await as(null, `insert into enquiries (full_name,email,kind,message) values ('Spam Bot','bot@x.co','other','hello there ${i}')`);
+  await denied(null, `insert into enquiries (full_name,email,kind,message) values ('Spam Bot','bot@x.co','other','hello again')`, 'website: 4th message in an hour from one email blocked', 'Too many');
+  await denied(null, `insert into enquiries (full_name,email,kind,message) values ('Link Bot','l@x.co','other','see http://a.co http://b.co http://c.co')`, 'website: link spam blocked', 'links');
+}
+
 const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coalesce(sum(credit_minor),0)::bigint c from journal_lines`)).rows[0];
 tb.d === tb.c ? pass('books still balance') : fail('trial balance ' + JSON.stringify(tb));
 

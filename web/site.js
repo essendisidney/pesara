@@ -49,6 +49,7 @@ if (enquiry) {
 // Nisab is the value of 85 g of gold or 595 g of silver; the member enters today's price.
 const zk = document.getElementById('zakat');
 if (zk) {
+  zk.addEventListener('submit', (e) => e.preventDefault());
   const fmt = (n) => 'KSh ' + Math.round(n).toLocaleString('en-KE');
   const val = (name) => Math.max(0, Number(zk.elements[name].value.replace(/[^\d.]/g, '')) || 0);
   const out = document.getElementById('zakat-out');
