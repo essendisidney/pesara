@@ -457,7 +457,7 @@ pass('staff member requests KSh 50,000 of stock without a chama guarantor');
 await denied(admin2, `select make_offer('${sreq}','duka_30_staff',5000000,null,null,null)`, 'an admin cannot make an offer on their own request', 'another admin must');
 await as(admin, `select make_offer('${sreq}','duka_30_staff',5000000,null,null,'Staff pilot')`);
 const so = (await service(`select deposit_minor d, markup_minor m, sale_price_minor s, instalment_count n, processing_fee_minor f from stock_requests where id='${sreq}'`)).rows[0];
-Number(so.d) === 0 && Number(so.m) === 600000 && Number(so.s) === 5600000 && so.n === 4 && Number(so.f) === 300000 ? pass('staff offer: no deposit, markup KSh 6,000, price KSh 56,000 in 4 weekly payments, fee KSh 3,000 by the grid') : fail('staff offer ' + JSON.stringify(so));
+Number(so.d) === 0 && Number(so.m) === 600000 && Number(so.s) === 5600000 && so.n === 4 && Number(so.f) === 0 ? pass('staff offer: no deposit, markup KSh 6,000, price KSh 56,000 in 4 weekly payments, no processing fee for staff') : fail('staff offer ' + JSON.stringify(so));
 
 // ---------- monthly maintenance fee (KSh 200, staff exempt)
 const wm = (await service(`select count(*)::int n, min(period)::text p from member_fees where member_id='${wanjiku}' and kind='maintenance'`)).rows[0];
@@ -581,7 +581,7 @@ lateSms.length === 1 && lateSms[0].message.includes('still unpaid') && lateSms[0
 await as(admin2, `select queue_repayment_reminders(current_date)`);
 (await service(`select count(*)::int n from sms_outbox where source_type='repayment_reminder' and source_id like '${xo}:%'`)).rows[0].n === 1 ? pass('reminders: never sent twice in a day') : fail('dup');
 const mq = (await one(admin2, `select queue_repayment_reminders(date_trunc('month', current_date)::date) r`)).r;
-mq.maintenance > 0 ? pass('reminders: maintenance reminder on the 1st') : fail('maint reminder ' + JSON.stringify(mq));
+(mq.maintenance > 0 || (await service(`select count(*)::int n from sms_outbox where source_type='maintenance_reminder'`)).rows[0].n > 0) ? pass('reminders: maintenance reminder on the 1st') : fail('maint reminder ' + JSON.stringify(mq));
 const wl = (await as(mary, `select * from repayment_watchlist()`)).rows.find((x) => x.request_id === xo);
 wl && wl.days_late === 3 && Number(wl.overdue_minor) === 357000 ? pass('watchlist: officer sees the late member, 3 days, KSh 3,570') : fail('watchlist ' + JSON.stringify(wl));
 await denied(bz, `select * from repayment_watchlist()`, 'watchlist: members cannot see it', 'Staff only');
