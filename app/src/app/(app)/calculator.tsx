@@ -13,16 +13,14 @@ const REGISTRATION = 60000;
 const PAY_TO = 'Paybill 522522, Account 1358798931';
 const QUICK = [5000, 10000, 15000, 20000, 30000, 50000];
 const PLAN_TEXT: Record<ExpressPlan, { title: string; sub: string }> = {
-  duka_30: { title: '1 month', sub: '4 Fridays · 12%' },
-  duka_14: { title: '2 weeks', sub: '2 Fridays · 10%' },
+  duka_30: { title: '1 month', sub: '4 weekly · 12%' },
+  duka_14: { title: '2 weeks', sub: '2 weekly · 10%' },
 };
 
-// Same rule as the server: the first Friday at least a week after the stock is paid for.
-function fridays(weeks: number, from = new Date()) {
-  const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 7);
-  d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7));
+// Same rule as the server: the first payment 7 days after the stock is paid for, then every 7 days.
+function paymentDates(weeks: number, from = new Date()) {
   return Array.from({ length: weeks }, (_, i) => {
-    const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i * 7);
+    const x = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 7 * (i + 1));
     return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
   });
 }
@@ -39,7 +37,7 @@ export default function Calculator() {
   const valid = shillings >= 1000;
   const q = valid ? expressQuote(cost, plan) : null;
   const other = valid ? expressQuote(cost, plan === 'duka_30' ? 'duka_14' : 'duka_30') : null;
-  const dates = useMemo(() => fridays(EXPRESS_PLANS[plan].weeks), [plan]);
+  const dates = useMemo(() => paymentDates(EXPRESS_PLANS[plan].weeks), [plan]);
 
   useEffect(() => {
     if (!q) { setFee(null); return; }
@@ -70,7 +68,7 @@ export default function Calculator() {
     return [
       `Pesara Duka Stock: ${formatKsh(cost)} of stock for your duka`,
       `Pay now: ${formatKsh(upfront)} (deposit ${formatKsh(q.deposit)} + processing fee ${formatKsh(fee)}${reg ? ` + registration ${formatKsh(reg)}` : ''})`,
-      `Then ${q.weeks} weekly payments of ${formatKsh(q.weekly[0])}, every Friday from ${formatDate(dates[0])}. Fixed price ${formatKsh(q.price)}.`,
+      `Then ${q.weeks} weekly payments of ${formatKsh(q.weekly[0])}, every 7 days from ${formatDate(dates[0])}. Fixed price ${formatKsh(q.price)}.`,
       `No extra charge for paying late. Pay to ${PAY_TO}.`,
     ].join('\n');
   }
@@ -88,13 +86,13 @@ export default function Calculator() {
 
   return (
     <ScrollScreen title="Price calculator">
-      {/* The answer first: what she pays today, then each Friday. */}
+      {/* The answer first: what she pays today, then each week. */}
       <LinearGradient colors={['#11504A', colors.green, colors.greenDeep]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
         <View pointerEvents="none" style={s.ring} />
         <Text style={s.heroLabel}>Pays now</Text>
         <Text style={s.heroAmount} adjustsFontSizeToFit numberOfLines={1}>{upfront == null ? (valid ? '…' : 'KSh 0') : formatKsh(upfront)}</Text>
         <Text style={s.heroSub}>
-          {q ? `then ${q.weeks} × ${formatKsh(q.weekly[0])}${sameWeekly ? '' : ' (about)'} every Friday` : 'Enter at least KSh 1,000 of stock'}
+          {q ? `then ${q.weeks} × ${formatKsh(q.weekly[0])}${sameWeekly ? '' : ' (about)'} every week` : 'Enter at least KSh 1,000 of stock'}
         </Text>
         {q && (
           <View style={s.heroChips}>
@@ -164,7 +162,7 @@ export default function Calculator() {
             <Line label="Total today" value={upfront == null ? '…' : formatKsh(upfront)} strong />
           </Card>
 
-          <Heading>Every Friday</Heading>
+          <Heading>Every week</Heading>
           <Card>
             {q.weekly.map((w, i) => (
               <View key={i} style={s.tl}>
@@ -174,7 +172,7 @@ export default function Calculator() {
                 </View>
                 <View style={{ flex: 1, paddingBottom: i < q.weekly.length - 1 ? 14 : 0 }}>
                   <Text style={s.rowTitle}>{`Week ${i + 1}`}</Text>
-                  <Text style={s.rowSub}>{`Fri ${formatDate(dates[i])}`}</Text>
+                  <Text style={s.rowSub}>{new Date(dates[i] + 'T00:00').toLocaleDateString('en-KE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</Text>
                 </View>
                 <Text style={s.tlAmount}>{formatKsh(w)}</Text>
               </View>
@@ -184,7 +182,7 @@ export default function Calculator() {
             <Line label={`Markup (${EXPRESS_PLANS[plan].markupBps / 100}%)`} value={formatKsh(q.markup)} />
             <Line label="Fixed price, never more" value={formatKsh(q.price)} strong />
           </Card>
-          <Text style={s.foot}>{`Dates assume the stock is paid for today. No extra charge for paying late. Pay to ${PAY_TO}.`}</Text>
+          <Text style={s.foot}>{`Dates assume the stock is paid for today: the first payment is 7 days after, then every 7 days. No extra charge for paying late. Pay to ${PAY_TO}.`}</Text>
 
           <Button label="Send on WhatsApp" icon="logo-whatsapp" onPress={share} disabled={upfront == null} />
           <Button label={copied ? 'Copied' : 'Copy the message'} variant="ghost" icon={copied ? 'checkmark' : 'copy-outline'} onPress={copy} disabled={upfront == null} />

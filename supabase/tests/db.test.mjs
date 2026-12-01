@@ -117,7 +117,7 @@ await as(wanjiku, `select respond_to_stock_offer('${reqId}', true)`);
 const sched = (await as(wanjiku, `select seq, amount_minor, due_date, extract(isodow from due_date)::int dow from stock_instalments where request_id='${reqId}' order by seq`)).rows;
 console.log('   schedule:', sched.map((r) => `${r.seq}: KSh ${r.amount_minor / 100} on ${r.due_date.toISOString().slice(0, 10)}`).join(' | '));
 sched.length === 4 && sched.every((r) => r.amount_minor === 476000) ? pass('4 weekly payments of KSh 4,760') : fail('schedule amounts');
-sched.every((r) => r.dow === 5) && (sched[1].due_date - sched[0].due_date) / 86400000 === 7 ? pass('due every Friday') : fail('fridays');
+sched.every((r, i) => i === 0 || (r.due_date - sched[i - 1].due_date) / 86400000 === 7) ? pass('due every 7 days') : fail('weekly');
 const firstGap = (sched[0].due_date - new Date(new Date().toISOString().slice(0, 10))) / 86400000;
 firstGap >= 6 && firstGap <= 14 ? pass('first Friday is at least a week away') : fail('first friday gap ' + firstGap);
 await denied(admin, `select record_stock_payment('${reqId}',100000,'MPESA1','mpesa')`, 'no payments before supplier is paid', 'not taking payments');
@@ -716,6 +716,14 @@ await as(null, `select sign_by_token('${tok}','Fatuma Ali Hassan','${gcode}')`);
 (await service(`select status from contracts where id='${gc.id}'`)).rows[0].status === 'signed' ? pass('contracts: guarantor signs from the SMS link') : fail('guarantor sign');
 await denied(null, `select sign_by_token('${tok}','Fatuma Ali Hassan','${gcode}')`, 'contracts: cannot sign twice', 'already signed');
 await service(`update express_settings set contracts_required_from = null`);
+}
+
+// ---------- weekly from the payout date
+{
+  const ord = (await service(`select id from stock_requests where status::text in ('supplier_paid','delivered') and not exists (select 1 from stock_instalments i where i.request_id = stock_requests.id and i.paid_minor > 0) limit 1`)).rows[0].id;
+  await service(`update stock_requests set supplier_paid_at = '2026-12-03 10:00+03' where id='${ord}'`);
+  const d = (await service(`select string_agg(to_char(due_date,'YYYY-MM-DD'), ',' order by seq) s, (select first_due_date::text from stock_requests where id='${ord}') f from stock_instalments where request_id='${ord}'`)).rows[0];
+  d.s.startsWith('2026-12-10,2026-12-17') && d.f === '2026-12-10' ? pass('schedule: first payment 7 days after the payout, then every 7 days') : fail('payout schedule ' + JSON.stringify(d));
 }
 
 const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coalesce(sum(credit_minor),0)::bigint c from journal_lines`)).rows[0];

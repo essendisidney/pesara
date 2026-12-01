@@ -304,7 +304,7 @@ PAGES["how-it-works.html"] = ("How Pesara works | Murabaha, chamas and Qard Hasa
           <li>You accept and pay the 15% deposit and processing fee over M-Pesa.</li>
           <li>Pesara pays your supplier directly. The stock is ours, then yours.</li>
           <li>Your supplier delivers and you confirm in the app.</li>
-          <li>You pay weekly, every Friday by 6pm.</li>
+          <li>You pay weekly: the first payment 7 days after Pesara pays your wholesaler, then every 7 days.</li>
         </ol>
         <p class="note small" style="margin-top:24px">You can get stock worth up to 5 times your chama savings, starting at KSh 5,000 and growing as you pay on time. Your chama stands behind you. No chama? We look at your business takings instead and you name a guarantor.</p>
       </div>
@@ -317,7 +317,7 @@ PAGES["how-it-works.html"] = ("How Pesara works | Murabaha, chamas and Qard Hasa
           <tr><td>Amount Pesara finances</td><td class="num">KSh 17,000</td></tr>
           <tr><td>Markup (12% for 30 days)</td><td class="num">KSh 2,040</td></tr>
           <tr class="total"><td>Mary pays after delivery</td><td class="num">KSh 19,040</td></tr>
-          <tr><td>4 weekly payments, Fridays</td><td class="num">KSh 4,760</td></tr>
+          <tr><td>4 weekly payments, every 7 days</td><td class="num">KSh 4,760</td></tr>
         </table></div>
         <p class="muted small" style="margin-top:12px">Choose 14 days instead and the markup is 10%, paid in 2 weekly payments.</p>
       </div>
@@ -608,7 +608,7 @@ FAQ = [
     ("Does Pesara keep my savings?", "No. Pesara is a trade finance company and does not take or hold savings. Keep your savings with your chama or a licensed bank or SACCO. If you saved with Pesara before, we are returning it to your M-Pesa."),
     ("How much stock can I get?", "Up to 5 times your chama savings, as confirmed by your treasurer. Riders and traders without a chama can qualify on their business takings, with a guarantor, for up to half of one month's takings. Your first order can be up to KSh 5,000, then KSh 15,000, KSh 30,000 and KSh 50,000 as you pay orders off on time."),
     ("Who can be a guarantor?", "For Duka Stock, your chama or another guarantor we agree with you. For Qard Hasan, your chama treasurer and a member of your household."),
-    ("When are payments due?", "Every Friday by 6pm, over M-Pesa. The app reminds you by SMS."),
+    ("When are payments due?", "Every 7 days from the day Pesara pays your wholesaler, over M-Pesa. The app reminds you by SMS the day before and on the day."),
     ("Who do you pay for my stock?", "We pay your supplier directly. The money never passes through your hands, and your supplier knows the stock is coming."),
     ("Is my data safe?", "We collect only what we need, store it encrypted and never sell it. Read our <a href=\"privacy.html\">privacy notice</a>."),
     ("Where does Pesara operate?", "We are starting in Kenya. If you would like Pesara in your country, <a href=\"contact.html\">tell us</a>."),

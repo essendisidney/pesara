@@ -54,7 +54,7 @@ export default function Repayments() {
     const name = (r.member_name ?? '').split(' ')[0] || 'Habari';
     const msg = b === 'late'
       ? `Habari ${name}, your Pesara payment of ${formatKsh(r.overdue_minor)} (${r.ref}) was due ${r.days_late} day${r.days_late === 1 ? '' : 's'} ago. There is no extra charge. Please pay to ${PAY_TO}, or call me if you need a new plan.`
-      : `Habari ${name}, a reminder that your Pesara payment of ${formatKsh(r.next_due_minor)} (${r.ref}) is due ${b === 'today' ? 'today' : `on Friday ${formatDate(r.next_due_date)}`}. Pay to ${PAY_TO}. Asante.`;
+      : `Habari ${name}, a reminder that your Pesara payment of ${formatKsh(r.next_due_minor)} (${r.ref}) is due ${b === 'today' ? 'today' : `on ${formatDate(r.next_due_date)}`}. Pay to ${PAY_TO}. Asante.`;
     Linking.openURL(`https://wa.me/${r.member_phone}?text=${encodeURIComponent(msg)}`);
   }
 
@@ -111,7 +111,7 @@ export default function Repayments() {
             <View style={[s.status, { backgroundColor: t.soft }]}>
               <Ionicons name={t.icon} size={16} color={t.tone} />
               <Text style={[s.statusText, { color: t.tone }]}>
-                {b === 'late' ? `Late ${r.days_late} day${r.days_late === 1 ? '' : 's'}` : b === 'today' ? 'Due today' : `Due Fri ${formatDate(r.next_due_date)}`}
+                {b === 'late' ? `Late ${r.days_late} day${r.days_late === 1 ? '' : 's'}` : b === 'today' ? 'Due today' : `Due ${formatDate(r.next_due_date)}`}
               </Text>
             </View>
             <View style={s.actions}>

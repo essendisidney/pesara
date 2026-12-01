@@ -207,7 +207,7 @@ export function PerformancePanel() {
           ))}
         </Card>
       )}
-      <Body muted>{`Figures as of ${formatDate(r.as_of)}. Payments count once confirmed. "On time" means fully paid by the due Friday.`}</Body>
+      <Body muted>{`Figures as of ${formatDate(r.as_of)}. Payments count once confirmed. "On time" means fully paid by its due date.`}</Body>
     </>
   );
 }

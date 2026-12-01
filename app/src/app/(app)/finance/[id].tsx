@@ -130,14 +130,14 @@ export default function FinanceDetail() {
             </>
           )}
           <Row label="You pay after payout" value={formatKsh(req.sale_price_minor)} strong />
-          <Row label="Weekly payments, Fridays by 6pm" value={`${req.instalment_count} of about ${formatKsh(Math.ceil((req.sale_price_minor ?? 0) / 100 / (req.instalment_count ?? 1)) * 100)}`} />
+          <Row label="Weekly payments, every 7 days" value={`${req.instalment_count} of about ${formatKsh(Math.ceil((req.sale_price_minor ?? 0) / 100 / (req.instalment_count ?? 1)) * 100)}`} />
           <View style={styles.upfront}>
             <Text style={styles.upfrontTitle}>Pay before we {qard ? 'send the money' : 'buy the stock'}</Text>
             {!qard && <Row label="Deposit" value={formatKsh(req.deposit_minor)} />}
             <Row label="Processing fee" value={formatKsh(req.processing_fee_minor)} />
             <Row label="Upfront total" value={formatKsh(req.deposit_minor + (req.processing_fee_minor ?? 0))} strong />
           </View>
-          <Body muted>The first payment is the first Friday at least a week after payout. No late penalties.</Body>
+          <Body muted>The first payment is 7 days after Pesara pays for your stock, then every 7 days. No late penalties.</Body>
           <Row label="Offer open until" value={formatDate(req.offer_expires_at)} />
           {req.admin_note && <Body>{req.admin_note}</Body>}
           <Button label="Accept offer" variant="accent" onPress={confirmAccept} loading={busy === 'accept'} />
