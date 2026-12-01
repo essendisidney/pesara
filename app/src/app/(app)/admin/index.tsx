@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { AdminHero, AdminTabs, EnquiriesPanel, FacilitationPanel, OfficersPanel, OverviewPanel, TeamPanel } from '@/components/admin-panels';
+import { AdminHero, AdminTabs, EnquiriesPanel, FacilitationPanel, OfficersPanel, OverviewPanel, TeamPanel, DownloadReport } from '@/components/admin-panels';
 import { ComplaintsPanel } from '@/components/complaints';
 import { PerformancePanel } from '@/components/performance-panel';
 import { Body, Button, Card, ErrorText, Field, Heading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
@@ -208,6 +208,7 @@ export default function Admin() {
           { value: 'enquiries', label: 'Enquiries' },
         ]}
       />
+      {(tab === 'overview' || tab === 'performance') && <DownloadReport />}
       {tab === 'overview' && <TeamPanel />}
       {tab === 'overview' && <OverviewPanel />}
       {tab === 'performance' && <PerformancePanel />}

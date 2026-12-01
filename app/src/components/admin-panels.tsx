@@ -8,6 +8,7 @@ import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { Body, Button, Card, Empty, Field, Heading, Loading, Mark, Pill, Row, Segmented, type IconName } from '@/components/ui';
 import { formatDate, formatKsh } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
+import { downloadReport } from '@/lib/export';
 import { supabase } from '@/lib/supabase';
 import { colors, fonts, shadow } from '@/theme';
 
@@ -108,6 +109,22 @@ type Team = {
   officers: number; officers_signed_up: number; no_officer: number;
   by_officer: { name: string | null; phone: string; signed_up: boolean; members: number; on_app: number; reg_paid: number; approved: number; open_orders: number }[];
 };
+
+/** Downloads the whole company report as one Excel workbook. */
+export function DownloadReport() {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  async function go() {
+    setBusy(true); setMsg(null);
+    try { setMsg(`Saved ${await downloadReport()}`); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+  }
+  return (
+    <View style={{ gap: 6 }}>
+      <Button label="Download Excel report" variant="ghost" icon="download-outline" onPress={go} loading={busy} />
+      {msg && <Body muted>{msg}</Body>}
+    </View>
+  );
+}
 
 /** The whole team at a glance: members, field officers, and each officer's members. */
 export function TeamPanel() {

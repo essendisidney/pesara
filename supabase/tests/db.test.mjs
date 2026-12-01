@@ -658,6 +658,12 @@ ts.members > 0 && ts.officers > 0 && ts.by_officer.reduce((a, o) => a + o.member
 (await one(ops, `select team_summary() r`)).r.members === ts.members ? pass('team: operations sees it too') : fail('team ops');
 await denied(bz, `select team_summary()`, 'team: members cannot see it', 'Admin or operations');
 
+const exr = (await one(admin2, `select export_report() r`)).r;
+exr.members.length === ts.members && exr.orders.length > 0 && exr.schedule.length > 0 && exr.payments.length > 0 && exr.collections.length > 0 && Array.isArray(exr.facilitation)
+  ? pass('export: every sheet has rows, members match the team count') : fail('export ' + JSON.stringify({ m: exr.members.length, t: ts.members, o: exr.orders.length }));
+(await one(ops, `select export_report() r`)).r.facilitation === null ? pass('export: operations gets no money sheet') : fail('export ops');
+await denied(bz, `select export_report()`, 'export: members cannot download', 'Admin or operations');
+
 const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coalesce(sum(credit_minor),0)::bigint c from journal_lines`)).rows[0];
 tb.d === tb.c ? pass('books still balance') : fail('trial balance ' + JSON.stringify(tb));
 
