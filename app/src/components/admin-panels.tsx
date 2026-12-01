@@ -103,6 +103,52 @@ export function AdminTabs<T extends string>({ tabs, value, onChange }: {
   );
 }
 
+type Team = {
+  members: number; on_app: number; not_on_app: number; reg_paid: number; approved: number; open_orders: number;
+  officers: number; officers_signed_up: number; no_officer: number;
+  by_officer: { name: string | null; phone: string; signed_up: boolean; members: number; on_app: number; reg_paid: number; approved: number; open_orders: number }[];
+};
+
+/** The whole team at a glance: members, field officers, and each officer's members. */
+export function TeamPanel() {
+  const [t, setT] = useState<Team | null>(null);
+  useFocusEffect(useCallback(() => {
+    supabase.rpc('team_summary').then(({ data }) => setT((data as Team) ?? null));
+  }, []));
+  if (!t) return null;
+  return (
+    <>
+      <Heading>Team at a glance</Heading>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        <Stat dark icon="people" label="Members" value={String(t.members)} note={`${t.on_app} on the app · ${t.not_on_app} not yet`} />
+        <Stat dark icon="walk" label="Field officers" value={String(t.officers)} note={`${t.officers_signed_up} signed in to the app`} />
+        <Stat icon="checkmark-circle" label="Paid registration" value={String(t.reg_paid)} note={`${t.approved} approved on the app`} />
+        <Stat icon="cube" label="Repaying an order" value={String(t.open_orders)} />
+      </View>
+      <Card>
+        <View style={{ flexDirection: 'row', paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: colors.line }}>
+          <Text style={{ flex: 1, fontSize: 12, fontWeight: '700', color: colors.muted }}>Officer</Text>
+          {['Members', 'On app', 'Paid', 'Orders'].map((h) => (
+            <Text key={h} style={{ width: 56, textAlign: 'right', fontSize: 12, fontWeight: '700', color: colors.muted }}>{h}</Text>
+          ))}
+        </View>
+        {t.by_officer.map((o) => (
+          <View key={o.phone} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 6 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: '700', color: colors.ink }} numberOfLines={1}>{o.name ?? formatKenyanPhone(o.phone)}</Text>
+              {!o.signed_up && <Text style={{ fontSize: 11, color: colors.muted }}>Not signed in yet</Text>}
+            </View>
+            {[o.members, o.on_app, o.reg_paid, o.open_orders].map((v, i) => (
+              <Text key={i} style={{ width: 56, textAlign: 'right', fontVariant: ['tabular-nums'], color: v ? colors.ink : colors.muted, fontWeight: i === 0 ? '800' : '500' }}>{v}</Text>
+            ))}
+          </View>
+        ))}
+        {t.no_officer > 0 && <Body muted>{`${t.no_officer} member${t.no_officer === 1 ? '' : 's'} with no field officer (registered from the office).`}</Body>}
+      </Card>
+    </>
+  );
+}
+
 export function OverviewPanel() {
   const [o, setO] = useState<Overview | null>(null);
   const [err, setErr] = useState<string | null>(null);

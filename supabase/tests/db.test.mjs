@@ -653,6 +653,11 @@ Number(xb) === 0 ? pass('write-off: member account cleared in the books') : fail
 (await service(`select member_hold_reason('${xm.member_id}') r`)).rows[0].r?.includes('written off') ? pass('write-off: member cannot take new stock') : fail('write-off hold');
 (await service(`select count(*)::int n from sms_outbox where source_id like '${xo}:%' and created_at > now()`)).rows[0].n === 0 ? pass('write-off: no more reminders') : fail('write-off sms');
 
+const ts = (await one(admin2, `select team_summary() r`)).r;
+ts.members > 0 && ts.officers > 0 && ts.by_officer.reduce((a, o) => a + o.members, 0) + ts.no_officer === ts.members ? pass('team: totals add up across officers') : fail('team ' + JSON.stringify(ts));
+(await one(ops, `select team_summary() r`)).r.members === ts.members ? pass('team: operations sees it too') : fail('team ops');
+await denied(bz, `select team_summary()`, 'team: members cannot see it', 'Admin or operations');
+
 const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coalesce(sum(credit_minor),0)::bigint c from journal_lines`)).rows[0];
 tb.d === tb.c ? pass('books still balance') : fail('trial balance ' + JSON.stringify(tb));
 
