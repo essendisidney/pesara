@@ -204,7 +204,7 @@ export function OnboardingForm({ client, uid, initialName, initialType, assisted
     if (result.canceled) return;
     setUploading(kind);
     try {
-      const path = await uploadKycPhoto(uid, kind, result.assets[0].uri, client);
+      const path = await uploadKycPhoto(uid, kind, result.assets[0], client);
       setPhotos((p) => ({ ...p, [kind]: path }));
     } catch (e) {
       setError((e as Error).message);

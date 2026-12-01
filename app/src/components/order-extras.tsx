@@ -7,6 +7,7 @@ import { Body, Button, Card, ErrorText, Field, Heading, Pill, Row, Segmented } f
 import { confirmAction } from '@/lib/confirm';
 import { formatDate, formatKsh, shillingsToMinor } from '@/lib/money';
 import { supabase } from '@/lib/supabase';
+import { photoBody, type PickedPhoto } from '@/lib/upload';
 import { colors } from '@/theme';
 
 type Kind = 'wholesaler' | 'agent' | 'delivery' | 'other';
@@ -25,6 +26,7 @@ export function ReceiptsCard({ requestId, onChange }: { requestId: string; onCha
   const [note, setNote] = useState('');
   const [amount, setAmount] = useState('');
   const [photo, setPhoto] = useState<string | null>(null);
+  const [picked, setPicked] = useState<PickedPhoto | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,7 +51,7 @@ export function ReceiptsCard({ requestId, onChange }: { requestId: string; onCha
     const result = camera && Platform.OS !== 'web'
       ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.6 })
       : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.6 });
-    if (!result.canceled) setPhoto(result.assets[0].uri);
+    if (!result.canceled) { setPhoto(result.assets[0].uri); setPicked(result.assets[0]); }
   }
 
   async function save() {
@@ -61,14 +63,15 @@ export function ReceiptsCard({ requestId, onChange }: { requestId: string; onCha
     try {
       let path: string | null = null;
       if (photo) {
-        const body = await (await fetch(photo)).arrayBuffer();
+        let body: Blob | ArrayBuffer;
+        try { body = await photoBody(picked ?? { uri: photo }); } catch { throw new Error('Could not read the photo. Take it again.'); }
         path = `${requestId}/${kind}-${Date.now()}.jpg`;
         const { error: up } = await supabase.storage.from('receipts').upload(path, body, { contentType: 'image/jpeg', upsert: false });
         if (up) throw new Error('Could not upload the photo. Check your connection and try again.');
       }
       const { error: e } = await supabase.rpc('add_order_receipt', { p_request: requestId, p_kind: kind, p_photo_path: path, p_note: note.trim() || null, p_amount_minor: amt });
       if (e) throw new Error(e.message);
-      setPhoto(null); setNote(''); setAmount('');
+      setPhoto(null); setPicked(null); setNote(''); setAmount('');
       await load();
       onChange?.();
     } catch (e) {
