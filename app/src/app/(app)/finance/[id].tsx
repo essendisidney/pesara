@@ -1,3 +1,4 @@
+import { ContractsCard } from '@/components/contract-view';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -143,6 +144,8 @@ export default function FinanceDetail() {
           <Button label="Decline" variant="ghost" onPress={() => call('decline', 'respond_to_stock_offer', { p_request: id, p_accept: false })} loading={busy === 'decline'} />
         </Card>
       )}
+
+      {['accepted', 'supplier_paid', 'delivered'].includes(req.status) && <ContractsCard requestId={req.id} />}
 
       {req.sale_price_minor != null && req.status !== 'offered' && !closed && (
         <Card style={{ backgroundColor: colors.green }}>

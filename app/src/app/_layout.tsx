@@ -29,6 +29,8 @@ function RootNavigator() {
 
   return (
     <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
+      {/* Guarantors sign from an SMS link, with or without an account */}
+      <Stack.Screen name="sign/[token]" />
       {/* 1. Not signed in: phone number and SMS code */}
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="index" />

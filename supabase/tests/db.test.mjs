@@ -47,6 +47,8 @@ await service(`delete from owner_phones`);
 // Earlier checks use the old savings lines; the no-savings rule is tested at the end.
 const defCap = (await service(`select first_cap_minor c from express_settings`)).rows[0].c;
 await service(`update express_settings set accept_savings = true`);
+// Contracts are tested at the end; earlier payout checks predate them.
+await service(`update express_settings set contracts_required_from = null`);
 const wanjiku = await newUser('254700000001');
 const otieno = await newUser('254700000002');
 (await one(admin, `select role, status from profiles where id='${admin}'`)).role === 'admin' ? pass('admin number becomes admin') : fail('admin role');
@@ -663,6 +665,58 @@ exr.members.length === ts.members && exr.orders.length > 0 && exr.schedule.lengt
   ? pass('export: every sheet has rows, members match the team count') : fail('export ' + JSON.stringify({ m: exr.members.length, t: ts.members, o: exr.orders.length }));
 (await one(ops, `select export_report() r`)).r.facilitation === null ? pass('export: operations gets no money sheet') : fail('export ops');
 await denied(bz, `select export_report()`, 'export: members cannot download', 'Admin or operations');
+
+// ---------- electronic contracts
+{
+await service(`update express_settings set contracts_required_from = now() - interval '1 second'`);
+const cm = await newUser('254711700090');
+await service(`update profiles set status='active', full_name='Neema Contract' where id='${cm}'`);
+await service(`select open_member_account('${cm}')`);
+await as(cm, `select save_duka('Neema Shop','General shop','Mombasa','Likoni',2,500000,null,null)`);
+await service(`update member_fees set status='waived' where member_id='${cm}' and kind='maintenance'`);
+await as(mary, `select record_chama_savings('${cm}', 200000, 'Kamila', 'Fatuma Ali', '254711700099')`);
+const co = (await one(mary, `select officer_express_order('${cm}','Bidco Likoni','Till 999999',${xitems(5000)},'duka_30','{"full_name":"Fatuma Ali","phone":"254711700099"}'::jsonb) id`)).id;
+await as(mary, `select officer_accept_express('${co}')`);
+const cfee = (await service(`select id, amount_minor from member_fees where request_id='${co}' and kind='upfront'`)).rows[0];
+const ccl = (await one(mary, `select officer_submit_claim('${cm}','${cfee.id}',null,${cfee.amount_minor},'CON1234567') id`)).id;
+await as(admin2, `select review_payment_claim('${ccl}', true, null)`);
+await denied(admin2, `select mark_supplier_paid_from('${co}','CONPAY0001','kcb',0)`, 'contracts: no payout until the member signs', 'not signed');
+const prep = (await one(mary, `select prepare_contracts('${co}') r`)).r;
+const mc = prep.find((x) => x.kind === 'murabaha');
+const gc = prep.find((x) => x.kind === 'guarantee');
+mc && gc ? pass('contracts: agreement for the member and guarantee for the treasurer') : fail('prepare ' + JSON.stringify(prep));
+const body = (await as(cm, `select body, body_sha256 from contracts where id='${mc.id}'`)).rows[0];
+body?.body.includes('Neema Contract') && body.body.includes('MURABAHA') && body.body.includes('No interest') && /^[0-9a-f]{64}$/.test(body.body_sha256)
+  ? pass('contracts: member sees her filled-in agreement and its fingerprint') : fail('contract body');
+(await as(outsider, `select count(*)::int n from contracts`)).rows[0].n === 0 ? pass('contracts: other members cannot see it') : fail('contract leak');
+await denied(cm, `select code_hash from contracts`, 'contracts: codes cannot be read', 'permission');
+(await service(`select count(*)::int n from sms_outbox where source_type='guarantee_link' and phone='254711700099' and message like '%app.pesara.ke/sign/%'`)).rows[0].n === 1
+  ? pass('contracts: guarantor gets an SMS link to sign') : fail('guarantee sms');
+await as(cm, `select send_contract_code('${mc.id}')`);
+const sms = (await service(`select message from sms_outbox where source_type='contract_code' and source_id like '${mc.id}:%' order by created_at desc limit 1`)).rows[0].message;
+const code = sms.match(/is (\d{6})/)[1];
+await denied(cm, `select sign_contract('${mc.id}','Neema Contract','000000')`.replace('000000', code === '000000' ? '111111' : '000000'), 'contracts: wrong code refused', 'not right');
+await denied(cm, `select sign_contract('${mc.id}','Neema','${code}')`, 'contracts: full name required', 'full name');
+await as(cm, `select sign_contract('${mc.id}','Neema Contract','${code}')`);
+const signed = (await service(`select status, signed_name, signature_sha256 from contracts where id='${mc.id}'`)).rows[0];
+signed.status === 'signed' && signed.signed_name === 'Neema Contract' && /^[0-9a-f]{64}$/.test(signed.signature_sha256) ? pass('contracts: member signs with name and SMS code') : fail('sign ' + JSON.stringify(signed));
+await as(admin2, `update contracts set body='changed' where id='${mc.id}'`).catch(() => undefined);
+(await service(`select body from contracts where id='${mc.id}'`)).rows[0].body.includes('MURABAHA') ? pass('contracts: admin cannot change a signed agreement') : fail('admin changed contract');
+let blocked = false; try { await service(`update contracts set body='changed' where id='${mc.id}'`); } catch (e) { blocked = e.message.includes('cannot be changed'); }
+blocked ? pass('contracts: not even the database owner can change a signed agreement') : fail('signed changed');
+await as(admin2, `select mark_supplier_paid_from('${co}','CONPAY0001','kcb',0)`);
+(await service(`select status from stock_requests where id='${co}'`)).rows[0].status === 'supplier_paid' ? pass('contracts: payout allowed once signed') : fail('payout after sign');
+const tok = (await service(`select token from contracts where id='${gc.id}'`)).rows[0].token;
+const view = (await one(null, `select contract_by_token('${tok}') r`)).r;
+view.kind === 'guarantee' && view.body.includes('guarantee') && view.phone_hint === '07••••099' && !('token' in view) ? pass('contracts: guarantor opens the link without an account') : fail('token view ' + JSON.stringify(view));
+await denied(null, `select contract_by_token('${'0'.repeat(64)}')`, 'contracts: wrong link refused', 'not valid');
+await as(null, `select send_code_by_token('${tok}')`);
+const gcode = (await service(`select message from sms_outbox where source_type='contract_code' and source_id like '${gc.id}:%' order by created_at desc limit 1`)).rows[0].message.match(/is (\d{6})/)[1];
+await as(null, `select sign_by_token('${tok}','Fatuma Ali Hassan','${gcode}')`);
+(await service(`select status from contracts where id='${gc.id}'`)).rows[0].status === 'signed' ? pass('contracts: guarantor signs from the SMS link') : fail('guarantor sign');
+await denied(null, `select sign_by_token('${tok}','Fatuma Ali Hassan','${gcode}')`, 'contracts: cannot sign twice', 'already signed');
+await service(`update express_settings set contracts_required_from = null`);
+}
 
 const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coalesce(sum(credit_minor),0)::bigint c from journal_lines`)).rows[0];
 tb.d === tb.c ? pass('books still balance') : fail('trial balance ' + JSON.stringify(tb));

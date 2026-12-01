@@ -1,6 +1,7 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { ContractsCard } from '@/components/contract-view';
 import { ReceiptsCard, WriteOffCard } from '@/components/order-extras';
 import { Body, Button, Card, ErrorText, Field, Heading, Loading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
@@ -300,6 +301,7 @@ export default function AdminStock() {
           </Card>
         </>
       )}
+      {['offered', 'accepted', 'supplier_paid', 'delivered'].includes(req.status) && <ContractsCard requestId={req.id} staff />}
       {['accepted', 'supplier_paid', 'delivered', 'completed', 'written_off'].includes(req.status) && <ReceiptsCard requestId={req.id} />}
       {['supplier_paid', 'delivered'].includes(req.status) && (req.sale_price_minor ?? 0) - req.paid_minor > 0 && (
         <WriteOffCard requestId={req.id} owed={(req.sale_price_minor ?? 0) - req.paid_minor} onDone={load} />

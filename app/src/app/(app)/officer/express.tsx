@@ -4,6 +4,7 @@ import { Text, View } from 'react-native';
 
 import { Body, Button, Card, ErrorText, Field, Heading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
+import { ContractsCard } from '@/components/contract-view';
 import { EXPRESS_PLANS, expressQuote, type ExpressPlan } from '@/lib/express';
 import { formatDate, formatKsh, shillingsToMinor } from '@/lib/money';
 import { formatKenyanPhone, normalizeKenyanPhone } from '@/lib/phone';
@@ -313,6 +314,7 @@ export default function Express() {
             </>
           )}
 
+          {o.status === 'accepted' && <ContractsCard requestId={o.id} staff />}
           {o.status === 'accepted' && o.upfront && o.upfront.status === 'due' && !o.upfront.checking && (
             <>
               <Body>{`The member pays ${formatKsh(o.upfront.amount_minor)} upfront (deposit and fee, plus registration on her first order) to ${PAY_TO}. Enter the M-Pesa code from their message.`}</Body>
