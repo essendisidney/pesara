@@ -274,6 +274,53 @@ export async function downloadMonthlyReport(months: number) {
   sh.finish(`Pesara month-by-month report ${r.as_of}.pdf`);
 }
 
+// ------------------------------------------------------------------ investor statement
+export async function downloadInvestorStatement(investorId: string | null) {
+  const { loadInvestorView, headline, monthName, MOVEMENT, pct, ratio } = await import('./investor');
+  const v = await loadInvestorView(investorId);
+  const a = v.account;
+  if (!a) throw new Error('There is no investor account to print.');
+  const ref = `INV-${a.id.slice(0, 8).toUpperCase()}-${v.as_of.slice(0, 7)}`;
+  const sh = await start('Investor statement', ref);
+  sh.pairs([
+    ['Investor', a.name], ['Phone', phone0(a.phone)],
+    ['Agreement', a.agreement_ref ?? 'Mudaraba'], ['Profit share', `${Number(a.profit_share_pct)}% to the investor`],
+    ['Investing since', a.since ? formatDate(a.since) : '—'], ['As of', formatDate(v.as_of)],
+  ]);
+  sh.total('Capital now', `KSh ${amt(a.capital_minor)}`, `Profit earned KSh ${amt(a.profit_minor)}; paid KSh ${amt(a.profit_paid_minor)}; owed KSh ${amt(Number(a.profit_minor) - Number(a.profit_paid_minor))}`);
+  sh.heading('Your account');
+  sh.table(['Item', 'KSh'], [
+    ['Capital paid in', amt(a.capital_in_minor)], ['Capital returned', amt(a.capital_out_minor)], ['Write-offs borne', amt(a.losses_minor)],
+    ['Capital now', amt(a.capital_minor)], ['Profit earned', amt(a.profit_minor)], ['Profit paid', amt(a.profit_paid_minor)],
+  ]);
+  if (a.allocations.length) {
+    sh.heading('Profit by month');
+    sh.table(['Month', 'Your capital', 'Money out on orders', 'Your share', 'Pool profit', 'Your profit', 'Write-offs'],
+      a.allocations.map((x) => [monthName(x.period), amt(x.capital_minor), amt(x.book_minor), pct(Number(x.portion), 1), amt(x.pool_profit_minor), amt(x.profit_minor), amt(x.loss_minor)]),
+      { small: true, foot: ['Total', '', '', '', '', amt(a.allocations.reduce((s, x) => s + Number(x.profit_minor), 0)), amt(a.allocations.reduce((s, x) => s + Number(x.loss_minor), 0))] });
+  }
+  if (a.movements.length) {
+    sh.heading('Money in and out');
+    sh.table(['Date', 'What', 'Reference', 'KSh'], a.movements.map((m) => [formatDate(m.date), MOVEMENT[m.kind], m.reference, amt(m.amount_minor)]), { right: [3] });
+  }
+  sh.heading('How the stock book is doing');
+  sh.table(['Measure', 'Value', 'What it means'], [
+    ...headline(v).map((h) => [h.label, h.value, h.note]),
+    ['Late 7+ days', pct(ratio(v.risk.par7_minor, v.portfolio.outstanding_minor), 1), `KSh ${amt(v.risk.par7_minor)} on orders with a payment 7+ days late`],
+    ['Orders funded', String(v.portfolio.orders), `${v.portfolio.members} members; ${v.portfolio.repeat_members} came back for more`],
+    ['Still owed to Pesara', `KSh ${amt(v.portfolio.outstanding_minor)}`, `Money out on orders at cost: KSh ${amt(v.pool.book_minor)}`],
+  ], { right: [1], widths: { 0: 40, 1: 26 }, small: true });
+  if (v.vintages.length) {
+    sh.heading('By the month the stock was bought');
+    sh.table(['Month', 'Orders', 'Bought', 'Agreed', 'Repaid', 'In default', 'Written off'],
+      v.vintages.map((x) => [monthName(x.month), x.orders, amt(x.disbursed_minor), amt(x.financed_minor), pct(ratio(x.repaid_minor, x.financed_minor)), `${x.late30_orders} · ${amt(x.defaulted_minor)}`, amt(x.written_off_minor)]),
+      { small: true });
+  }
+  sh.note(`Mudaraba: your capital funds a share of the money out on Pesara stock orders. Each month you receive ${Number(a.profit_share_pct)}% of the stock profit Pesara earned on your share; Pesara keeps the rest as manager. Profit is not guaranteed, and write-offs come off capital in the same share. An order is in default when a payment is more than ${v.risk.default_days} days late or it is written off. Figures show totals only; no member is named.`);
+  sh.stamp('ISSUED', checkCode(ref), 'Prepared from Pesara’s books. Questions about this statement: Pesara administration.');
+  sh.finish(`Pesara investor statement ${a.name} ${v.as_of}.pdf`);
+}
+
 // ------------------------------------------------------------------ payslip
 type Slip = {
   id: string; period: string; employee_id: string; days_worked: number; days_in_month: number; basic_minor: number; allowance_minor: number;

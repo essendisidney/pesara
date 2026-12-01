@@ -15,8 +15,8 @@ import { useAuth } from '@/lib/auth';
 
 const web = Platform.OS === 'web';
 
-// Screens that carry the watermark: business figures, staff and pay, member lists, contracts and payslips.
-const MARKED = /^\/(admin|officer|contract|sign|work)(\/|$)/;
+// Screens that carry the watermark: business figures, staff and pay, member lists, contracts, payslips and investor figures.
+const MARKED = /^\/(admin|officer|contract|sign|work|investor)(\/|$)/;
 
 function NativeCaptureBlock() {
   usePreventScreenCapture();

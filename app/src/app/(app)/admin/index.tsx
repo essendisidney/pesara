@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { AdminHero, AdminTabs, EnquiriesPanel, FacilitationPanel, OfficersPanel, OverviewPanel, TeamPanel, DownloadReport } from '@/components/admin-panels';
 import { ComplaintsPanel } from '@/components/complaints';
+import { InvestorsAdmin } from '@/components/investors-admin';
 import { PerformancePanel } from '@/components/performance-panel';
 import { Body, Button, Card, ErrorText, Field, Heading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -17,7 +18,7 @@ import { SecurityPanel } from '@/components/security-panel';
 import { StaffPanel } from '@/components/staff-panel';
 
 type Member = { id: string; phone: string; full_name: string | null; submitted_at: string | null };
-type Tab = 'overview' | 'performance' | 'members' | 'stock' | 'payments' | 'officers' | 'complaints' | 'enquiries' | 'security' | 'staff';
+type Tab = 'overview' | 'performance' | 'members' | 'stock' | 'payments' | 'officers' | 'complaints' | 'enquiries' | 'security' | 'staff' | 'investors';
 type Claim = {
   id: string; first_approved_by: string | null; member_id: string; fee_id: string | null; request_id: string | null; amount_minor: number; mpesa_ref: string; submitted_at: string;
   profiles: { full_name: string | null; phone: string } | null;
@@ -208,7 +209,7 @@ export default function Admin() {
           { value: 'officers', label: 'Field officers' },
           { value: 'complaints', label: 'Complaints' },
           { value: 'enquiries', label: 'Enquiries' },
-          ...(finance ? [{ value: 'staff' as Tab, label: 'Staff and pay' }, { value: 'security' as Tab, label: 'Security' }] : []),
+          ...(finance ? [{ value: 'investors' as Tab, label: 'Investors' }, { value: 'staff' as Tab, label: 'Staff and pay' }, { value: 'security' as Tab, label: 'Security' }] : []),
         ]}
       />
       {(tab === 'overview' || tab === 'performance') && <DownloadReport />}
@@ -228,6 +229,7 @@ export default function Admin() {
       {tab === 'enquiries' && <EnquiriesPanel />}
       {tab === 'security' && <SecurityPanel />}
       {tab === 'staff' && <StaffPanel />}
+      {tab === 'investors' && finance && <InvestorsAdmin />}
       {waitlist != null && waitlist > 0 && tab === 'overview' && <Body muted>{waitlist} people joined the old website waitlist.</Body>}
 
       {tab === 'members' && (

@@ -894,7 +894,8 @@ await service(`update express_settings set contracts_required_from = null`);
 // ---------- staff guides
 {
   (await as(bz, `select count(*)::int n from staff_guides`)).rows[0].n === 0 ? pass('guides: members cannot read staff guides') : fail('guides member');
-  (await as(admin, `select count(*)::int n from staff_guides`)).rows[0].n === 2 ? pass('guides: admins read both guides') : fail('guides admin');
+  (await as(admin, `select count(*)::int n from staff_guides`)).rows[0].n === 3 ? pass('guides: admins read all guides') : fail('guides admin');
+  (await as(mary, `select string_agg(slug, ',') s from staff_guides`)).rows[0].s === 'field-officer' ? pass('guides: officers see the field officer guide but not the access matrix') : fail('guides officer');
 }
 
 // ---------- business health
@@ -930,6 +931,65 @@ await service(`update express_settings set contracts_required_from = null`);
   for (let i = 0; i < 3; i++) await as(null, `insert into enquiries (full_name,email,kind,message) values ('Spam Bot','bot@x.co','other','hello there ${i}')`);
   await denied(null, `insert into enquiries (full_name,email,kind,message) values ('Spam Bot','bot@x.co','other','hello again')`, 'website: 4th message in an hour from one email blocked', 'Too many');
   await denied(null, `insert into enquiries (full_name,email,kind,message) values ('Link Bot','l@x.co','other','see http://a.co http://b.co http://c.co')`, 'website: link spam blocked', 'links');
+}
+
+// ---------- investors (Mudaraba pool) and default rates
+{
+  const inv = (await one(admin2, `select save_investor(null, 'Amani Capital', '254733000111', 70, 'MUD-001') id`)).id;
+  await denied(bz, `select save_investor(null, 'Sneaky Person', '254733000222', 70, null)`, 'investors: members cannot add investors', 'Only admins');
+  await denied(admin2, `select save_investor(null, 'Bad Ratio', '254733000333', 100, null)`, 'investors: profit share must be under 100%', 'between');
+  const ip = await newUser('254733000111');
+  const prof = (await service(`select role::text role, status::text status, full_name from profiles where id='${ip}'`)).rows[0];
+  prof.role === 'investor' && prof.status === 'active' && prof.full_name === 'Amani Capital' ? pass('investors: their number signs in as an investor, not a member') : fail('investor role ' + JSON.stringify(prof));
+  (await service(`select count(*)::int n from member_fees where member_id='${ip}'`)).rows[0].n === 0 ? pass('investors: no member fees for an investor') : fail('investor fees');
+  (await service(`select profile_id from investors where id='${inv}'`)).rows[0].profile_id === ip ? pass('investors: sign-in links the investor record') : fail('investor link');
+
+  const lastMonth = (await service(`select to_char(date_trunc('month', now() at time zone 'Africa/Nairobi') - interval '1 month', 'YYYY-MM-DD') d`)).rows[0].d;
+  await one(admin2, `select record_investor_money('${inv}', 'capital_in', 50000000, 'INVCAP0001', '${lastMonth}') id`);
+  await denied(admin2, `select record_investor_money('${inv}', 'capital_out', 60000000, 'INVOUT0001', current_date)`, 'investors: cannot return more than their capital', 'more than');
+  await denied(admin2, `select record_investor_money('${inv}', 'profit_paid', 100000, 'INVPRF0001', current_date)`, 'investors: cannot pay profit not yet earned', 'owed');
+  await denied(admin2, `select record_investor_money('${inv}', 'capital_in', 100000, 'INVCAP0001', current_date)`, 'investors: a reference is used once', 'duplicate');
+  await denied(ip, `select record_investor_money('${inv}', 'capital_in', 100000, 'INVCAP0009', current_date)`, 'investors: an investor cannot record money', 'Only admins');
+
+  const v = (await one(ip, `select investor_view() r`)).r;
+  v.account && Number(v.account.capital_minor) === 50000000 && v.investors === null ? pass('investors: the investor sees their capital and not other investors') : fail('investor view ' + JSON.stringify(v.account));
+  const raw = JSON.stringify(v);
+  !raw.includes('254700000001') && !/full_name|member_id/.test(raw) ? pass('investors: no member names or numbers in the investor view') : fail('investor privacy');
+  v.risk.default_days === 30 && Number(v.portfolio.orders) > 0 && v.vintages.length >= 1 ? pass('investors: portfolio, default measures and vintages shown') : fail('investor risk ' + JSON.stringify(v.risk));
+  Number(v.risk.par30_minor) <= Number(v.risk.par7_minor) && Number(v.risk.par7_minor) <= Number(v.risk.par1_minor) && Number(v.risk.par1_minor) <= Number(v.portfolio.outstanding_minor) ? pass('investors: late buckets nest inside what is owed') : fail('par nesting');
+  (await as(ip, `select count(*)::int n from stock_requests`)).rows[0].n === 0 && (await as(ip, `select count(*)::int n from profiles where id <> '${ip}'`)).rows[0].n === 0 ? pass('investors: cannot read orders or other people') : fail('investor rls');
+  await denied(bz, `select investor_view()`, 'investors: members cannot see the investor view', 'Investors and admins only');
+  await denied(admin2, `select allocate_investor_profit(current_date)`, 'investors: a running month cannot be shared out', 'after it ends');
+
+  // Move all postings back a month so last month has profit and a write-off to share.
+  await service(`set session_replication_role = replica`);
+  await service(`update journal_entries set posted_at = posted_at - interval '1 month'`);
+  await service(`set session_replication_role = origin`);
+  const exp = (await service(`select
+      (select coalesce(sum(l.credit_minor - l.debit_minor),0) from journal_lines l join journal_entries e on e.id=l.entry_id join ledger_accounts a on a.id=l.account_id
+        where a.code='4000' and date_trunc('month', e.posted_at at time zone 'Africa/Nairobi') = '${lastMonth}')::bigint p,
+      (select coalesce(sum(l.debit_minor - l.credit_minor),0) from journal_lines l join journal_entries e on e.id=l.entry_id join ledger_accounts a on a.id=l.account_id
+        where a.code='5200' and date_trunc('month', e.posted_at at time zone 'Africa/Nairobi') = '${lastMonth}')::bigint w,
+      investor_book_minor((date '${lastMonth}' + interval '1 month')::date) b`)).rows[0];
+  const al = (await one(admin2, `select allocate_investor_profit('${lastMonth}') r`)).r;
+  const base = Math.max(Number(exp.b), 50000000);
+  const want = Math.round(Number(exp.p) * (50000000 / base) * 0.7);
+  const a0 = al.investors[0];
+  Math.abs(Number(a0.profit_minor) - want) <= 1 && Number(exp.p) > 0 ? pass(`investors: profit share = profit × their share of the book × 70% (KSh ${Number(a0.profit_minor) / 100})`) : fail('allocation ' + JSON.stringify({ al, exp, want }));
+  Number(a0.loss_minor) === Math.min(Math.round(Number(exp.w) * (50000000 / base)), 50000000) ? pass(`investors: write-offs come off capital in the same share (KSh ${Number(a0.loss_minor) / 100})`) : fail('loss share ' + JSON.stringify({ a0, exp }));
+  await denied(admin2, `select allocate_investor_profit('${lastMonth}')`, 'investors: a month is shared out once', 'already');
+  const v2 = (await one(ip, `select investor_view() r`)).r;
+  Number(v2.account.capital_minor) === 50000000 - Number(a0.loss_minor) && Number(v2.account.profit_minor) === Number(a0.profit_minor) ? pass('investors: capital and profit owed update after the month closes') : fail('after alloc ' + JSON.stringify(v2.account));
+  if (Number(a0.profit_minor) >= 100) {
+    const pay = Math.floor(Number(a0.profit_minor) / 100) * 100;
+    await one(admin2, `select record_investor_money('${inv}', 'profit_paid', ${pay}, 'INVPRF0002', current_date) id`);
+    pass('investors: profit owed can be paid out');
+  }
+  const owedView = (await one(ip, `select investor_view() r`)).r.account;
+  const owed = (await service(`select coalesce(sum(l.credit_minor - l.debit_minor),0)::bigint v from journal_lines l join ledger_accounts a on a.id=l.account_id where a.code='2610'`)).rows[0].v;
+  Number(owed) === Number(owedView.profit_minor) - Number(owedView.profit_paid_minor) ? pass('investors: profit owed in the books matches the investor\'s account') : fail('2610 ' + owed);
+  const cap = (await service(`select coalesce(sum(l.credit_minor - l.debit_minor),0)::bigint v from journal_lines l join ledger_accounts a on a.id=l.account_id where a.code='2600'`)).rows[0].v;
+  Number(cap) === Number(owedView.capital_minor) ? pass('investors: capital in the books matches the investor\'s account') : fail('2600 ' + cap);
 }
 
 const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coalesce(sum(credit_minor),0)::bigint c from journal_lines`)).rows[0];

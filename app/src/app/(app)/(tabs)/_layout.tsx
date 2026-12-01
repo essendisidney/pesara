@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
 import { View, type ColorValue } from 'react-native';
 
 import { colors } from '@/theme';
+import { useAuth } from '@/lib/auth';
 import { useT } from '@/lib/i18n';
 
 type Icon = React.ComponentProps<typeof Ionicons>['name'];
@@ -17,6 +18,9 @@ const tab = (title: string, icon: Icon, iconOn: Icon) => ({
 
 export default function TabsLayout() {
   const t = useT();
+  const { profile } = useAuth();
+  // Investors have their own read-only home; the member tabs are not for them.
+  if (profile?.role === 'investor') return <Redirect href="/investor" />;
   return (
     <Tabs
       screenOptions={{

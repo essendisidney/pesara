@@ -7,7 +7,7 @@ import { supabase } from './supabase';
 // The last profile seen on this device, so the app can open at once and refresh it in the background.
 const PROFILE_KEY = 'pesara.profile.v1';
 
-export type Role = 'member' | 'officer' | 'admin' | 'operations';
+export type Role = 'member' | 'officer' | 'admin' | 'operations' | 'investor';
 export type MemberStatus = 'pending_kyc' | 'under_review' | 'active' | 'suspended' | 'rejected';
 
 export type Profile = {
