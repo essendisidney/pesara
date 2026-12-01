@@ -6,6 +6,7 @@ import { AdminHero, AdminTabs, EnquiriesPanel, FacilitationPanel, OfficersPanel,
 import { ComplaintsPanel } from '@/components/complaints';
 import { InvestorsAdmin } from '@/components/investors-admin';
 import { NewClients } from '@/components/new-clients';
+import { FinanceHome } from '@/components/finance-home';
 import { PerformancePanel } from '@/components/performance-panel';
 import { Body, Button, Card, ErrorText, Field, Heading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -19,7 +20,8 @@ import { SecurityPanel } from '@/components/security-panel';
 import { StaffPanel } from '@/components/staff-panel';
 
 type Member = { id: string; phone: string; full_name: string | null; submitted_at: string | null };
-type Tab = 'overview' | 'performance' | 'members' | 'stock' | 'payments' | 'officers' | 'complaints' | 'enquiries' | 'security' | 'staff' | 'investors';
+type Tab = 'overview' | 'performance' | 'members' | 'stock' | 'payments' | 'officers' | 'complaints' | 'enquiries' | 'security' | 'staff' | 'investors' | 'more';
+type More = 'officers' | 'complaints' | 'enquiries' | 'security' | 'team';
 type Claim = {
   id: string; first_approved_by: string | null; member_id: string; fee_id: string | null; request_id: string | null; amount_minor: number; mpesa_ref: string; submitted_at: string;
   profiles: { full_name: string | null; phone: string } | null;
@@ -57,6 +59,9 @@ export default function Admin() {
   // Segregation of duties: only finance admins confirm money; operations oversees people.
   const finance = profile?.role === 'admin';
   const [tab, setTab] = useState<Tab>('overview');
+  const [more, setMore] = useState<More>('officers');
+  // Finance keeps the people and website tools under More; operations sees them as tabs.
+  const on = (t: Exclude<Tab, 'more'>) => tab === t || (finance && tab === 'more' && more === t);
   const [members, setMembers] = useState<Member[]>([]);
   const [orders, setOrders] = useState<(StockRequest & { express?: boolean; profiles: { full_name: string | null } | null; member_fees?: { kind: string; status: string }[] })[]>([]);
   const [waitlist, setWaitlist] = useState<number | null>(null);
@@ -201,7 +206,16 @@ export default function Admin() {
       <AdminTabs<Tab>
         value={tab}
         onChange={setTab}
-        tabs={[
+        tabs={finance ? [
+          { value: 'overview', label: 'Today' },
+          { value: 'payments', label: 'Payments', count: claims.length + remits.length + withdrawals.length },
+          { value: 'stock', label: 'Stock orders', count: orders.length },
+          { value: 'members', label: 'Members', count: members.length },
+          { value: 'performance', label: 'Performance' },
+          { value: 'investors', label: 'Investors' },
+          { value: 'staff', label: 'Staff and pay' },
+          { value: 'more', label: 'More' },
+        ] : [
           { value: 'overview', label: 'Overview' },
           { value: 'performance', label: 'Performance' },
           { value: 'members', label: 'Members', count: members.length },
@@ -213,14 +227,23 @@ export default function Admin() {
           ...(finance ? [{ value: 'investors' as Tab, label: 'Investors' }, { value: 'staff' as Tab, label: 'Staff and pay' }, { value: 'security' as Tab, label: 'Security' }] : []),
         ]}
       />
-      {(tab === 'overview' || tab === 'performance') && <DownloadReport />}
       {tab === 'overview' && <Button label="New client and order" icon="person-add-outline" onPress={() => router.push('/officer/new-client')} />}
-      {tab === 'overview' && <NewClients finance={finance} />}
-      {tab === 'overview' && <TeamPanel />}
-      {tab === 'overview' && <OverviewPanel />}
+      {tab === 'overview' && finance && (
+        <FinanceHome onOpen={(t) => setTab(t)}
+          counts={{ orders: orders.filter((o) => o.status === 'requested' && !(o as { eligibility?: { source?: string } }).eligibility?.source).length,
+            members: members.length, claims: claims.length, remits: remits.length, withdrawals: withdrawals.length }} />
+      )}
+      {((tab === 'overview' && !finance) || tab === 'performance') && <DownloadReport />}
+      {tab === 'overview' && !finance && <NewClients finance={false} />}
+      {((tab === 'overview' && !finance) || (finance && tab === 'more' && more === 'team')) && <TeamPanel />}
+      {((tab === 'overview' && !finance) || (finance && tab === 'more' && more === 'team')) && <OverviewPanel />}
+      {finance && tab === 'more' && (
+        <Segmented<More> label="" value={more} onChange={setMore}
+          options={[{ value: 'officers', label: 'Officers' }, { value: 'team', label: 'Team' }, { value: 'complaints', label: 'Complaints' }, { value: 'enquiries', label: 'Enquiries' }, { value: 'security', label: 'Security' }]} />
+      )}
       {tab === 'performance' && <PerformancePanel />}
-      {tab === 'complaints' && <ComplaintsPanel mode="staff" resolve />}
-      {tab === 'officers' && (
+      {on('complaints') && <ComplaintsPanel mode="staff" resolve />}
+      {on('officers') && (
       <Card>
         <Field label="Add a field officer by phone" value={officer} onChangeText={setOfficer} keyboardType="phone-pad" placeholder="0712 345 678" />
         {officerError && <ErrorText>{officerError}</ErrorText>}
@@ -228,9 +251,9 @@ export default function Admin() {
         <Button label="Add field officer" variant="ghost" icon="person-add-outline" onPress={addOfficer} />
       </Card>
       )}
-      {tab === 'officers' && <><FacilitationPanel finance={finance} /><Heading>All-time activity</Heading><OfficersPanel /></>}
-      {tab === 'enquiries' && <EnquiriesPanel />}
-      {tab === 'security' && <SecurityPanel />}
+      {on('officers') && <><FacilitationPanel finance={finance} /><Heading>All-time activity</Heading><OfficersPanel /></>}
+      {on('enquiries') && <EnquiriesPanel />}
+      {on('security') && <SecurityPanel />}
       {tab === 'staff' && <StaffPanel />}
       {tab === 'investors' && finance && <InvestorsAdmin />}
       {waitlist != null && waitlist > 0 && tab === 'overview' && <Body muted>{waitlist} people joined the old website waitlist.</Body>}

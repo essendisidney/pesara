@@ -961,6 +961,33 @@ await service(`update express_settings set contracts_required_from = null`);
   await denied(admin2, `select mark_supplier_paid_from('${nc.request_id}', 'UL1TESTPAY', 'staff', 9000)`, 'new client: no payout before the deposit and fee are paid', 'upfront');
 }
 
+// ---------- day report and evening summary
+{
+  const dr = (await one(admin2, `select day_report() r`)).r;
+  const paidToday = (await service(`select count(*)::int n from stock_requests where (supplier_paid_at at time zone 'Africa/Nairobi')::date = (now() at time zone 'Africa/Nairobi')::date`)).rows[0].n;
+  dr.payouts.length === paidToday && Array.isArray(dr.fees) && dr.position && Number(dr.position.open_orders) >= 0 ? pass(`day report: today's payouts (${paidToday}), fees, members and money position`) : fail('day report ' + JSON.stringify(Object.keys(dr)));
+  const owed = (await service(`select coalesce(sum(l.credit_minor - l.debit_minor),0)::bigint v from journal_lines l join ledger_accounts a on a.id=l.account_id where a.code='2400'`)).rows[0].v;
+  Number(dr.position.owed_to_staff_minor) === Number(owed) ? pass('day report: owed to staff matches the books') : fail('day owed ' + dr.position.owed_to_staff_minor + ' vs ' + owed);
+  await denied(mary, `select day_report()`, 'day report: officers cannot see it', 'Admins only');
+  await denied(bz, `select day_report()`, 'day report: members cannot see it', 'Admins only');
+  const n1 = (await service(`select send_day_summary() n`)).rows[0].n;
+  const n2 = (await service(`select send_day_summary() n`)).rows[0].n;
+  const sms = (await service(`select message from sms_outbox where source_type = 'day_summary' order by created_at desc limit 1`)).rows[0]?.message ?? '';
+  n1 === 2 && n2 === 0 && /payouts/.test(sms) && sms.length < 320 ? pass(`day report: one evening SMS each to Sidney and Jamila, not repeated (${sms.length} characters)`) : fail('day sms ' + JSON.stringify({ n1, n2, sms }));
+  await denied(mary, `select send_day_summary()`, 'day report: officers cannot trigger the summary', 'permission denied');
+}
+
+// ---------- finance home: repayments board and matching bank messages
+{
+  const fr = (await one(admin2, `select finance_repayments() r`)).r;
+  Array.isArray(fr.due_today) && Array.isArray(fr.due_tomorrow) && Array.isArray(fr.late) ? pass(`finance: repayments due today, tomorrow and late (${fr.late.length} late)`) : fail('finance repayments ' + JSON.stringify(fr));
+  const known = (await service(`select split_part(reference, '-', 1) r from member_fees where status = 'paid' and reference ~ '^[A-Z0-9]{10}' limit 1`)).rows[0]?.r;
+  const m = (await one(admin2, `select match_receipts(array['${known}', 'ZZ9ZZ9ZZ9Z', 'not-a-code']) r`)).r;
+  m.length === 2 && m[0].found === true && /Fee/.test(m[0].where) && m[1].found === false ? pass('finance: pasted codes are matched to the books, and an unknown one is flagged') : fail('match ' + JSON.stringify(m));
+  await denied(mary, `select match_receipts(array['ZZ9ZZ9ZZ9Z'])`, 'finance: officers cannot match bank messages', 'Admins only');
+  await denied(mary, `select finance_repayments()`, 'finance: officers use their own repayments list', 'Admins only');
+}
+
 // ---------- investors (Mudaraba pool) and default rates
 {
   const inv = (await one(admin2, `select save_investor(null, 'Amani Capital', '254733000111', 70, 'MUD-001') id`)).id;
