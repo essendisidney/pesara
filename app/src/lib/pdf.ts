@@ -503,3 +503,126 @@ export async function downloadContract(c: { kind: string; status: string; body: 
   }
   sh.finish(`Pesara ${title.toLowerCase()}${c.signed_name ? ' ' + c.signed_name : ''}.pdf`);
 }
+
+// ------------------------------------------------------------------ staff guides
+// The guide text lives in the database (staff only) as simple markdown: ## sections, **bold** sub-heads,
+// lists, - [ ] checklists, pipe tables, and [[FLOW]] for the stock-order diagram.
+export async function downloadGuide(slug: string) {
+  const { data, error } = await supabase.from('staff_guides').select('title, edition, body').eq('slug', slug).maybeSingle();
+  if (error || !data) throw new Error('This guide is not available to you.');
+  const g = data as { title: string; edition: string; body: string };
+  const sh = await start(g.title, `${slug.toUpperCase()}  ·  ${g.edition}`);
+  const d = sh.doc;
+  const W = sh.width - 2 * M;
+  const LH = 4.7, FS = 9.4;
+  d.setFont('helvetica', 'normal'); d.setFontSize(10); d.setTextColor(...MUTED);
+  d.text('Internal and confidential to Pesara staff.', M, sh.y - 1);
+  sh.y += 6;
+
+  const rich = (text: string, x: number, width: number) => {
+    let lead = '', rest = text;
+    const m = text.match(/^\*\*(.+?)\*\*\s*(.*)$/);
+    if (m) { lead = m[1]; rest = m[2]; }
+    rest = rest.replace(/\*\*/g, '');
+    d.setFontSize(FS);
+    let first = true;
+    let cx = x;
+    if (lead) {
+      d.setFont('helvetica', 'bold'); d.setTextColor(...INK);
+      sh.space(LH); d.text(lead, x, sh.y);
+      cx = x + d.getTextWidth(lead) + 1.6;
+    }
+    d.setFont('helvetica', 'normal'); d.setTextColor(...INK);
+    let line = '';
+    const avail = () => (first && lead ? width - (cx - x) : width);
+    const flush = () => {
+      if (!line) return;
+      if (!(first && lead)) sh.space(LH);
+      d.text(line, first && lead ? cx : x, sh.y);
+      sh.y += LH; first = false; line = '';
+    };
+    for (const w of rest.split(' ')) {
+      const t = line ? line + ' ' + w : w;
+      if (d.getTextWidth(t) > avail() && line) { flush(); line = w; } else line = t;
+    }
+    if (line) flush(); else if (lead) sh.y += LH;
+  };
+
+  const flow = () => {
+    const steps = [['Asks for stock', '', 'Member + officer'], ['Offer at a', 'fixed price', 'Jamila (finance)'], ['Pays deposit,', 'signs in app', 'Member'],
+      ['Pays the', 'supplier', 'Finance'], ['Receipt in,', 'weekly pay starts', 'Officer + you']];
+    sh.space(34);
+    const bw = 31.5, gap = (W - 5 * bw) / 4, y0 = sh.y, bh = 22;
+    steps.forEach((s, i) => {
+      const x = M + i * (bw + gap);
+      if (i === 4) { d.setFillColor(231, 241, 238); d.setDrawColor(...GREEN); d.setLineWidth(0.6); d.roundedRect(x, y0, bw, bh, 2, 2, 'FD'); }
+      else { d.setDrawColor(170, 182, 176); d.setLineWidth(0.3); d.roundedRect(x, y0, bw, bh, 2, 2, 'S'); }
+      d.setFont('helvetica', 'bold'); d.setFontSize(8); d.setTextColor(...INK);
+      d.text(s[0], x + bw / 2, y0 + 7, { align: 'center' });
+      if (s[1]) d.text(s[1], x + bw / 2, y0 + 10.8, { align: 'center' });
+      d.setFont('helvetica', 'normal'); d.setFontSize(7); d.setTextColor(...MUTED);
+      d.text(s[2], x + bw / 2, y0 + 17.5, { align: 'center' });
+      if (i < 4) {
+        const ax = x + bw + 1, bx = x + bw + gap - 1, ay = y0 + bh / 2;
+        d.setDrawColor(150, 160, 155); d.setLineWidth(0.3); d.line(ax, ay, bx - 1.2, ay);
+        d.setFillColor(150, 160, 155); d.triangle(bx, ay, bx - 1.8, ay - 1.1, bx - 1.8, ay + 1.1, 'F');
+      }
+    });
+    sh.y = y0 + bh + 5;
+    d.setFont('helvetica', 'normal'); d.setFontSize(7.8); d.setTextColor(...MUTED);
+    d.text('Finance prices and pays; officers and operations handle the member and the receipt. First weekly payment: 7 days after the supplier is paid.', M, sh.y);
+    sh.y += 7;
+  };
+
+  const md = g.body.split('\n');
+  let i = 0, firstSection = true;
+  while (i < md.length) {
+    const l = md[i];
+    if (!l.trim()) { i++; continue; }
+    if (l.startsWith('## ')) {
+      if (!firstSection) sh.y += 3;
+      firstSection = false;
+      sh.space(26); sh.heading(l.slice(3)); i++; continue;
+    }
+    if (l.trim() === '[[FLOW]]') { flow(); i++; continue; }
+    if (/^\*\*[^*]+\*\*$/.test(l.trim())) {
+      sh.space(14);
+      d.setFont('helvetica', 'bold'); d.setFontSize(9.6); d.setTextColor(...GREEN);
+      d.text(l.trim().slice(2, -2), M, sh.y + 1); sh.y += 6.2; i++; continue;
+    }
+    if (l.startsWith('|')) {
+      const rows: string[][] = [];
+      while (i < md.length && md[i].startsWith('|')) {
+        const cells = md[i].split('|').slice(1, -1).map((c) => c.trim());
+        if (!cells.every((c) => /^-+$/.test(c))) rows.push(cells);
+        i++;
+      }
+      const [head, ...body] = rows;
+      const right = head.map((_, c) => c).filter((c) => c > 0 && body.every((r) => /^[0-9,.%+ -]+$/.test(r[c] ?? '')));
+      sh.space(20);
+      sh.table(head, body, { right, small: head.length > 3 });
+      continue;
+    }
+    if (/^(- \[ \] |- |\d+\. )/.test(l)) {
+      while (i < md.length) {
+        const m = md[i].match(/^(- \[ \] |- |(\d+)\. )(.*)$/);
+        if (!m) break;
+        sh.space(LH + 1);
+        const y = sh.y;
+        d.setTextColor(...GREEN); d.setDrawColor(...GREEN); d.setFillColor(...GREEN);
+        if (m[1] === '- [ ] ') { d.setLineWidth(0.3); d.rect(M + 0.6, y - 2.9, 3, 3, 'S'); }
+        else if (m[2]) { d.setFont('helvetica', 'bold'); d.setFontSize(FS); d.text(m[2] + '.', M + 0.4, y); }
+        else d.circle(M + 1.6, y - 1.2, 0.7, 'F');
+        rich(m[3], M + 6, W - 6);
+        sh.y += 1.2;
+        i++;
+      }
+      sh.y += 2;
+      continue;
+    }
+    rich(l, M, W); sh.y += 2.2; i++;
+  }
+  sh.y += 2;
+  sh.stamp('ISSUED', checkCode(`GUIDE-${slug}`), `${g.edition}. Internal to Pesara Limited: not for members, suppliers or anyone outside Pesara. Where the app and this guide differ, the app is right.`);
+  sh.finish(`Pesara ${g.title}.pdf`);
+}

@@ -873,6 +873,12 @@ await service(`update express_settings set contracts_required_from = null`);
   await service(`update join_settings set mode = 'open'`);
 }
 
+// ---------- staff guides
+{
+  (await as(bz, `select count(*)::int n from staff_guides`)).rows[0].n === 0 ? pass('guides: members cannot read staff guides') : fail('guides member');
+  (await as(admin, `select count(*)::int n from staff_guides`)).rows[0].n === 2 ? pass('guides: admins read both guides') : fail('guides admin');
+}
+
 // ---------- business health
 {
   const bh = (await one(admin2, `select business_health() r`)).r;

@@ -102,6 +102,7 @@ export default function Profile() {
           <ListItem icon="globe-outline" title="pesara.ke" onPress={() => Linking.openURL('https://pesara.ke')} />
           {profile?.role === 'member' && <ListItem icon="help-buoy-outline" title={t('Report a problem')} subtitle={t('Payments, your officer, orders or fees')} onPress={() => router.push('/help')} />}
           {isStaff && <ListItem icon="briefcase-outline" title={t('My work')} subtitle={t('Contract, payslips and targets')} onPress={() => router.push('/work')} />}
+          {(profile?.role === 'officer' || profile?.role === 'admin' || profile?.role === 'operations') && <ListItem icon="book-outline" title={t('Staff guides')} subtitle={t('How we work, as a stamped PDF')} onPress={() => router.push('/guides')} />}
           {(profile?.role === 'officer' || profile?.role === 'admin' || profile?.role === 'operations') && (
             <ListItem icon="person-add-outline" title={t('Field officer')} subtitle={t('Register members and see their status')} onPress={() => router.push('/officer')} />
           )}
