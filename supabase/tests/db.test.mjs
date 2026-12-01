@@ -40,6 +40,7 @@ async function denied(uid, sql, msg, match) {
 const one = async (uid, sql) => (await as(uid, sql)).rows[0];
 
 // ---------- accounts
+await db.query(`update public.join_settings set mode = 'open'`);
 const newUser = async (phone) => (await db.query(`insert into auth.users(phone) values ($1) returning id`, [phone])).rows[0].id;
 const admin = await newUser('254722210711');
 // The rules below are for ordinary admins; the owner override is tested at the end.
@@ -856,6 +857,20 @@ await service(`update express_settings set contracts_required_from = null`);
   const after = (await service(`select (select role::text from profiles where id = $1) role, (select count(*)::int from officer_phones where phone = $2) op,
     (select status from employees where id = $3) st`, [emp, empPhone, eid])).rows[0];
   after.role === 'member' && after.op === 0 && after.st === 'exited' ? pass('hr: leaving removes staff access in one step') : fail('offboard ' + JSON.stringify(after));
+}
+
+// ---------- joining by invitation
+{
+  await service(`update join_settings set mode = 'invite'`);
+  let blocked = false;
+  try { await newUser('254711000999'); } catch (e) { blocked = String(e.message).includes('PESARA_INVITE_ONLY'); }
+  blocked ? pass('join: a number nobody invited cannot create an account') : fail('join not blocked');
+  await one(admin2, `select invite_member('254711000999', 'Neema Wairimu', 'Met at Gikomba') r`);
+  (await newUser('254711000999')) ? pass('join: an invited number can sign up') : fail('invite join');
+  await denied(bz, `select invite_member('254711000998', null, null)`, 'join: members cannot invite', 'Staff only');
+  await denied(bz, `select set_join_mode('open')`, 'join: members cannot open joining', 'Admins only');
+  (await as(bz, `select count(*)::int n from member_invites`)).rows[0].n === 0 ? pass('join: members cannot see the invite list') : fail('invite rls');
+  await service(`update join_settings set mode = 'open'`);
 }
 
 // ---------- business health

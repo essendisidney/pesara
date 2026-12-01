@@ -21,7 +21,7 @@ export default function SignIn() {
     setLoading(true);
     const err = await sendCode(phone);
     setLoading(false);
-    if (err) return setError(err);
+    if (err) return setError(t(err));
     router.push({ pathname: '/verify', params: { phone } });
   }
 

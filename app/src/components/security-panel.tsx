@@ -1,9 +1,12 @@
 // Admin → Security: the database's own daily self-check (06:20 Nairobi), its history, and a run-now button.
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { Body, Button, Card, ErrorText, Heading, Loading, Pill } from '@/components/ui';
+import { Body, Button, Card, ErrorText, Field, Heading, Loading, Pill, Row } from '@/components/ui';
+import { confirmAction } from '@/lib/confirm';
+import { formatDate } from '@/lib/money';
+import { formatKenyanPhone, normalizeKenyanPhone } from '@/lib/phone';
 import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
@@ -53,6 +56,7 @@ export function SecurityPanel() {
       )}
       {error && <ErrorText>{error}</ErrorText>}
       <Button label="Run the check now" variant="ghost" icon="shield-checkmark-outline" onPress={runNow} loading={busy} />
+      <Joining />
       {runs.length > 1 && (
         <Card>
           <Text style={{ fontWeight: '700', color: colors.ink }}>History</Text>
@@ -65,5 +69,65 @@ export function SecurityPanel() {
         </Card>
       )}
     </>
+  );
+}
+
+type Invite = { phone: string; full_name: string | null; note: string | null; created_at: string; expires_at: string };
+
+function Joining() {
+  const [mode, setMode] = useState<'invite' | 'open' | null>(null);
+  const [invites, setInvites] = useState<Invite[]>([]);
+  const [phone, setPhone] = useState('');
+  const [name, setName] = useState('');
+  const [note, setNote] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    const [{ data: m }, { data: i }] = await Promise.all([
+      supabase.from('join_settings').select('mode').maybeSingle(),
+      supabase.from('member_invites').select('*').gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(20),
+    ]);
+    setMode(((m as { mode: 'invite' | 'open' } | null)?.mode) ?? 'invite');
+    setInvites((i as Invite[]) ?? []);
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  async function invite() {
+    setError(null); setMsg(null);
+    const p = normalizeKenyanPhone(phone);
+    if (!p) return setError('Enter a valid Kenyan mobile number.');
+    const { error: e } = await supabase.rpc('invite_member', { p_phone: p, p_name: name, p_note: note });
+    if (e) return setError(friendlyError(e));
+    setMsg(`${formatKenyanPhone(p)} can now sign in to join. The invitation lasts 30 days.`);
+    setPhone(''); setName(''); setNote(''); load();
+  }
+  function toggle() {
+    const next = mode === 'invite' ? 'open' : 'invite';
+    confirmAction(next === 'open' ? 'Let anyone join?' : 'Back to invitation only?',
+      next === 'open' ? 'Any phone number will be able to create an account without being registered first.' : 'Only numbers registered by staff or invited here can create an account.',
+      next === 'open' ? 'Open joining' : 'Invitation only', async () => {
+        const { error: e } = await supabase.rpc('set_join_mode', { p_mode: next });
+        if (e) setError(friendlyError(e)); else load();
+      });
+  }
+
+  return (
+    <Card>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <Text style={{ fontWeight: '800', color: colors.ink, flex: 1 }}>Who can join</Text>
+        {mode && <Pill label={mode === 'invite' ? 'Invitation only' : 'Open to anyone'} tone={mode === 'invite' ? 'good' : 'warn'} />}
+      </View>
+      <Body muted>A new number can only make an account if a field officer registered it, it is on the staff list, or you invite it here. Anyone else is refused before an SMS is sent.</Body>
+      <Field label="Invite a number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="0712 345 678" />
+      <Field label="Name (optional)" value={name} onChangeText={setName} autoCapitalize="words" />
+      <Field label="How you know them (optional)" value={note} onChangeText={setNote} />
+      <Button label="Invite" variant="ghost" icon="person-add-outline" onPress={invite} />
+      {msg && <Text style={{ color: colors.good, fontWeight: '700' }}>{msg}</Text>}
+      {error && <ErrorText>{error}</ErrorText>}
+      {invites.map((i) => (
+        <Row key={i.phone} label={`${formatKenyanPhone(i.phone)}${i.full_name ? ` · ${i.full_name}` : ''}`} value={`until ${formatDate(i.expires_at.slice(0, 10))}`} />
+      ))}
+      <Button label={mode === 'invite' ? 'Let anyone join' : 'Back to invitation only'} variant="ghost" onPress={toggle} />
+    </Card>
   );
 }

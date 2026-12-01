@@ -20,6 +20,10 @@
       html, body { height: 100%; }
       body { overflow: hidden; background: #0C3D38; }
       #root { display: flex; height: 100%; flex: 1; }
+      /* Keep the app's content in the app: no text selection, long-press menus or printing outside form fields. */
+      #root { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+      #root input, #root textarea { -webkit-user-select: text; user-select: text; }
+      @media print { body * { display: none !important; } body::after { content: "Printing is switched off in Pesara."; } }
     </style>
     <style id="pesara-boot">
       /* Step 1 of opening, before the app's JavaScript arrives: same dark green as the home-screen splash, so nothing flashes. */

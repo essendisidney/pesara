@@ -85,7 +85,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Both return an error message, or null on success.
     async sendCode(phone) {
       const { error } = await supabase.auth.signInWithOtp({ phone: `+${phone}` });
-      return error ? 'We could not send the code. Check the number and try again.' : null;
+      if (!error) return null;
+      // A number Pesara has not registered is refused by the database before any SMS goes out.
+      if (/database error saving new user|PESARA_INVITE_ONLY/i.test(error.message)) {
+        return 'This number is not registered with Pesara. Joining is by invitation: a Pesara field officer registers you first.';
+      }
+      return 'We could not send the code. Check the number and try again.';
     },
     async verifyCode(phone, code) {
       const { error } = await supabase.auth.verifyOtp({ phone: `+${phone}`, token: code, type: 'sms' });

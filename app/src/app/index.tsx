@@ -25,9 +25,9 @@ export default function Welcome() {
         <Title light>{t('Stock for your shop. A fixed price. No interest.')}</Title>
         <Body light>{t('Pesara buys the stock you need and sells it to you at a price fixed on day one. Pay weekly over M-Pesa.')}</Body>
       </View>
-      <Button label={t('Get started')} variant="accent" onPress={() => router.push('/sign-in')} />
+      <Button label={t('Sign in')} variant="accent" onPress={() => router.push('/sign-in')} />
       <Text style={{ color: 'rgba(255,255,255,0.6)', textAlign: 'center', fontSize: 13, marginTop: 4 }}>
-        {t('Already a member? Use the same button to sign in.')}
+        {t('Pesara is by invitation. A Pesara field officer registers you first, then you sign in here.')}
       </Text>
     </Screen>
   );

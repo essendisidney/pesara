@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 
+import { PrivacyShield } from '@/components/privacy';
 import { Mark } from '@/components/ui';
 
 import { AppearanceProvider, useAppearance } from '@/lib/appearance';
@@ -79,7 +80,9 @@ export default function RootLayout() {
         <LanguageProvider>
           <LockProvider>
             <ThemedStatusBar />
-            <RootNavigator />
+            <PrivacyShield>
+              <RootNavigator />
+            </PrivacyShield>
           </LockProvider>
         </LanguageProvider>
       </AuthProvider>

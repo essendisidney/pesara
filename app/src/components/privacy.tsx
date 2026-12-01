@@ -1,0 +1,91 @@
+// Keeping what is on screen inside the app.
+// - Phone app (Android): screenshots and screen recording are blocked outright.
+// - Browser and installed web app: browsers do not let any website block screenshots, so instead:
+//   * the screen is covered whenever the app is in the background, in the app switcher or loses focus,
+//   * every signed-in screen carries a faint mark with the viewer's number and the time, so a leaked
+//     picture shows whose phone it came from,
+//   * copying, long-press menus and printing are switched off outside form fields.
+import { usePreventScreenCapture } from 'expo-screen-capture';
+import { useEffect, useState, type ReactNode } from 'react';
+import { AppState, Platform, StyleSheet, Text, View } from 'react-native';
+
+import { Mark } from '@/components/ui';
+import { useAuth } from '@/lib/auth';
+
+const web = Platform.OS === 'web';
+
+function NativeCaptureBlock() {
+  usePreventScreenCapture();
+  return null;
+}
+
+function useHidden() {
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    if (web) {
+      if (typeof document === 'undefined') return;
+      const vis = () => setHidden(document.visibilityState !== 'visible');
+      const blur = () => setHidden(true);
+      const focus = () => setHidden(document.visibilityState !== 'visible');
+      const noMenu = (e: Event) => {
+        const t = e.target as HTMLElement | null;
+        if (!t || !t.closest('input, textarea')) e.preventDefault();
+      };
+      document.addEventListener('visibilitychange', vis);
+      window.addEventListener('blur', blur);
+      window.addEventListener('focus', focus);
+      window.addEventListener('pagehide', blur);
+      document.addEventListener('contextmenu', noMenu);
+      document.addEventListener('copy', noMenu);
+      return () => {
+        document.removeEventListener('visibilitychange', vis);
+        window.removeEventListener('blur', blur);
+        window.removeEventListener('focus', focus);
+        window.removeEventListener('pagehide', blur);
+        document.removeEventListener('contextmenu', noMenu);
+        document.removeEventListener('copy', noMenu);
+      };
+    }
+    const sub = AppState.addEventListener('change', (s) => setHidden(s !== 'active'));
+    return () => sub.remove();
+  }, []);
+  return hidden;
+}
+
+function Watermark({ phone }: { phone: string }) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const id = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(id); }, []);
+  const label = `0${phone.slice(3, 6)} ••• ${phone.slice(-3)} · ${now.toLocaleDateString('en-KE', { day: '2-digit', month: 'short' })} ${now.toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View style={{ position: 'absolute', top: -200, left: -200, right: -200, bottom: -200, transform: [{ rotate: '-24deg' }], justifyContent: 'space-around' }}>
+        {Array.from({ length: 14 }).map((_, r) => (
+          <View key={r} style={{ flexDirection: 'row', justifyContent: 'space-around', marginLeft: r % 2 ? 90 : 0 }}>
+            {Array.from({ length: 4 }).map((__, c) => (
+              <Text key={c} style={{ fontSize: 12, fontWeight: '700', color: 'rgba(120,120,120,0.09)', ...(web ? { userSelect: 'none' } as object : {}) }}>{label}</Text>
+            ))}
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+export function PrivacyShield({ children }: { children: ReactNode }) {
+  const { session, profile } = useAuth();
+  const hidden = useHidden();
+  const phone = profile?.phone ?? session?.user.phone?.replace(/^\+/, '') ?? '';
+  return (
+    <View style={{ flex: 1 }}>
+      {!web && <NativeCaptureBlock />}
+      {children}
+      {session && phone.length >= 12 && <Watermark phone={phone} />}
+      {hidden && session && (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: '#0C3D38', alignItems: 'center', justifyContent: 'center', gap: 14 }]}>
+          <Mark size={64} />
+          <Text style={{ color: '#D2B27C', fontWeight: '600', letterSpacing: 5, fontSize: 13 }}>PESARA</Text>
+        </View>
+      )}
+    </View>
+  );
+}

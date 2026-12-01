@@ -105,13 +105,13 @@ GET_APP = """
     <div>
       <div class="eyebrow">Get started</div>
       <h2>Open Pesara on your phone</h2>
-      <p class="muted">Pesara runs in your phone's browser and installs like an app. No app store download needed. Sign up with your phone number and a code we send by SMS.</p>
+      <p class="muted">Pesara runs in your phone's browser and installs like an app. No app store download needed. Membership is by invitation: a Pesara field officer registers you first, then you sign in with your phone number and a code we send by SMS.</p>
       <div class="actions"><a class="btn" href="{app}">Open app.pesara.ke</a><a class="btn ghost" href="contact.html">Talk to us</a></div>
     </div>
     <ol class="flow">
       <li>Open <b>app.pesara.ke</b> in Chrome or Safari.</li>
       <li>Tap <b>Add to Home screen</b> to install it.</li>
-      <li>Sign up with your phone number, or ask a Pesara field officer to register you.</li>
+      <li>A Pesara field officer registers you, then you sign in with your phone number.</li>
       <li>Pay the one-off KSh 600 registration and you are a member.</li>
     </ol>
   </div>
@@ -282,8 +282,8 @@ PAGES["how-it-works.html"] = ("How Pesara works | Murabaha, chamas and Qard Hasa
   <div class="wrap grid2">
     <div>
       <div class="eyebrow">Becoming a member</div>
-      <h2>Join in minutes, on your own or with a field officer</h2>
-      <p class="muted">You can sign up yourself at app.pesara.ke. In many areas a Pesara field officer can also visit and register you on their phone.</p>
+      <h2>Joining is by invitation, through a field officer</h2>
+      <p class="muted">Pesara members join through a Pesara field officer, who meets you and registers you. If no officer has reached your area yet, leave your details on the contact page and we will get in touch.</p>
     </div>
     <ol class="flow">
       <li><b>Verify your phone.</b> We send a code by SMS, then you set a 4-digit PIN.</li>
