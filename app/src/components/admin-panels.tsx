@@ -24,7 +24,7 @@ type Overview = {
 
 const TYPE_LABEL: Record<string, string> = { duka: 'Duka owners', rider: 'Riders', trader: 'Traders', chama: 'Chama members', 'not set': 'Not set yet' };
 
-function Stat({ label, value, note, icon, dark }: { label: string; value: string; note?: string; icon?: IconName; dark?: boolean }) {
+export function Stat({ label, value, note, icon, dark }: { label: string; value: string; note?: string; icon?: IconName; dark?: boolean }) {
   const fg = dark ? '#fff' : colors.ink;
   return (
     <View style={{ flexBasis: '46%', flexGrow: 1, backgroundColor: dark ? colors.green : colors.card, borderRadius: 22, padding: 16, gap: 6, ...shadow }}>

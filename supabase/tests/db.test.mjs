@@ -594,6 +594,61 @@ await as(admin2, `select mark_supplier_paid_from('${bo}','UKUNL4Q1FK','staff',69
 const sb = (await service(`select a.code, sum(l.credit_minor - l.debit_minor)::bigint b from journal_lines l join ledger_accounts a on a.id=l.account_id join journal_entries e on e.id=l.entry_id where e.source_type='stock_supplier_payment' and e.source_id='${bo}' group by a.code`)).rows;
 sb.find((x) => x.code === '2400')?.b == 1006900 && sb.find((x) => x.code === '5110')?.b == -6900 ? pass('staff-paid: KSh 10,000 + 69 charge owed back to staff') : fail('staff paid books ' + JSON.stringify(sb));
 
+// ---------- performance tracking: groups, receipts, complaints, write-offs, report
+const gid = (await one(mary, `select save_group(null,'Kamila','Likoni','Fatuma Ali','254711700099') id`)).id;
+await as(mary, `select add_group_member('${gid}','Juma Rider','254711700004','member')`);
+await as(mary, `select add_group_member('${gid}','Lea Rebecca',null,'member')`);
+await as(mary, `select add_group_member('${gid}','Later Person','254711700078','treasurer')`);
+await denied(mary, `select add_group_member('${gid}','Lea Rebecca',null,'member')`, 'groups: the same person cannot be added twice', 'already');
+await denied(bz, `select save_group(null,'Other','Likoni',null,null)`, 'groups: members cannot create groups', 'Field officers');
+(await service(`select member_id from group_members where phone='254711700004'`)).rows[0].member_id === bz ? pass('groups: a member already on the app is linked') : fail('group link');
+const later = await newUser('254711700078');
+const outsider = await newUser('254711700079');
+(await service(`select member_id from group_members where phone='254711700078'`)).rows[0].member_id === later ? pass('groups: someone who signs up later is linked automatically') : fail('group late link');
+(await as(bz, `select name from member_groups`)).rows.length === 1 ? pass('groups: a member sees their own group') : fail('member group read');
+(await as(outsider, `select name from member_groups`)).rows.length === 0 ? pass('groups: other members cannot see it') : fail('group leak');
+
+await denied(mary, `select add_order_receipt('${bo}','wholesaler',null,'',null)`, 'receipts: need a photo or a description', 'photo');
+await denied(mary, `select add_order_receipt('${bo}','wholesaler','${xo}/r.jpg',null,null)`, 'receipts: photo must be in the order folder', 'wrong folder');
+await as(mary, `insert into storage.objects(bucket_id, name) values ('receipts', '${bo}/r.jpg')`);
+await as(mary, `select add_order_receipt('${bo}','wholesaler','${bo}/r.jpg',null,1000000)`);
+(await as(bz, `select count(*)::int n from order_receipts`)).rows[0].n === 1 ? pass('receipts: the member sees the receipt for their order') : fail('receipt read');
+(await as(outsider, `select count(*)::int n from order_receipts`)).rows[0].n === 0 ? pass('receipts: other members cannot see it') : fail('receipt leak');
+
+const cid = (await one(bz, `select log_complaint(null,null,'sms','I got two reminders on the same day') id`)).id;
+(await service(`select member_id from complaints where id='${cid}'`)).rows[0].member_id === bz ? pass('complaints: a member can log their own') : fail('complaint member');
+await as(mary, `select log_complaint('254700000002','Otieno','officer','Officer came late twice')`);
+await denied(mary, `select resolve_complaint('${cid}','Sorted it out')`, 'complaints: only admin or operations close them', 'Admin or operations');
+await denied(ops, `select resolve_complaint('${cid}','ok')`, 'complaints: closing needs a note', 'resolved');
+await as(ops, `select resolve_complaint('${cid}','Duplicate SMS removed and member called')`);
+(await as(outsider, `select count(*)::int n from complaints where member_id='${bz}'`)).rows[0].n === 0 ? pass('complaints: members cannot see others') : fail('complaint leak');
+
+const pr = (await one(admin2, `select performance_report(8) r`)).r;
+Number(pr.repayment.par1_minor) > 0 && Number(pr.repayment.portfolio_minor) >= Number(pr.repayment.par1_minor) ? pass('report: money more than a day late is counted') : fail('report par ' + JSON.stringify(pr.repayment));
+pr.repayment.due_n >= pr.repayment.on_time_n ? pass('report: on-time count is within payments due') : fail('report on time');
+const maryPhone = (await service(`select phone from profiles where id='${mary}'`)).rows[0].phone;
+const mo = pr.officers.find((o) => o.phone === maryPhone);
+const xoff = (await service(`select p.phone from stock_requests r join profiles p on p.id = member_officer(r.member_id) where r.id='${xo}'`)).rows[0]?.phone;
+const lo = pr.officers.find((o) => o.phone === xoff);
+mo && mo.registered > 0 && mo.collected_minor > 0 && (!xoff || lo?.late_clients >= 1) ? pass('report: officer leaderboard shows registrations, collections and late clients') : fail('report officer ' + JSON.stringify(pr.officers));
+const kg = pr.groups.find((g) => g.name === 'Kamila');
+kg && kg.members === 3 && kg.on_app === 2 && kg.orders >= 1 ? pass('report: group shows members, who is on the app, and orders') : fail('report group ' + JSON.stringify(pr.groups));
+pr.compliance.orders_without_receipt === pr.compliance.orders_funded - 1 && pr.compliance.complaints_open === 1 && pr.compliance.complaints_resolved === 1 ? pass('report: receipts and complaints are tracked') : fail('report compliance ' + JSON.stringify(pr.compliance));
+pr.money && Number(pr.money.receivable_minor) > 0 && Number(pr.money.owed_to_staff_minor) >= 1006900 ? pass('report: finance sees money owed and owed to staff') : fail('report money ' + JSON.stringify(pr.money));
+(await one(ops, `select performance_report(8) r`)).r.money === null ? pass('report: operations sees performance but not money') : fail('ops money');
+await denied(bz, `select performance_report(8)`, 'report: members cannot see it', 'Admin or operations');
+
+const xm = (await service(`select member_id, sale_price_minor - paid_minor o from stock_requests where id='${xo}'`)).rows[0];
+await denied(admin2, `select write_off_order('${xo}','bad')`, 'write-off: needs a reason', 'why');
+await denied(mary, `select write_off_order('${xo}','Member moved away')`, 'write-off: officers cannot write off', 'finance');
+await as(admin2, `select write_off_order('${xo}','Member moved away and cannot be reached')`);
+const xs = (await service(`select status::text s, written_off_minor w from stock_requests where id='${xo}'`)).rows[0];
+xs.s === 'written_off' && Number(xs.w) === Number(xm.o) ? pass('write-off: order closed with the amount still owed') : fail('write-off ' + JSON.stringify(xs));
+const xb = (await service(`select coalesce(sum(l.debit_minor - l.credit_minor),0)::bigint b from journal_lines l join ledger_accounts a on a.id=l.account_id where a.owner_id='${xm.member_id}'`)).rows[0].b;
+Number(xb) === 0 ? pass('write-off: member account cleared in the books') : fail('write-off books ' + xb);
+(await service(`select member_hold_reason('${xm.member_id}') r`)).rows[0].r?.includes('written off') ? pass('write-off: member cannot take new stock') : fail('write-off hold');
+(await service(`select count(*)::int n from sms_outbox where source_id like '${xo}:%' and created_at > now()`)).rows[0].n === 0 ? pass('write-off: no more reminders') : fail('write-off sms');
+
 const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coalesce(sum(credit_minor),0)::bigint c from journal_lines`)).rows[0];
 tb.d === tb.c ? pass('books still balance') : fail('trial balance ' + JSON.stringify(tb));
 

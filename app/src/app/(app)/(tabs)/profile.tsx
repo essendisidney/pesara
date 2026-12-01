@@ -84,6 +84,7 @@ export default function Profile() {
           {bioMsg && <Text style={{ color: colors.good, fontWeight: '700' }}>{bioMsg}</Text>}
           <ListItem icon="call-outline" title="Call Pesara" subtitle="0722 210 711" onPress={() => Linking.openURL('tel:+254722210711')} />
           <ListItem icon="globe-outline" title="pesara.ke" onPress={() => Linking.openURL('https://pesara.ke')} />
+          {profile?.role === 'member' && <ListItem icon="help-buoy-outline" title="Report a problem" subtitle="Payments, your officer, orders or fees" onPress={() => router.push('/help')} />}
           {(profile?.role === 'officer' || profile?.role === 'admin' || profile?.role === 'operations') && (
             <ListItem icon="person-add-outline" title="Field officer" subtitle="Register members and see their status" onPress={() => router.push('/officer')} />
           )}

@@ -35,6 +35,8 @@ export default function OfficerHome() {
       <Button label="Duka Stock Express" icon="cart-outline" onPress={() => router.push('/officer/express')} />
       <Button label="Repayments: due and late" icon="calendar-outline" onPress={() => router.push('/officer/repayments')} />
       <Button label="Send collections to Pesara" icon="cash-outline" onPress={() => router.push('/officer/collect')} />
+      <Button label="Groups and chamas" icon="people-outline" onPress={() => router.push('/officer/groups')} />
+      <Button label="Log a complaint" variant="ghost" icon="chatbubble-ellipses-outline" onPress={() => router.push('/officer/complaints')} />
       <Button label="Fee guide" variant="ghost" icon="book-outline" onPress={() => router.push('/officer/fees')} />
       {rows && rows.length > 0 && (
         <Card>

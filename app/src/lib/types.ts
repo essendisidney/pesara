@@ -1,6 +1,6 @@
 export type StockStatus =
   | 'requested' | 'offered' | 'accepted' | 'supplier_paid' | 'delivered'
-  | 'completed' | 'declined' | 'rejected' | 'cancelled' | 'expired';
+  | 'completed' | 'declined' | 'rejected' | 'cancelled' | 'expired' | 'written_off';
 
 export type StockItem = { name: string; qty: number; unit_cost_minor: number };
 
@@ -113,6 +113,7 @@ export const STATUS_LABEL: Record<StockStatus, string> = {
   rejected: 'Not approved',
   cancelled: 'Cancelled',
   expired: 'Offer expired',
+  written_off: 'Closed as a loss',
 };
 
 export const OPEN_STATUSES: StockStatus[] = ['requested', 'offered', 'accepted', 'supplier_paid', 'delivered'];

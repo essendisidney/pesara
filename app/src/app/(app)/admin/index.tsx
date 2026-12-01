@@ -3,6 +3,8 @@ import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { AdminHero, AdminTabs, EnquiriesPanel, FacilitationPanel, OfficersPanel, OverviewPanel } from '@/components/admin-panels';
+import { ComplaintsPanel } from '@/components/complaints';
+import { PerformancePanel } from '@/components/performance-panel';
 import { Body, Button, Card, ErrorText, Field, Heading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { formatDate, formatKsh } from '@/lib/money';
@@ -13,7 +15,7 @@ import { STATUS_LABEL, type StockRequest, type StockStatus } from '@/lib/types';
 import { colors } from '@/theme';
 
 type Member = { id: string; phone: string; full_name: string | null; submitted_at: string | null };
-type Tab = 'overview' | 'members' | 'stock' | 'payments' | 'officers' | 'enquiries';
+type Tab = 'overview' | 'performance' | 'members' | 'stock' | 'payments' | 'officers' | 'complaints' | 'enquiries';
 type Claim = {
   id: string; first_approved_by: string | null; member_id: string; fee_id: string | null; request_id: string | null; amount_minor: number; mpesa_ref: string; submitted_at: string;
   profiles: { full_name: string | null; phone: string } | null;
@@ -197,14 +199,18 @@ export default function Admin() {
         onChange={setTab}
         tabs={[
           { value: 'overview', label: 'Overview' },
+          { value: 'performance', label: 'Performance' },
           { value: 'members', label: 'Members', count: members.length },
           { value: 'payments', label: finance ? 'Payments' : 'Collections', count: finance ? claims.length + remits.length + withdrawals.length : remits.length },
           ...(finance ? [{ value: 'stock' as Tab, label: 'Stock orders', count: orders.length }] : []),
           { value: 'officers', label: 'Field officers' },
+          { value: 'complaints', label: 'Complaints' },
           { value: 'enquiries', label: 'Enquiries' },
         ]}
       />
       {tab === 'overview' && <OverviewPanel />}
+      {tab === 'performance' && <PerformancePanel />}
+      {tab === 'complaints' && <ComplaintsPanel mode="staff" resolve />}
       {tab === 'officers' && (
       <Card>
         <Field label="Add a field officer by phone" value={officer} onChangeText={setOfficer} keyboardType="phone-pad" placeholder="0712 345 678" />
