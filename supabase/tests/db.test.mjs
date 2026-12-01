@@ -335,8 +335,8 @@ pass('officer sends one collection paid in two GAB payments');
 await denied(gw, `select submit_payment_claim(null, null, 60000, 'UKL022WZD6')`, 'a collection code cannot be claimed by a member', 'Choose what');
 await as(admin, `select review_remittance('${mc}', true, null)`);
 const gb = Object.fromEntries((await service(`select a.code, sum(l.debit_minor - l.credit_minor)::bigint b from journal_lines l join ledger_accounts a on a.id=l.account_id join journal_entries e on e.id=l.entry_id where e.source_id='${mc}' group by a.code`)).rows.map((x) => [x.code, Number(x.b)]));
-gb['1200'] === 170000 && !gb['1100'] && gb['4110'] === -120000 && gb['4120'] === -10000 && gb['2300'] === -40000
-  ? pass('GAB collection books to 1200, not KCB') : fail('gab books ' + JSON.stringify(gb));
+gb['1250'] === 170000 && !gb['1100'] && !gb['1200'] && gb['4110'] === -120000 && gb['4120'] === -10000 && gb['2300'] === -40000
+  ? pass('GAB collection books to 1250 (held in the old GAB account), not KCB or member accounts') : fail('gab books ' + JSON.stringify(gb));
 (await one(admin, `select admin_overview() v`)).v.gab_minor === 170000 ? pass('overview shows money held in the old GAB account') : fail('gab overview');
 
 // ---------- admin records a collection for an officer who is not on the app yet
