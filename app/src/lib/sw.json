@@ -747,6 +747,7 @@
  "Then {n} weekly payments of {weekly}, every 7 days from {date}. Fixed price {price}.": "Kisha malipo {n} ya kila wiki ya {weekly}, kila siku 7 kuanzia {date}. Bei isiyobadilika {price}.",
  "These clients are approved but we have no ID number, photos or consent on file. Finish them with the client present, or ask them to open the app.": "Wateja hawa wameidhinishwa lakini hatuna nambari ya kitambulisho, picha wala idhini yao. Kamilisha ukiwa na mteja, au mwambie afungue programu.",
  "This ID number is already registered": "Nambari hii ya kitambulisho tayari imesajiliwa",
+ "This M-Pesa code has already been entered. Check the code, or look under payments: it may already be recorded.": "Nambari hii ya M-Pesa imeshawekwa. Iangalie nambari, au angalia kwenye malipo: huenda imesharekodiwa.",
  "This M-Pesa code has already been used": "Nambari hii ya M-Pesa tayari imetumika",
  "This M-Pesa reference has already been used": "Nambari hii ya M-Pesa tayari imetumika",
  "This agreement could not be opened.": "Mkataba huu haukuweza kufunguliwa.",
