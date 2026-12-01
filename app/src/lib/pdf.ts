@@ -247,6 +247,33 @@ async function start(title: string, ref: string, landscape = false) {
   return sh;
 }
 
+// ------------------------------------------------------------------ month by month
+export async function downloadMonthlyReport(months: number) {
+  const { loadMonthly, sections, columnHeads, changeHead, comparedMonths, officerLines, OFFICER_HEAD, monthLabel } = await import('./monthly');
+  const r = await loadMonthly(months);
+  const ref = `MONTHLY-${r.as_of.slice(0, 7)}`;
+  const sh = await start('Month-by-month report', ref, true);
+  const heads = columnHeads(r);
+  const running = r.months.find((m) => m.running);
+  sh.note(`Each month side by side. "Change" compares ${changeHead(r)}${comparedMonths(r).partial ? '' : ', the last two full months'}.` +
+    (running ? ` * ${monthLabel(running.month, false)} is still running: ${running.days} day${running.days === 1 ? '' : 's'} so far.` : ''));
+  for (const s of sections(r)) {
+    sh.heading(s.title);
+    sh.table(['', ...heads, 'Change'], s.lines.map((l) => [l.label, ...l.values, l.change]), { small: heads.length > 6, widths: { 0: 56 } });
+  }
+  if (r.officers.length) {
+    sh.heading('Field officers');
+    for (const o of r.officers) {
+      sh.space(30);
+      sh.note(o.name ?? phone0(o.phone));
+      sh.table(OFFICER_HEAD, officerLines(o).map((l) => l.cells), { small: true });
+    }
+    sh.note('Joined: members the officer registered. Bought: stock paid for (KSh). On due: share of payments due that month that has been paid. Overdue: unpaid at month end (KSh).');
+  }
+  sh.stamp('CONFIDENTIAL', checkCode(ref), 'Figures come straight from Pesara’s records and books. For Pesara management only.');
+  sh.finish(`Pesara month-by-month report ${r.as_of}.pdf`);
+}
+
 // ------------------------------------------------------------------ payslip
 type Slip = {
   id: string; period: string; employee_id: string; days_worked: number; days_in_month: number; basic_minor: number; allowance_minor: number;

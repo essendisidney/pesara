@@ -645,6 +645,24 @@ pr.money && Number(pr.money.receivable_minor) > 0 && Number(pr.money.owed_to_sta
 (await one(ops, `select performance_report(8) r`)).r.money === null ? pass('report: operations sees performance but not money') : fail('ops money');
 await denied(bz, `select performance_report(8)`, 'report: members cannot see it', 'Admin or operations');
 
+{
+  const mr = (await one(admin2, `select monthly_report(6) r`)).r;
+  const last = mr.months[mr.months.length - 1];
+  mr.months.length === 6 && last.running === true ? pass('monthly: six months, the current one marked as running') : fail('monthly months ' + mr.months.length);
+  const sum = (k) => mr.months.reduce((a, m) => a + Number(m[k]), 0);
+  const funded = (await service(`select count(*)::int n, coalesce(sum(cost_minor),0)::bigint c from stock_requests where supplier_paid_at is not null and status::text in ('supplier_paid','delivered','completed','written_off')`)).rows[0];
+  sum('orders') === funded.n && sum('lent_minor') === Number(funded.c) ? pass('monthly: orders and lending add up to all funded orders') : fail('monthly lent ' + sum('lent_minor') + ' vs ' + funded.c);
+  Number(last.outstanding_end_minor) === Number(pr.repayment.portfolio_minor) ? pass('monthly: month-end balance owed matches the live portfolio') : fail('monthly outstanding ' + last.outstanding_end_minor + ' vs ' + pr.repayment.portfolio_minor);
+  Number(last.overdue_end_minor) === Number(pr.repayment.overdue_minor) ? pass('monthly: overdue now matches the weekly report') : fail('monthly overdue ' + last.overdue_end_minor + ' vs ' + pr.repayment.overdue_minor);
+  sum('due_n') === pr.repayment.due_n && sum('on_time_n') === pr.repayment.on_time_n ? pass('monthly: payments due and on time add up to the weekly report') : fail('monthly due');
+  const inc = (await service(`select coalesce(sum(l.credit_minor - l.debit_minor),0)::bigint v from journal_lines l join ledger_accounts a on a.id=l.account_id where a.type::text='income'`)).rows[0].v;
+  mr.months.reduce((a, m) => a + Number(m.money.income_minor), 0) === Number(inc) ? pass('monthly: income by month adds up to the books') : fail('monthly income');
+  const tm = mr.officers.find((o) => o.phone === maryPhone);
+  tm && tm.months.length === 6 && tm.months.reduce((a, m) => a + Number(m.registered), 0) > 0 ? pass('monthly: each officer has a month-by-month line') : fail('monthly officer ' + JSON.stringify(mr.officers.map((o) => o.name)));
+  (await one(ops, `select monthly_report(3) r`)).r.months.every((m) => m.money === null) ? pass('monthly: operations sees no money figures') : fail('monthly ops money');
+  await denied(bz, `select monthly_report(6)`, 'monthly: members cannot see it', 'Admin or operations');
+}
+
 const xm = (await service(`select member_id, sale_price_minor - paid_minor o from stock_requests where id='${xo}'`)).rows[0];
 await denied(admin2, `select write_off_order('${xo}','bad')`, 'write-off: needs a reason', 'why');
 await denied(mary, `select write_off_order('${xo}','Member moved away')`, 'write-off: officers cannot write off', 'finance');
