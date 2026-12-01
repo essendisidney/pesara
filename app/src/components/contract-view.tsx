@@ -11,7 +11,7 @@ import { colors, fonts, radius, shadow } from '@/theme';
 import { dateLocale } from '@/lib/lang-state';
 
 export type Contract = {
-  kind: 'murabaha' | 'guarantee'; status: 'pending' | 'signed' | 'void'; body: string; name: string | null;
+  kind: 'murabaha' | 'guarantee' | 'employment'; status: 'pending' | 'signed' | 'void'; body: string; name: string | null;
   phone_hint: string; signed_at: string | null; signed_name: string | null; body_sha256?: string | null; signature_sha256?: string | null;
 };
 
@@ -34,7 +34,7 @@ pre{white-space:pre-wrap;font:inherit}.seal{border-top:1px solid #999;margin-top
   setTimeout(() => w.print(), 300);
 }
 
-const GUIDE_SW: Record<Contract['kind'], string[]> = {
+const GUIDE_SW: Partial<Record<Contract['kind'], string[]>> = {
   murabaha: [
     'Pesara inanunua bidhaa zilizoorodheshwa kutoka kwa msambazaji, kisha inakuuzia. Bidhaa ni mali ya Pesara hadi zikufikie.',
     'Ukipewa pesa kununua bidhaa kwa niaba ya Pesara, wewe ni wakala (wakil): nunua bidhaa zilizoorodheshwa tu na umpe Pesara risiti ya msambazaji.',
@@ -59,11 +59,12 @@ const GUIDE_SW: Record<Contract['kind'], string[]> = {
 /** In Kiswahili, a plain explanation of each clause above the binding English text. */
 export function ContractGuide({ kind }: { kind: Contract['kind'] }) {
   const { lang } = useLang();
-  if (lang !== 'sw') return null;
+  const guide = GUIDE_SW[kind];
+  if (lang !== 'sw' || !guide) return null;
   return (
     <Card style={{ backgroundColor: colors.yellowSoft }}>
       <Text style={s.rowTitle}>{kind === 'guarantee' ? 'Udhamini huu unasema nini' : 'Mkataba huu unasema nini'}</Text>
-      {GUIDE_SW[kind].map((line, i) => (
+      {guide.map((line, i) => (
         <View key={i} style={{ flexDirection: 'row', gap: 8 }}>
           <Text style={{ color: colors.ink, fontWeight: '800' }}>{`${i + 1}.`}</Text>
           <Text style={{ flex: 1, color: colors.ink, lineHeight: 21 }}>{line}</Text>
@@ -145,7 +146,7 @@ export function ContractSign({ contract, send, sign, onSigned }: {
       <Card>
         <Pressable onPress={() => setAgree(!agree)} accessibilityRole="checkbox" accessibilityState={{ checked: agree }} style={s.agree}>
           <Ionicons name={agree ? 'checkbox' : 'square-outline'} size={24} color={agree ? colors.green : colors.muted} />
-          <Text style={s.agreeText}>{contract.kind === 'guarantee' ? t('I have read this guarantee and agree to it.') : t('I have read this agreement and agree to buy the stock on these terms.')}</Text>
+          <Text style={s.agreeText}>{contract.kind === 'guarantee' ? t('I have read this guarantee and agree to it.') : contract.kind === 'employment' ? t('I have read this contract and accept the job on these terms.') : t('I have read this agreement and agree to buy the stock on these terms.')}</Text>
         </Pressable>
         <Field label={t('Your full name, as on your ID')} value={name} onChangeText={setName} autoCapitalize="words" />
         {!sent ? (

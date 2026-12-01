@@ -31,10 +31,12 @@ export default function Profile() {
   const [bioMsg, setBioMsg] = useState<string | null>(null);
   const webBio = Platform.OS === 'web';
   const [duka, setDuka] = useState<Duka | null>(null);
+  const [isStaff, setIsStaff] = useState(false);
 
   useFocusEffect(useCallback(() => {
     if (!session) return;
     supabase.from('dukas').select('*').eq('owner_id', session.user.id).maybeSingle().then(({ data }) => setDuka(data as Duka | null));
+    supabase.from('employees').select('id').eq('profile_id', session.user.id).maybeSingle().then(({ data }) => setIsStaff(!!data));
   }, [session]));
 
   function signOut() {
@@ -99,6 +101,7 @@ export default function Profile() {
           <ListItem icon="call-outline" title={t('Call Pesara')} subtitle="0722 210 711" onPress={() => Linking.openURL('tel:+254722210711')} />
           <ListItem icon="globe-outline" title="pesara.ke" onPress={() => Linking.openURL('https://pesara.ke')} />
           {profile?.role === 'member' && <ListItem icon="help-buoy-outline" title={t('Report a problem')} subtitle={t('Payments, your officer, orders or fees')} onPress={() => router.push('/help')} />}
+          {isStaff && <ListItem icon="briefcase-outline" title={t('My work')} subtitle={t('Contract, payslips and targets')} onPress={() => router.push('/work')} />}
           {(profile?.role === 'officer' || profile?.role === 'admin' || profile?.role === 'operations') && (
             <ListItem icon="person-add-outline" title={t('Field officer')} subtitle={t('Register members and see their status')} onPress={() => router.push('/officer')} />
           )}

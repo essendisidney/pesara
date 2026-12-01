@@ -745,6 +745,7 @@ await service(`update express_settings set contracts_required_from = null`);
   let ok = true;
   for (const [en, want] of cases) { const got = await sw(en); if (got !== want) { ok = false; console.log('   SW mismatch:\n   got  ' + got + '\n   want ' + want); } }
   ok ? pass('language: SMS templates translate to Kiswahili') : fail('language: translation');
+  (await sw('Pesara: your payslip for Dec 2026 is ready in the app. Take-home pay KSh 26,194.')) === 'Pesara: hati yako ya mshahara ya Dec 2026 iko tayari kwenye app. Mshahara halisi KSh 26,194.' ? pass('language: payslip SMS in Kiswahili') : fail('payslip sw');
   (await sw('Some other message.')) === 'Some other message.' ? pass('language: unknown SMS left in English') : fail('language passthrough');
   await as(bz, `select set_my_language('sw')`);
   const bzPhone = (await service(`select phone from profiles where id = $1`, [bz])).rows[0].phone;
@@ -758,6 +759,67 @@ await service(`update express_settings set contracts_required_from = null`);
   const nu = await newUser('254799000111');
   (await service(`select language from profiles where id = $1`, [nu])).rows[0].language === 'sw' ? pass('language: new account starts in the officer-chosen language') : fail('profile lang from phone');
   await denied(bz, `select set_phone_language('254799000112', 'sw')`, 'language: members cannot set language by phone', 'Staff only');
+}
+
+// ---------- HR and payroll
+{
+  const calc = async (ksh) => (await one(admin2, `select payroll_calc(${ksh * 100}) r`)).r;
+  // KSh 100,000: NSSF 6,000 (6% of 100,000 < UEL 108,000), SHIF 2,750, AHL 1,500, taxable 89,750
+  // PAYE: 2,400 + 2,083.25 + 30% x 57,416.75 = 21,708.28 -> 21,708, less relief 2,400 = 19,308
+  const a = await calc(100000);
+  Number(a.nssf_minor) === 600000 && Number(a.shif_minor) === 275000 && Number(a.ahl_minor) === 150000 && Number(a.taxable_minor) === 8975000
+    && Number(a.paye_minor) === 1930835 ? pass('payroll: KSh 100,000 matches the KRA worked example (PAYE 19,308.35)') : fail('payroll 100k ' + JSON.stringify(a));
+  // KSh 20,000: NSSF 1,200, SHIF 550, AHL 300, taxable 17,950 -> tax 1,795 < relief, PAYE 0
+  const b = await calc(20000);
+  Number(b.paye_minor) === 0 && Number(b.net_minor) === 1795000 ? pass('payroll: KSh 20,000 pays no PAYE, take-home 17,950') : fail('payroll 20k ' + JSON.stringify(b));
+  const c = await calc(200000);
+  Number(c.nssf_minor) === 648000 ? pass('payroll: NSSF capped at KSh 6,480 above KSh 108,000') : fail('nssf cap ' + c.nssf_minor);
+  (await calc(5000)).shif_minor == 30000 ? pass('payroll: SHIF minimum KSh 300') : fail('shif min');
+
+  const empPhone = '254799111222';
+  const emp = await newUser(empPhone);
+  await service(`update profiles set full_name = 'Wanjiru Kamau', status = 'active' where id = $1`, [emp]);
+  const eid = (await one(admin2, `select save_employee(null, '{"full_name":"Wanjiru Kamau","phone":"${empPhone}","job_title":"Field officer","start_date":"2026-11-16","basic_salary_minor":2000000,"allowance_minor":500000,"national_id":"12345678"}'::jsonb) r`)).r;
+  (await service(`select profile_id from employees where id = $1`, [eid])).rows[0].profile_id === emp ? pass('hr: staff file links to the app account') : fail('hr link');
+  await denied(bz, `select save_employee(null, '{"full_name":"X Y Z","phone":"254799111223","job_title":"Boss","start_date":"2026-12-01"}'::jsonb)`, 'hr: members cannot add staff', 'Admins only');
+  (await as(bz, `select count(*)::int n from employees`)).rows[0].n === 0 ? pass('hr: members cannot see staff files') : fail('hr rls');
+
+  // Contract: prepared by admin, signed only by the employee with an SMS code.
+  const kid = (await one(admin2, `select prepare_employment_contract('${eid}') r`)).r;
+  await denied(admin2, `select send_employment_code('${kid}')`, 'hr: only the employee can sign their contract', 'Only the employee');
+  await as(emp, `select send_employment_code('${kid}')`);
+  await service(`update employment_contracts set code_hash = encode(sha256(convert_to(id::text || ':123456', 'UTF8')), 'hex') where id = $1`, [kid]);
+  await denied(emp, `select sign_employment_contract('${kid}', 'Wanjiru Kamau', '654321')`, 'hr: wrong code refused', 'not right');
+  await as(emp, `select sign_employment_contract('${kid}', 'Wanjiru Kamau', '123456')`);
+  (await service(`select status from employment_contracts where id = $1`, [kid])).rows[0].status === 'signed' ? pass('hr: employee signs the contract with the SMS code') : fail('hr sign');
+  await denied(emp, `update employment_contracts set body = 'x' where id = '${kid}'`, 'hr: signed contract cannot be changed');
+
+  // Payroll for November: joined 16 Nov, so 15 of 30 days -> KSh 10,000 + 2,500.
+  const run = (await one(admin2, `select prepare_payroll('2026-11-01') r`)).r;
+  const slip = (await service(`select * from payslips where run_id = $1 and employee_id = $2`, [run, eid])).rows[0];
+  Number(slip.gross_minor) === 1250000 && slip.days_worked === 15 ? pass('payroll: part month is pro-rated (15 of 30 days)') : fail('prorate ' + JSON.stringify(slip));
+  (await as(emp, `select count(*)::int n from payslips`)).rows[0].n === 0 ? pass('payroll: draft payslips are hidden from staff') : fail('draft hidden');
+  await one(admin2, `select approve_payroll('${run}') r`);
+  (await as(emp, `select count(*)::int n from payslips`)).rows[0].n === 1 ? pass('payroll: approved payslip shows in the employee app') : fail('slip visible');
+  const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coalesce(sum(credit_minor),0)::bigint c from journal_lines`)).rows[0];
+  tb.d === tb.c ? pass('payroll: books still balance after approval') : fail('payroll tb');
+  await one(admin2, `select mark_payroll_paid('${run}', 'staff', 'UL1PAYROLL1') r`);
+  (await service(`select status from payroll_runs where id = $1`, [run])).rows[0].status === 'paid' ? pass('payroll: marked paid') : fail('paid');
+  (await service(`select count(*)::int n from sms_outbox where source_type = 'payslip'`)).rows[0].n >= 1 ? pass('payroll: staff get an SMS when the payslip is ready') : fail('slip sms');
+
+  // Targets and scorecard
+  await one(admin2, `select set_staff_target('${eid}', '2026-12-01', 20, 5000000, 95, 'December push') r`);
+  const sc = (await one(admin2, `select staff_scorecard('2026-12-01') r`)).r;
+  sc.some((x) => x.id === eid && x.target_registrations === 20) ? pass('hr: monthly targets with actuals') : fail('scorecard ' + JSON.stringify(sc));
+  await denied(bz, `select staff_scorecard('2026-12-01')`, 'hr: members cannot see scorecards', 'Staff only');
+
+  // Leaving: access removed, record kept.
+  await service(`insert into officer_phones (phone) values ($1) on conflict do nothing`, [empPhone]);
+  await service(`update profiles set role = 'officer' where id = $1`, [emp]);
+  await one(admin2, `select offboard_employee('${eid}', '2026-12-31', 'Resigned', null) r`);
+  const after = (await service(`select (select role::text from profiles where id = $1) role, (select count(*)::int from officer_phones where phone = $2) op,
+    (select status from employees where id = $3) st`, [emp, empPhone, eid])).rows[0];
+  after.role === 'member' && after.op === 0 && after.st === 'exited' ? pass('hr: leaving removes staff access in one step') : fail('offboard ' + JSON.stringify(after));
 }
 
 // ---------- business health

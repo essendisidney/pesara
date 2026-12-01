@@ -14,9 +14,10 @@ import { supabase } from '@/lib/supabase';
 import { STATUS_LABEL, type StockRequest, type StockStatus } from '@/lib/types';
 import { colors } from '@/theme';
 import { SecurityPanel } from '@/components/security-panel';
+import { StaffPanel } from '@/components/staff-panel';
 
 type Member = { id: string; phone: string; full_name: string | null; submitted_at: string | null };
-type Tab = 'overview' | 'performance' | 'members' | 'stock' | 'payments' | 'officers' | 'complaints' | 'enquiries' | 'security';
+type Tab = 'overview' | 'performance' | 'members' | 'stock' | 'payments' | 'officers' | 'complaints' | 'enquiries' | 'security' | 'staff';
 type Claim = {
   id: string; first_approved_by: string | null; member_id: string; fee_id: string | null; request_id: string | null; amount_minor: number; mpesa_ref: string; submitted_at: string;
   profiles: { full_name: string | null; phone: string } | null;
@@ -207,7 +208,7 @@ export default function Admin() {
           { value: 'officers', label: 'Field officers' },
           { value: 'complaints', label: 'Complaints' },
           { value: 'enquiries', label: 'Enquiries' },
-          ...(finance ? [{ value: 'security' as Tab, label: 'Security' }] : []),
+          ...(finance ? [{ value: 'staff' as Tab, label: 'Staff and pay' }, { value: 'security' as Tab, label: 'Security' }] : []),
         ]}
       />
       {(tab === 'overview' || tab === 'performance') && <DownloadReport />}
@@ -226,6 +227,7 @@ export default function Admin() {
       {tab === 'officers' && <><FacilitationPanel finance={finance} /><Heading>All-time activity</Heading><OfficersPanel /></>}
       {tab === 'enquiries' && <EnquiriesPanel />}
       {tab === 'security' && <SecurityPanel />}
+      {tab === 'staff' && <StaffPanel />}
       {waitlist != null && waitlist > 0 && tab === 'overview' && <Body muted>{waitlist} people joined the old website waitlist.</Body>}
 
       {tab === 'members' && (
