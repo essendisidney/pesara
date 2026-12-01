@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 type Props = {
   value: string;
@@ -40,7 +41,7 @@ export function PinPad({ value, onChange, length = 4, onBiometric }: Props) {
           <Pressable
             key={k}
             accessibilityRole="button"
-            accessibilityLabel={k === 'del' ? 'Delete' : k === 'bio' ? 'Use fingerprint or face' : k}
+            accessibilityLabel={k === 'del' ? tr('Delete') : k === 'bio' ? tr('Use fingerprint or face') : k}
             onPress={() => press(k)}
             style={({ pressed }) => [styles.key, pressed && styles.keyPressed]}>
             {k === 'del' ? (

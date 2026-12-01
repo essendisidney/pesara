@@ -6,7 +6,9 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 
+import { AppearanceProvider, useAppearance } from '@/lib/appearance';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { LanguageProvider } from '@/lib/i18n';
 import { LockProvider, useLock } from '@/lib/lock';
 
 SplashScreen.preventAutoHideAsync();
@@ -52,13 +54,22 @@ function RootNavigator() {
   );
 }
 
+function ThemedStatusBar() {
+  const { mode } = useAppearance();
+  return <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />;
+}
+
 export default function RootLayout() {
   return (
-    <AuthProvider>
-      <LockProvider>
-        <StatusBar style="auto" />
-        <RootNavigator />
-      </LockProvider>
-    </AuthProvider>
+    <AppearanceProvider>
+      <AuthProvider>
+        <LanguageProvider>
+          <LockProvider>
+            <ThemedStatusBar />
+            <RootNavigator />
+          </LockProvider>
+        </LanguageProvider>
+      </AuthProvider>
+    </AppearanceProvider>
   );
 }

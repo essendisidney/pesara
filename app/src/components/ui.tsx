@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fonts, radius, shadow, space } from '@/theme';
 
 import { PullScrollView, RestockLoader } from './refresh';
+import { tr } from '@/lib/i18n';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -37,7 +38,7 @@ export function ScrollScreen({ children, title, back = true, onRefresh }: {
       {(title || back) && (
         <View style={styles.header}>
           {back && (
-            <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} hitSlop={12} style={styles.backBtn}>
+            <Pressable accessibilityRole="button" accessibilityLabel={tr('Back')} onPress={() => router.back()} hitSlop={12} style={styles.backBtn}>
               <Ionicons name="chevron-back" size={22} color={colors.ink} />
             </Pressable>
           )}
@@ -231,7 +232,7 @@ export function Pill({ label, tone = 'neutral' }: { label: string; tone?: 'neutr
   const t = {
     neutral: { bg: colors.fill, fg: colors.ink },
     good: { bg: colors.greenSoft, fg: colors.good },
-    warn: { bg: colors.yellowSoft, fg: '#8A5A00' },
+    warn: { bg: colors.yellowSoft, fg: colors.warnText },
     bad: { bg: colors.dangerSoft, fg: colors.danger },
   }[tone];
   return (

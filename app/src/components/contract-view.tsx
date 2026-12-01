@@ -5,8 +5,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Body, Button, Card, ErrorText, Field, Heading, Pill } from '@/components/ui';
+import { useLang } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 import { colors, fonts, radius, shadow } from '@/theme';
+import { dateLocale } from '@/lib/lang-state';
 
 export type Contract = {
   kind: 'murabaha' | 'guarantee'; status: 'pending' | 'signed' | 'void'; body: string; name: string | null;
@@ -32,6 +34,46 @@ pre{white-space:pre-wrap;font:inherit}.seal{border-top:1px solid #999;margin-top
   setTimeout(() => w.print(), 300);
 }
 
+const GUIDE_SW: Record<Contract['kind'], string[]> = {
+  murabaha: [
+    'Pesara inanunua bidhaa zilizoorodheshwa kutoka kwa msambazaji, kisha inakuuzia. Bidhaa ni mali ya Pesara hadi zikufikie.',
+    'Ukipewa pesa kununua bidhaa kwa niaba ya Pesara, wewe ni wakala (wakil): nunua bidhaa zilizoorodheshwa tu na umpe Pesara risiti ya msambazaji.',
+    'Bei imewekwa siku ya kwanza na haitaongezeka kamwe. Hakuna riba.',
+    'Kabla ya bidhaa kununuliwa unalipa amana (sehemu ya bei), ada ya huduma, na usajili kama ni oda yako ya kwanza.',
+    'Unalipa kila wiki: malipo ya kwanza ni siku 7 baada ya Pesara kulipia bidhaa, kisha kila siku 7. Unaweza kulipa mapema wakati wowote.',
+    'Hakuna faini wala ada ya ziada ukichelewa. Kama huwezi kulipa, mwambie Pesara au afisa wako ili mkubaliane mpango mpya.',
+    'Ada ya kila mwezi ni KSh 200 kwa akaunti, kumbukumbu na SMS. Hakuna ada nyingine.',
+    'Pesara itakutumia vikumbusho kwa SMS na inaweza kumweleza mdhamini wako au mweka hazina wa chama kuhusu malipo yako.',
+    'Mzozo ukitokea, mtaongea kwanza, kisha upatanishi, kisha mahakama za Kenya.',
+    'Kuandika jina lako na kuweka nambari ya SMS ni sahihi yako, sawa na kusaini kwenye karatasi.',
+  ],
+  guarantee: [
+    'Unamdhamini mwanachama aliyetajwa kwa bei ya bidhaa zake.',
+    'Akichelewa kulipa bila kukubaliana mpango mpya na Pesara, Pesara inaweza kukuomba usaidie kulipa kiasi kilichochelewa, hadi bei yote kwa jumla.',
+    'Pesara itakujulisha kwa SMS malipo yakichelewa. Hakuna riba, faini wala ada ya ziada.',
+    'Udhamini huu unaisha bei ikilipwa yote.',
+    'Kuandika jina lako na kuweka nambari ya SMS ni sahihi yako, sawa na kusaini kwenye karatasi.',
+  ],
+};
+
+/** In Kiswahili, a plain explanation of each clause above the binding English text. */
+export function ContractGuide({ kind }: { kind: Contract['kind'] }) {
+  const { lang } = useLang();
+  if (lang !== 'sw') return null;
+  return (
+    <Card style={{ backgroundColor: colors.yellowSoft }}>
+      <Text style={s.rowTitle}>{kind === 'guarantee' ? 'Udhamini huu unasema nini' : 'Mkataba huu unasema nini'}</Text>
+      {GUIDE_SW[kind].map((line, i) => (
+        <View key={i} style={{ flexDirection: 'row', gap: 8 }}>
+          <Text style={{ color: colors.ink, fontWeight: '800' }}>{`${i + 1}.`}</Text>
+          <Text style={{ flex: 1, color: colors.ink, lineHeight: 21 }}>{line}</Text>
+        </View>
+      ))}
+      <Text style={s.small}>Maelezo haya ni ya kukusaidia kuelewa. Mkataba wa Kiingereza ulio hapa chini ndio unaosainiwa na wenye nguvu ya kisheria. Bei, kiasi na tarehe zako ziko ndani yake.</Text>
+    </Card>
+  );
+}
+
 export function ContractPaper({ body }: { body: string }) {
   return (
     <View style={s.paper}>
@@ -54,6 +96,7 @@ export function ContractSign({ contract, send, sign, onSigned }: {
   sign: (name: string, code: string) => Promise<{ error: { message: string } | null }>;
   onSigned: () => void;
 }) {
+  const { t } = useLang();
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
@@ -67,12 +110,12 @@ export function ContractSign({ contract, send, sign, onSigned }: {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={s.sealIcon}><Ionicons name="checkmark-done" size={24} color={colors.yellow} /></View>
           <View style={{ flex: 1 }}>
-            <Text style={s.sealTitle}>Signed</Text>
-            <Text style={s.sealSub}>{`${contract.signed_name} · ${new Date(contract.signed_at!).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' })}`}</Text>
+            <Text style={s.sealTitle}>{t('Signed')}</Text>
+            <Text style={s.sealSub}>{`${contract.signed_name} · ${new Date(contract.signed_at!).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })}`}</Text>
           </View>
         </View>
-        {contract.signature_sha256 && <Text style={s.hash}>{`Seal ${contract.signature_sha256.slice(0, 16)}…`}</Text>}
-        {Platform.OS === 'web' && <Button label="Save or print a copy (PDF)" variant="ghost" icon="print-outline" onPress={() => printContract(contract)} />}
+        {contract.signature_sha256 && <Text style={s.hash}>{t('Seal {hash}…', { hash: contract.signature_sha256.slice(0, 16) })}</Text>}
+        {Platform.OS === 'web' && <Button label={t('Save or print a copy (PDF)')} variant="ghost" icon="print-outline" onPress={() => printContract(contract)} />}
       </Card>
     );
   }
@@ -87,7 +130,7 @@ export function ContractSign({ contract, send, sign, onSigned }: {
   }
   async function doSign() {
     setError(null);
-    if (!agree) return setError('Tick the box to confirm you have read the agreement.');
+    if (!agree) return setError(t('Tick the box to confirm you have read the agreement.'));
     setBusy('sign');
     const { error: e } = await sign(name, code);
     setBusy(null);
@@ -98,28 +141,28 @@ export function ContractSign({ contract, send, sign, onSigned }: {
 
   return (
     <>
-      <Heading>Sign</Heading>
+      <Heading>{t('Sign')}</Heading>
       <Card>
         <Pressable onPress={() => setAgree(!agree)} accessibilityRole="checkbox" accessibilityState={{ checked: agree }} style={s.agree}>
           <Ionicons name={agree ? 'checkbox' : 'square-outline'} size={24} color={agree ? colors.green : colors.muted} />
-          <Text style={s.agreeText}>{contract.kind === 'guarantee' ? 'I have read this guarantee and agree to it.' : 'I have read this agreement and agree to buy the stock on these terms.'}</Text>
+          <Text style={s.agreeText}>{contract.kind === 'guarantee' ? t('I have read this guarantee and agree to it.') : t('I have read this agreement and agree to buy the stock on these terms.')}</Text>
         </Pressable>
-        <Field label="Your full name, as on your ID" value={name} onChangeText={setName} autoCapitalize="words" />
+        <Field label={t('Your full name, as on your ID')} value={name} onChangeText={setName} autoCapitalize="words" />
         {!sent ? (
           <>
-            <Body muted>{`We will send a 6-digit code by SMS to ${contract.phone_hint}.`}</Body>
-            <Button label="Send me the code" icon="chatbubble-ellipses-outline" onPress={sendCode} loading={busy === 'send'} />
+            <Body muted>{t('We will send a 6-digit code by SMS to {phone}.', { phone: contract.phone_hint })}</Body>
+            <Button label={t('Send me the code')} icon="chatbubble-ellipses-outline" onPress={sendCode} loading={busy === 'send'} />
           </>
         ) : (
           <>
-            <Field label={`Code sent to ${contract.phone_hint}`} value={code} onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))}
-              keyboardType="number-pad" placeholder="6 digits" autoComplete="one-time-code" textContentType="oneTimeCode" />
-            <Button label="Sign the agreement" variant="accent" icon="create-outline" onPress={doSign} loading={busy === 'sign'} disabled={code.length !== 6 || name.trim().length < 5} />
-            <Pressable onPress={sendCode} hitSlop={8}><Text style={s.resend}>Didn’t get it? Send a new code</Text></Pressable>
+            <Field label={t('Code sent to {phone}', { phone: contract.phone_hint })} value={code} onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))}
+              keyboardType="number-pad" placeholder={t('6 digits')} autoComplete="one-time-code" textContentType="oneTimeCode" />
+            <Button label={t('Sign the agreement')} variant="accent" icon="create-outline" onPress={doSign} loading={busy === 'sign'} disabled={code.length !== 6 || name.trim().length < 5} />
+            <Pressable onPress={sendCode} hitSlop={8}><Text style={s.resend}>{t('Didn’t get it? Send a new code')}</Text></Pressable>
           </>
         )}
         {error && <ErrorText>{error}</ErrorText>}
-        <Text style={s.small}>Typing your name and entering the code is your electronic signature. It has the same effect as signing on paper.</Text>
+        <Text style={s.small}>{t('Typing your name and entering the code is your electronic signature. It has the same effect as signing on paper.')}</Text>
       </Card>
     </>
   );
@@ -129,6 +172,7 @@ type Row = { id: string; kind: 'murabaha' | 'guarantee'; name: string | null; ph
 
 /** On an order (member, officer or admin): prepares the agreement and guarantees and shows who has signed. */
 export function ContractsCard({ requestId, staff }: { requestId: string; staff?: boolean }) {
+  const { t } = useLang();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
@@ -143,24 +187,24 @@ export function ContractsCard({ requestId, staff }: { requestId: string; staff?:
   const own = rows.find((r) => r.kind === 'murabaha');
   return (
     <>
-      <Heading>Agreement</Heading>
+      <Heading>{t('Agreement')}</Heading>
       <Card>
         {rows.map((r) => (
           <Pressable key={r.id} disabled={r.kind !== 'murabaha'} onPress={() => router.push({ pathname: '/contract/[id]', params: { id: r.id } })}
             style={s.row} accessibilityRole={r.kind === 'murabaha' ? 'button' : undefined}>
             <Ionicons name={r.kind === 'murabaha' ? 'document-text-outline' : 'shield-checkmark-outline'} size={22} color={colors.green} />
             <View style={{ flex: 1 }}>
-              <Text style={s.rowTitle}>{r.kind === 'murabaha' ? 'Stock agreement' : `Guarantee · ${r.name ?? r.phone}`}</Text>
-              <Text style={s.rowSub}>{r.kind === 'murabaha' ? (r.name ?? '') : 'Signs from the SMS link sent to their phone'}</Text>
+              <Text style={s.rowTitle}>{r.kind === 'murabaha' ? t('Stock agreement') : `${t('Guarantee')} · ${r.name ?? r.phone}`}</Text>
+              <Text style={s.rowSub}>{r.kind === 'murabaha' ? (r.name ?? '') : t('Signs from the SMS link sent to their phone')}</Text>
             </View>
-            <Pill label={r.status === 'signed' ? 'Signed' : 'Not signed'} tone={r.status === 'signed' ? 'good' : 'warn'} />
+            <Pill label={r.status === 'signed' ? t('Signed') : t('Not signed')} tone={r.status === 'signed' ? 'good' : 'warn'} />
           </Pressable>
         ))}
         {own && own.status !== 'signed' && (
-          <Button label={staff ? 'Open the agreement on the member’s phone' : 'Read and sign'} icon="create-outline"
+          <Button label={staff ? t('Open the agreement on the member’s phone') : t('Read and sign')} icon="create-outline"
             onPress={() => router.push({ pathname: '/contract/[id]', params: { id: own.id } })} />
         )}
-        {staff && own && own.status !== 'signed' && <Body muted>The wholesaler can’t be paid until the member signs.</Body>}
+        {staff && own && own.status !== 'signed' && <Body muted>{t('The wholesaler can’t be paid until the member signs.')}</Body>}
       </Card>
     </>
   );

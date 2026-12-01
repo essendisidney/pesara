@@ -5,17 +5,19 @@ import { View } from 'react-native';
 import { Body, Button, ErrorText, Field, ScrollScreen, Title } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { formatKenyanPhone } from '@/lib/phone';
+import { useT } from '@/lib/i18n';
 
 export default function Verify() {
   const { phone } = useLocalSearchParams<{ phone: string }>();
   const { verifyCode, sendCode } = useAuth();
+  const t = useT();
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [resent, setResent] = useState(false);
 
   async function submit(value = code) {
-    if (!/^\d{6}$/.test(value)) return setError('Enter the 6-digit code.');
+    if (!/^\d{6}$/.test(value)) return setError(t('Enter the 6-digit code.'));
     setError(null);
     setLoading(true);
     const err = await verifyCode(phone, value);
@@ -33,11 +35,11 @@ export default function Verify() {
   return (
     <ScrollScreen>
       <View style={{ gap: 8, marginBottom: 8 }}>
-        <Title>Enter the code</Title>
-        <Body muted>We sent it to {formatKenyanPhone(phone)}.</Body>
+        <Title>{t('Enter the code')}</Title>
+        <Body muted>{t('We sent it to {phone}.', { phone: formatKenyanPhone(phone) })}</Body>
       </View>
       <Field
-        label="6-digit code"
+        label={t('6-digit code')}
         value={code}
         onChangeText={(v) => {
           setCode(v);
@@ -50,8 +52,8 @@ export default function Verify() {
         autoFocus
       />
       {error && <ErrorText>{error}</ErrorText>}
-      <Button label="Verify" onPress={() => submit()} loading={loading} />
-      <Button label={resent ? 'Code sent again' : 'Resend code'} onPress={resend} variant="ghost" disabled={resent} />
+      <Button label={t('Verify')} onPress={() => submit()} loading={loading} />
+      <Button label={resent ? t('Code sent again') : t('Resend code')} onPress={resend} variant="ghost" disabled={resent} />
     </ScrollScreen>
   );
 }

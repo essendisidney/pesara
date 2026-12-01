@@ -5,6 +5,7 @@ import { Body, Card, Heading, Loading, Pill, Row, ScrollScreen } from '@/compone
 import { GROUP_BOOK_MINOR, MAINTENANCE_MINOR, PASSBOOK_MINOR, REGISTRATION_MINOR } from '@/lib/joining-fees';
 import { formatKsh } from '@/lib/money';
 import { offerNumbers } from '@/lib/offer';
+import { tr, useT } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 
 type Band = { min_minor: number; max_minor: number; fee_minor: number };
@@ -18,8 +19,8 @@ const EXAMPLE_STOCK = 2000000; // KSh 20,000 of stock
 const pct = (bps: number) => `${bps / 100}%`;
 
 function bandLabel(b: Band) {
-  if (b.min_minor <= 100) return `Up to ${formatKsh(b.max_minor)}`;
-  if (b.max_minor >= 100000000) return `${formatKsh(b.min_minor)} and above`;
+  if (b.min_minor <= 100) return tr('Up to {amount}', { amount: formatKsh(b.max_minor) });
+  if (b.max_minor >= 100000000) return tr('{amount} and above', { amount: formatKsh(b.min_minor) });
   return `${formatKsh(b.min_minor)} – ${formatKsh(b.max_minor)}`;
 }
 
@@ -28,6 +29,7 @@ function feeFor(bands: Band[], amount: number) {
 }
 
 export default function FeeGuide() {
+  const t = useT();
   const [bands, setBands] = useState<Band[] | null>(null);
   const [plans, setPlans] = useState<Plan[] | null>(null);
 
@@ -47,89 +49,89 @@ export default function FeeGuide() {
   const exFee = ex && bands ? feeFor(bands, ex.financed) : null;
 
   return (
-    <ScrollScreen title="Fee guide">
-      <Body muted>What each member pays and how to explain it. These amounts come from the same place the app charges from.</Body>
+    <ScrollScreen title={t('Fee guide')}>
+      <Body muted>{t('What each member pays and how to explain it. These amounts come from the same place the app charges from.')}</Body>
 
-      <Heading>1. Joining</Heading>
+      <Heading>{t('1. Joining')}</Heading>
       <Card>
-        <Row label="Registration (every member, once)" value={formatKsh(REGISTRATION_MINOR)} strong />
-        <Row label="Passbook (only if they want one)" value={formatKsh(PASSBOOK_MINOR)} />
-        <Row label="Group Book (chamas only)" value={formatKsh(GROUP_BOOK_MINOR)} />
-        <Row label="Maintenance, every month (each chama member too)" value={formatKsh(MAINTENANCE_MINOR)} />
-        <Body muted>Registration, Passbook and Group Book are paid once when they join and are not refundable. Maintenance is KSh 200 every month from the month they joined. Unpaid months add up, with no penalty. Staff do not pay it. Savings are separate and stay the member's.</Body>
+        <Row label={t('Registration (every member, once)')} value={formatKsh(REGISTRATION_MINOR)} strong />
+        <Row label={t('Passbook (only if they want one)')} value={formatKsh(PASSBOOK_MINOR)} />
+        <Row label={t('Group Book (chamas only)')} value={formatKsh(GROUP_BOOK_MINOR)} />
+        <Row label={t('Maintenance, every month (each chama member too)')} value={formatKsh(MAINTENANCE_MINOR)} />
+        <Body muted>{t('Registration, Passbook and Group Book are paid once when they join and are not refundable. Maintenance is KSh 200 every month from the month they joined. Unpaid months add up, with no penalty. Staff do not pay it. Savings are separate and stay the member’s.')}</Body>
       </Card>
 
-      <Heading>2. Duka Stock (Murabaha)</Heading>
+      <Heading>{t('2. Duka Stock (Murabaha)')}</Heading>
       <Card>
-        <Body>Pesara buys the stock from the wholesaler and sells it to the member at a fixed price, paid weekly. The price is set on day one and never goes up, even if they pay late. There are no penalties.</Body>
+        <Body>{t('Pesara buys the stock from the wholesaler and sells it to the member at a fixed price, paid weekly. The price is set on day one and never goes up, even if they pay late. There are no penalties.')}</Body>
         {!plans ? <Loading /> : murabaha.map((p) => (
-          <Row key={p.code} label={`${p.weeks * 7} days · ${p.weeks} weekly payments`} value={`${pct(p.markup_bps)} markup`} />
+          <Row key={p.code} label={t('{days} days · {n} weekly payments', { days: p.weeks * 7, n: p.weeks })} value={t('{pct} markup', { pct: pct(p.markup_bps) })} />
         ))}
-        {example && <Body muted>{`The member pays a ${pct(example.deposit_bps)} deposit first. The markup is on the amount Pesara pays after the deposit.`}</Body>}
+        {example && <Body muted>{t('The member pays a {pct} deposit first. The markup is on the amount Pesara pays after the deposit.', { pct: pct(example.deposit_bps) })}</Body>}
       </Card>
 
-      <Heading>3. Processing fee</Heading>
+      <Heading>{t('3. Processing fee')}</Heading>
       <Card>
-        <Body>Pays for the work: CRB check, paperwork, your visit and the system. It is paid upfront with the deposit, before Pesara pays the wholesaler. It is never taken out of the stock.</Body>
+        <Body>{t('Pays for the work: CRB check, paperwork, your visit and the system. It is paid upfront with the deposit, before Pesara pays the wholesaler. It is never taken out of the stock.')}</Body>
         {!bands ? <Loading /> : bands.map((b) => (
           <Row key={b.min_minor} label={bandLabel(b)} value={formatKsh(b.fee_minor)} />
         ))}
-        <Body muted>Based on the amount Pesara pays (stock value minus deposit).</Body>
+        <Body muted>{t('Based on the amount Pesara pays (stock value minus deposit).')}</Body>
       </Card>
 
       {qard.length > 0 && (
         <>
-          <Heading>4. Qard Hassan</Heading>
+          <Heading>{t('4. Qard Hassan')}</Heading>
           <Card>
             {qard.map((p) => (
               <View key={p.code}>
-                <Row label={`${p.weeks} weekly payments`} value="No markup" />
-                {p.product?.flat_fee_minor ? <Row label="One flat fee, any amount" value={formatKsh(p.product.flat_fee_minor)} /> : null}
+                <Row label={t('{n} weekly payments', { n: p.weeks })} value={t('No markup')} />
+                {p.product?.flat_fee_minor ? <Row label={t('One flat fee, any amount')} value={formatKsh(p.product.flat_fee_minor)} /> : null}
               </View>
             ))}
-            <Body muted>Only for members who have saved for 3 months. Up to 5 times their savings.</Body>
+            <Body muted>{t('Only for members who have saved for 3 months. Up to 5 times their savings.')}</Body>
           </Card>
         </>
       )}
 
       {example && ex && (
         <>
-          <Heading>{`Example: ${formatKsh(EXAMPLE_STOCK)} of stock, ${example.weeks * 7} days`}</Heading>
+          <Heading>{t('Example: {amount} of stock, {days} days', { amount: formatKsh(EXAMPLE_STOCK), days: example.weeks * 7 })}</Heading>
           <Card>
-            <Row label="Stock value" value={formatKsh(ex.cost)} />
-            <Row label={`Deposit (${pct(example.deposit_bps)})`} value={formatKsh(ex.deposit)} />
-            <Row label="Pesara pays the rest" value={formatKsh(ex.financed)} />
-            <Row label={`Markup (${pct(example.markup_bps)})`} value={formatKsh(ex.markup)} />
-            {exFee != null && <Row label="Processing fee" value={formatKsh(exFee)} />}
-            {exFee != null && <Row label="Pay today (deposit + processing fee)" value={formatKsh(ex.deposit + exFee)} strong />}
-            <Row label="Then pay back" value={formatKsh(ex.owed)} strong />
-            <Row label={`${example.weeks} weekly payments of about`} value={formatKsh(ex.weekly)} />
+            <Row label={t('Stock value')} value={formatKsh(ex.cost)} />
+            <Row label={t('Deposit ({pct})', { pct: pct(example.deposit_bps) })} value={formatKsh(ex.deposit)} />
+            <Row label={t('Pesara pays the rest')} value={formatKsh(ex.financed)} />
+            <Row label={t('Markup ({pct})', { pct: pct(example.markup_bps) })} value={formatKsh(ex.markup)} />
+            {exFee != null && <Row label={t('Processing fee')} value={formatKsh(exFee)} />}
+            {exFee != null && <Row label={t('Pay today (deposit + processing fee)')} value={formatKsh(ex.deposit + exFee)} strong />}
+            <Row label={t('Then pay back')} value={formatKsh(ex.owed)} strong />
+            <Row label={t('{n} weekly payments of about', { n: example.weeks })} value={formatKsh(ex.weekly)} />
           </Card>
         </>
       )}
 
-      <Heading>Duka Stock Express</Heading>
+      <Heading>{t('Duka Stock Express')}</Heading>
       <Card>
-        <Body>Members with no overdue payments can order on the spot. The limit is 5 times her chama savings (the treasurer confirms the figure and gets an SMS) or, with no chama, half of one month's business takings checked on her M-Pesa statement, till or with her wholesaler, plus a personal guarantor. Either way it is capped by her record: KSh 5,000 on a first order, KSh 15,000 after one order paid off, KSh 30,000 after two, KSh 50,000 after four.</Body>
-        <Body>On her first Express order, if she has not paid the KSh 600 registration, it is added to the upfront payment: deposit + processing fee + KSh 600, in one M-Pesa. Example for KSh 15,000 of stock: 2,250 + 1,000 + 600 = KSh 3,850. Never add it to the weekly payments.</Body>
-        <Body muted>A member cannot start a new order while a weekly payment is overdue, or if maintenance is unpaid after the 5th of the month. Nothing extra is charged.</Body>
-        <Body muted>Pesara does not take or hold savings. Never collect savings: members keep them with their chama or a bank. The deposit is her first payment for the stock and is not returned.</Body>
-        <Row label="Pay to" value="Paybill 522522, Account 1358798931" strong />
+        <Body>{t('Members with no overdue payments can order on the spot. The limit is 5 times her chama savings (the treasurer confirms the figure and gets an SMS) or, with no chama, half of one month’s business takings checked on her M-Pesa statement, till or with her wholesaler, plus a personal guarantor. Either way it is capped by her record: KSh 5,000 on a first order, KSh 15,000 after one order paid off, KSh 30,000 after two, KSh 50,000 after four.')}</Body>
+        <Body>{t('On her first Express order, if she has not paid the KSh 600 registration, it is added to the upfront payment: deposit + processing fee + KSh 600, in one M-Pesa. Example for KSh 15,000 of stock: 2,250 + 1,000 + 600 = KSh 3,850. Never add it to the weekly payments.')}</Body>
+        <Body muted>{t('A member cannot start a new order while a weekly payment is overdue, or if maintenance is unpaid after the 5th of the month. Nothing extra is charged.')}</Body>
+        <Body muted>{t('Pesara does not take or hold savings. Never collect savings: members keep them with their chama or a bank. The deposit is her first payment for the stock and is not returned.')}</Body>
+        <Row label={t('Pay to')} value={t('Paybill 522522, Account 1358798931')} strong />
       </Card>
 
-      <Heading>How to talk about it</Heading>
+      <Heading>{t('How to talk about it')}</Heading>
       <Card>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          <Pill label="Say: buy and sell" tone="good" />
-          <Pill label="Say: fixed price" tone="good" />
-          <Pill label="Say: stock for your duka" tone="good" />
+          <Pill label={t('Say: buy and sell')} tone="good" />
+          <Pill label={t('Say: fixed price')} tone="good" />
+          <Pill label={t('Say: stock for your duka')} tone="good" />
         </View>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
-          <Pill label="Never: loan" tone="bad" />
-          <Pill label="Never: borrow" tone="bad" />
-          <Pill label="Never: interest" tone="bad" />
+          <Pill label={t('Never: loan')} tone="bad" />
+          <Pill label={t('Never: borrow')} tone="bad" />
+          <Pill label={t('Never: interest')} tone="bad" />
         </View>
-        <Body muted>Pesara does not lend money. It buys goods and sells them on a fixed price. All money goes to the Pesara KCB account, never to your own number.</Body>
+        <Body muted>{t('Pesara does not lend money. It buys goods and sells them on a fixed price. All money goes to the Pesara KCB account, never to your own number.')}</Body>
       </Card>
     </ScrollScreen>
   );

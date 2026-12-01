@@ -1,30 +1,33 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 
-import { ContractPaper, ContractSign, type Contract } from '@/components/contract-view';
+import { ContractGuide, ContractPaper, ContractSign, type Contract } from '@/components/contract-view';
 import { Body, Loading, ScrollScreen } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
+import { useT } from '@/lib/i18n';
 
 // The member reads and signs her stock agreement. Officers can open it on the member's phone.
 export default function ContractScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const t = useT();
   const [c, setC] = useState<Contract | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
     const { data, error: e } = await supabase.from('contracts')
       .select('kind, status, body, signer_name, signer_phone, signed_at, signed_name, body_sha256, signature_sha256').eq('id', id).single();
-    if (e || !data) return setError('This agreement could not be opened.');
+    if (e || !data) return setError(t('This agreement could not be opened.'));
     const d = data as { kind: Contract['kind']; status: Contract['status']; body: string; signer_name: string | null; signer_phone: string;
       signed_at: string | null; signed_name: string | null; body_sha256: string; signature_sha256: string | null };
     setC({ kind: d.kind, status: d.status, body: d.body, name: d.signer_name, phone_hint: `07••••${d.signer_phone.slice(-3)}`,
       signed_at: d.signed_at, signed_name: d.signed_name, body_sha256: d.body_sha256, signature_sha256: d.signature_sha256 });
-  }, [id]);
+  }, [id, t]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  if (error) return <ScrollScreen title="Agreement"><Body muted>{error}</Body></ScrollScreen>;
-  if (!c) return <ScrollScreen title="Agreement"><Loading /></ScrollScreen>;
+  if (error) return <ScrollScreen title={t('Agreement')}><Body muted>{error}</Body></ScrollScreen>;
+  if (!c) return <ScrollScreen title={t('Agreement')}><Loading /></ScrollScreen>;
   return (
-    <ScrollScreen title={c.kind === 'guarantee' ? 'Guarantee' : 'Stock agreement'}>
+    <ScrollScreen title={c.kind === 'guarantee' ? t('Guarantee') : t('Stock agreement')}>
+      <ContractGuide kind={c.kind} />
       <ContractPaper body={c.body} />
       <ContractSign contract={c}
         send={async () => (await supabase.rpc('send_contract_code', { p_contract: id }))}

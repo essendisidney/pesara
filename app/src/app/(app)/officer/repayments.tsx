@@ -9,6 +9,7 @@ import { formatDate, formatKsh } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
 import { colors, fonts, radius } from '@/theme';
+import { useT } from '@/lib/i18n';
 
 type Line = {
   request_id: string; ref: string; member_id: string; member_name: string | null; member_phone: string; officer_name: string | null;
@@ -22,7 +23,7 @@ const PAY_TO = 'Paybill 522522, Account 1358798931';
 
 const BUCKET: Record<Bucket, { label: string; tone: string; soft: string; icon: IconName }> = {
   late: { label: 'Late', tone: colors.danger, soft: colors.dangerSoft, icon: 'alert-circle' },
-  today: { label: 'Due today', tone: '#8A5A00', soft: colors.yellowSoft, icon: 'time' },
+  today: { label: 'Due today', tone: colors.warnText, soft: colors.yellowSoft, icon: 'time' },
   week: { label: 'This week', tone: colors.green, soft: colors.greenSoft, icon: 'calendar' },
   later: { label: 'Later', tone: colors.muted, soft: colors.fill, icon: 'calendar-outline' },
 };
@@ -30,12 +31,13 @@ const BUCKET: Record<Bucket, { label: string; tone: string; soft: string; icon: 
 // Who is late, who is due today, this week and later. Officers see their own members; staff see everyone.
 // Members also get SMS reminders automatically: the day before, on the day, and when late. Never a charge.
 export default function Repayments() {
+  const t = useT();
   const [rows, setRows] = useState<Line[] | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
   const load = useCallback(() => supabase.rpc('repayment_watchlist').then(({ data }) => setRows((data as Line[]) ?? [])), []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  if (!rows) return <ScrollScreen title="Due and late"><Loading /></ScrollScreen>;
+  if (!rows) return <ScrollScreen title={t('Due and late')}><Loading /></ScrollScreen>;
   const today = iso(new Date());
   const week = iso(new Date(Date.now() + 7 * 86400000));
   const bucket = (r: Line): Bucket =>
@@ -53,23 +55,25 @@ export default function Repayments() {
     const b = bucket(r);
     const name = (r.member_name ?? '').split(' ')[0] || 'Habari';
     const msg = b === 'late'
-      ? `Habari ${name}, your Pesara payment of ${formatKsh(r.overdue_minor)} (${r.ref}) was due ${r.days_late} day${r.days_late === 1 ? '' : 's'} ago. There is no extra charge. Please pay to ${PAY_TO}, or call me if you need a new plan.`
-      : `Habari ${name}, a reminder that your Pesara payment of ${formatKsh(r.next_due_minor)} (${r.ref}) is due ${b === 'today' ? 'today' : `on ${formatDate(r.next_due_date)}`}. Pay to ${PAY_TO}. Asante.`;
+      ? t('Habari {name}, your Pesara payment of {amount} ({ref}) was due {n} day(s) ago. There is no extra charge. Please pay to {to}, or call me if you need a new plan.', { name, amount: formatKsh(r.overdue_minor), ref: r.ref, n: r.days_late, to: PAY_TO })
+      : b === 'today'
+        ? t('Habari {name}, a reminder that your Pesara payment of {amount} ({ref}) is due today. Pay to {to}. Asante.', { name, amount: formatKsh(r.next_due_minor), ref: r.ref, to: PAY_TO })
+        : t('Habari {name}, a reminder that your Pesara payment of {amount} ({ref}) is due on {date}. Pay to {to}. Asante.', { name, amount: formatKsh(r.next_due_minor), ref: r.ref, date: formatDate(r.next_due_date), to: PAY_TO });
     Linking.openURL(`https://wa.me/${r.member_phone}?text=${encodeURIComponent(msg)}`);
   }
 
   return (
-    <ScrollScreen title="Due and late" onRefresh={load}>
-      <LinearGradient colors={['#11504A', colors.green, colors.greenDeep]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
+    <ScrollScreen title={t('Due and late')} onRefresh={load}>
+      <LinearGradient colors={['#11504A', '#0C3D38', '#072B27']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
         <View pointerEvents="none" style={s.ring} />
-        <Text style={s.heroLabel}>Still owed on open orders</Text>
+        <Text style={s.heroLabel}>{t('Still owed on open orders')}</Text>
         <Text style={s.heroAmount} numberOfLines={1} adjustsFontSizeToFit>{formatKsh(owed)}</Text>
-        <Text style={s.heroSub}>{`${rows.length} order${rows.length === 1 ? '' : 's'} being repaid`}</Text>
+        <Text style={s.heroSub}>{rows.length === 1 ? t('1 order being repaid') : t('{n} orders being repaid', { n: rows.length })}</Text>
         <View style={s.heroStats}>
           {(['late', 'today', 'week'] as Bucket[]).map((b) => (
             <Pressable key={b} onPress={() => setFilter(filter === b ? 'all' : b)} style={[s.heroStat, filter === b && s.heroStatOn]} accessibilityRole="button">
               <Text style={[s.heroStatNum, b === 'late' && of(b).length > 0 && { color: '#FFB4AB' }]}>{of(b).length}</Text>
-              <Text style={s.heroStatLabel}>{BUCKET[b].label}</Text>
+              <Text style={s.heroStatLabel}>{t(BUCKET[b].label)}</Text>
               <Text style={s.heroStatAmt}>{formatKsh(total(of(b)))}</Text>
             </Pressable>
           ))}
@@ -82,19 +86,19 @@ export default function Repayments() {
           const on = filter === f;
           return (
             <Pressable key={f} onPress={() => setFilter(f)} style={[s.filter, on && s.filterOn]} accessibilityRole="tab" accessibilityState={{ selected: on }}>
-              <Text style={[s.filterText, on && { color: '#fff' }]}>{f === 'all' ? 'All' : BUCKET[f].label}</Text>
+              <Text style={[s.filterText, on && { color: '#fff' }]}>{f === 'all' ? t('All') : t(BUCKET[f].label)}</Text>
               <View style={[s.count, on && { backgroundColor: colors.yellow }]}><Text style={s.countText}>{n}</Text></View>
             </Pressable>
           );
         })}
       </ScrollView>
 
-      {rows.length === 0 && <Empty icon="checkmark-done-outline" title="No open orders" body="When members have Duka Stock to pay back, they show here." />}
-      {rows.length > 0 && shown.length === 0 && <Body muted>{`Nobody in "${BUCKET[filter as Bucket].label}" right now.`}</Body>}
+      {rows.length === 0 && <Empty icon="checkmark-done-outline" title={t('No open orders')} body={t('When members have Duka Stock to pay back, they show here.')} />}
+      {rows.length > 0 && shown.length === 0 && <Body muted>{t('Nobody in “{bucket}” right now.', { bucket: t(BUCKET[filter as Bucket].label) })}</Body>}
 
       {shown.map((r) => {
         const b = bucket(r);
-        const t = BUCKET[b];
+        const tone = BUCKET[b];
         return (
           <Card key={r.request_id}>
             <View style={s.top}>
@@ -105,24 +109,24 @@ export default function Repayments() {
               </View>
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={[s.amt, { color: b === 'late' ? colors.danger : colors.ink }]}>{formatKsh(amount(r))}</Text>
-                <Text style={s.meta}>{`of ${formatKsh(r.owed_minor)} left`}</Text>
+                <Text style={s.meta}>{t('of {amount} left', { amount: formatKsh(r.owed_minor) })}</Text>
               </View>
             </View>
-            <View style={[s.status, { backgroundColor: t.soft }]}>
-              <Ionicons name={t.icon} size={16} color={t.tone} />
-              <Text style={[s.statusText, { color: t.tone }]}>
-                {b === 'late' ? `Late ${r.days_late} day${r.days_late === 1 ? '' : 's'}` : b === 'today' ? 'Due today' : `Due ${formatDate(r.next_due_date)}`}
+            <View style={[s.status, { backgroundColor: tone.soft }]}>
+              <Ionicons name={tone.icon} size={16} color={tone.tone} />
+              <Text style={[s.statusText, { color: tone.tone }]}>
+                {b === 'late' ? t('Late {n} day(s)', { n: r.days_late }) : b === 'today' ? t('Due today') : t('Due {date}', { date: formatDate(r.next_due_date) })}
               </Text>
             </View>
             <View style={s.actions}>
-              <Action icon="call" label="Call" onPress={() => Linking.openURL(`tel:+${r.member_phone}`)} />
-              <Action icon="logo-whatsapp" label="Remind" onPress={() => remind(r)} />
-              <Action icon="cash" label="Record pay" onPress={() => router.push({ pathname: '/officer/express', params: { phone: r.member_phone } })} primary />
+              <Action icon="call" label={t('Call')} onPress={() => Linking.openURL(`tel:+${r.member_phone}`)} />
+              <Action icon="logo-whatsapp" label={t('Remind')} onPress={() => remind(r)} />
+              <Action icon="cash" label={t('Record pay')} onPress={() => router.push({ pathname: '/officer/express', params: { phone: r.member_phone } })} primary />
             </View>
           </Card>
         );
       })}
-      {rows.length > 0 && <Body muted>Members also get an SMS the day before, on the day and when late. Nothing extra is ever charged.</Body>}
+      {rows.length > 0 && <Body muted>{t('Members also get an SMS the day before, on the day and when late. Nothing extra is ever charged.')}</Body>}
     </ScrollScreen>
   );
 }

@@ -9,6 +9,7 @@ import { formatDate, formatKsh, shillingsToMinor } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
+import { useT } from '@/lib/i18n';
 
 const REGISTRATION = REGISTRATION_MINOR;
 const PASSBOOK = PASSBOOK_MINOR;
@@ -35,6 +36,7 @@ const keyOf = (p: { member_id: string | null; phone: string }) => p.member_id ??
 
 // A field officer sends one M-Pesa payment for several members and says who paid what.
 export default function Collect() {
+  const t = useT();
   const [people, setPeople] = useState<Person[] | null>(null);
   const [history, setHistory] = useState<Remittance[]>([]);
   const [picks, setPicks] = useState<Record<string, Pick>>({});
@@ -73,26 +75,26 @@ export default function Collect() {
       const months = /^\d{1,2}$/.test(x.months.trim()) ? Number(x.months) : 0;
       return { ...who, registration: x.registration, passbook: x.passbook, maintenance_months: months };
     });
-    if (lines.length === 0) return setError('Tick what each member paid.');
+    if (lines.length === 0) return setError(t('Tick what each member paid.'));
     const pays = payments.map((x) => ({ mpesa_ref: x.ref.replace(/\s/g, '').toUpperCase(), amount_minor: shillingsToMinor(x.amount || '0') ?? 0, paid_to: x.paid_to }));
-    if (pays.some((x) => !/^[A-Z0-9]{10}$/.test(x.mpesa_ref))) return setError('Each M-Pesa code has 10 letters and numbers, e.g. UKU754JAHB.');
-    if (pays.some((x) => x.amount_minor <= 0)) return setError('Enter the amount of each M-Pesa payment.');
-    if (sentMinor !== total) return setError(`The members add up to ${formatKsh(total)} but the payments add up to ${formatKsh(sentMinor)}. Check who paid what.`);
+    if (pays.some((x) => !/^[A-Z0-9]{10}$/.test(x.mpesa_ref))) return setError(t('Each M-Pesa code has 10 letters and numbers, e.g. UKU754JAHB.'));
+    if (pays.some((x) => x.amount_minor <= 0)) return setError(t('Enter the amount of each M-Pesa payment.'));
+    if (sentMinor !== total) return setError(t('The members add up to {a} but the payments add up to {b}. Check who paid what.', { a: formatKsh(total), b: formatKsh(sentMinor) }));
     setBusy(true);
     const { error: e } = await supabase.rpc('submit_collection', { p_payments: pays, p_lines: lines });
     setBusy(false);
     if (e) return setError(friendlyError(e));
-    setDone(`Sent for checking: ${formatKsh(sentMinor)} for ${lines.length} member${lines.length > 1 ? 's' : ''}.`);
+    setDone(t('Sent for checking: {amount} for {n} member(s).', { amount: formatKsh(sentMinor), n: lines.length }));
     setPicks({}); setPayments([{ ...EMPTY_PAYMENT }]);
     load();
   }
 
-  if (!people) return <ScrollScreen title="Send collections"><Loading /></ScrollScreen>;
+  if (!people) return <ScrollScreen title={t('Send collections')}><Loading /></ScrollScreen>;
 
   return (
-    <ScrollScreen title="Send collections" onRefresh={load}>
-      <Body muted>Send the money you collected to Pesara's KCB account (Paybill 522522, Account 1358798931), ideally in one M-Pesa payment. Then tick what each member paid and enter the M-Pesa code. Pesara does not take savings: members keep them with their chama. If the money went in several payments, add each one.</Body>
-      {people.length === 0 && <Body muted>Register members first with Register a member. Only people you registered appear here.</Body>}
+    <ScrollScreen title={t('Send collections')} onRefresh={load}>
+      <Body muted>{t('Send the money you collected to Pesara’s KCB account (Paybill 522522, Account 1358798931), ideally in one M-Pesa payment. Then tick what each member paid and enter the M-Pesa code. Pesara does not take savings: members keep them with their chama. If the money went in several payments, add each one.')}</Body>
+      {people.length === 0 && <Body muted>{t('Register members first with Register a member. Only people you registered appear here.')}</Body>}
       {people.map((p) => {
         const k = keyOf(p);
         const x = pick(k);
@@ -103,47 +105,47 @@ export default function Collect() {
               <Text style={{ fontWeight: '800', color: colors.ink }}>{p.full_name ?? formatKenyanPhone(p.phone)}</Text>
               {lineTotal(k) > 0 && <Text style={{ fontWeight: '800', color: colors.green }}>{formatKsh(lineTotal(k))}</Text>}
             </View>
-            <Tick on={x.registration} label={p.starter_pack === 'checking' ? 'Registration (being checked)' : regDone ? 'Registration (already paid)' : 'Registration KSh 600'} disabled={regDone}
+            <Tick on={x.registration} label={p.starter_pack === 'checking' ? t('Registration (being checked)') : regDone ? t('Registration (already paid)') : t('Registration KSh 600')} disabled={regDone}
               onPress={() => setPick(k, { registration: !x.registration })} />
-            <Tick on={x.passbook} label={p.has_passbook ? 'Passbook (already has one)' : 'Passbook KSh 100'} disabled={p.has_passbook}
+            <Tick on={x.passbook} label={p.has_passbook ? t('Passbook (already has one)') : t('Passbook KSh 100')} disabled={p.has_passbook}
               onPress={() => setPick(k, { passbook: !x.passbook })} />
-            <Field label={`Maintenance: months paid (KSh 200 each)${p.maintenance_due_months > 0 ? ` · ${p.maintenance_due_months} due` : ''}`} value={x.months}
-              onChangeText={(v) => setPick(k, { months: v })} keyboardType="number-pad" placeholder={p.maintenance_due_months > 0 ? String(p.maintenance_due_months) : 'e.g. 1'} />
+            <Field label={`${t('Maintenance: months paid (KSh 200 each)')}${p.maintenance_due_months > 0 ? ` · ${t('{n} due', { n: p.maintenance_due_months })}` : ''}`} value={x.months}
+              onChangeText={(v) => setPick(k, { months: v })} keyboardType="number-pad" placeholder={p.maintenance_due_months > 0 ? String(p.maintenance_due_months) : t('e.g. 1')} />
           </Card>
         );
       })}
       {people.length > 0 && (
         <Card style={{ backgroundColor: colors.greenSoft }}>
-          <Heading>{`Total collected: ${formatKsh(total)}`}</Heading>
+          <Heading>{t('Total collected: {amount}', { amount: formatKsh(total) })}</Heading>
           {payments.map((x, i) => (
             <View key={i} style={{ gap: 10, paddingTop: i ? 12 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>
-              <Field label={payments.length > 1 ? `Payment ${i + 1}: M-Pesa code` : 'M-Pesa code'} value={x.ref} onChangeText={(v) => setPayment(i, { ref: v })}
-                autoCapitalize="characters" placeholder="e.g. UKU754JAHB" maxLength={12} />
-              <Field label="Amount (KSh)" value={x.amount} onChangeText={(v) => setPayment(i, { amount: v })} keyboardType="number-pad" />
-              <Segmented<'kcb' | 'gab'> label="Paid to" value={x.paid_to} onChange={(v) => setPayment(i, { paid_to: v })}
-                options={[{ value: 'kcb', label: 'Pesara KCB' }, { value: 'gab', label: 'Old GAB account' }]} />
+              <Field label={payments.length > 1 ? t('Payment {n}: M-Pesa code', { n: i + 1 }) : t('M-Pesa code')} value={x.ref} onChangeText={(v) => setPayment(i, { ref: v })}
+                autoCapitalize="characters" placeholder={t('e.g. UKU754JAHB')} maxLength={12} />
+              <Field label={t('Amount (KSh)')} value={x.amount} onChangeText={(v) => setPayment(i, { amount: v })} keyboardType="number-pad" />
+              <Segmented<'kcb' | 'gab'> label={t('Paid to')} value={x.paid_to} onChange={(v) => setPayment(i, { paid_to: v })}
+                options={[{ value: 'kcb', label: t('Pesara KCB') }, { value: 'gab', label: t('Old GAB account') }]} />
               {payments.length > 1 && (
-                <Button label="Remove this payment" variant="ghost" onPress={() => setPayments((all) => all.filter((_, j) => j !== i))} />
+                <Button label={t('Remove this payment')} variant="ghost" onPress={() => setPayments((all) => all.filter((_, j) => j !== i))} />
               )}
             </View>
           ))}
-          <Button label="Add another M-Pesa payment" variant="ghost" icon="add" onPress={() => setPayments((all) => [...all, { ...EMPTY_PAYMENT }])} />
+          <Button label={t('Add another M-Pesa payment')} variant="ghost" icon="add" onPress={() => setPayments((all) => [...all, { ...EMPTY_PAYMENT }])} />
           {sentMinor > 0 && sentMinor !== total && (
-            <ErrorText>{`Does not match: you collected ${formatKsh(total)} but the payments add up to ${formatKsh(sentMinor)}, a difference of ${formatKsh(Math.abs(total - sentMinor))}.`}</ErrorText>
+            <ErrorText>{t('Does not match: you collected {a} but the payments add up to {b}, a difference of {d}.', { a: formatKsh(total), b: formatKsh(sentMinor), d: formatKsh(Math.abs(total - sentMinor)) })}</ErrorText>
           )}
           {error && <ErrorText>{error}</ErrorText>}
           {done && <Text style={{ color: colors.good, fontWeight: '700' }}>{done}</Text>}
-          <Button label="Send for checking" variant="accent" onPress={submit} loading={busy} disabled={total === 0} />
+          <Button label={t('Send for checking')} variant="accent" onPress={submit} loading={busy} disabled={total === 0} />
         </Card>
       )}
       {history.length > 0 && (
         <>
-          <Heading>Recent collections</Heading>
+          <Heading>{t('Recent collections')}</Heading>
           <Card>
             {history.map((h) => (
               <View key={h.id} style={{ gap: 4, paddingVertical: 4 }}>
                 <Text style={{ color: colors.ink }}>{`${formatDate(h.submitted_at)} · ${h.mpesa_ref} · ${formatKsh(h.amount_minor)}`}</Text>
-                <Pill label={h.status === 'pending' ? 'Waiting for Pesara to check' : h.status === 'confirmed' ? 'Confirmed' : `Rejected: ${h.review_note ?? ''}`}
+                <Pill label={h.status === 'pending' ? t('Waiting for Pesara to check') : h.status === 'confirmed' ? t('Confirmed') : t('Rejected: {why}', { why: h.review_note ?? '' })}
                   tone={h.status === 'pending' ? 'warn' : h.status === 'confirmed' ? 'good' : 'bad'} />
               </View>
             ))}

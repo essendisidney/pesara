@@ -1,23 +1,54 @@
 // Pesara in the app: a calm, modern money app. Brand emerald and saffron stay; surfaces are cool and
 // light, cards float without borders, controls are soft pills. Bricolage Grotesque gives titles and
 // amounts their character; the system sans does the reading.
-export const colors = {
-  green: '#0C3D38',
-  greenDeep: '#072B27',
-  greenSoft: '#E3F0EA', // mint tint for icon tiles and selected states
-  yellow: '#FFB530',
-  yellowSoft: '#FFF1D4',
-  brass: '#B08D57',
-  ink: '#0B1714',
-  muted: '#66756F',
-  paper: '#F2F5F3', // cool, slightly green-grey canvas
-  card: '#FFFFFF',
-  fill: '#EDF1EF', // filled inputs and quiet buttons
-  line: '#E3E9E6',
-  danger: '#B3261E',
-  dangerSoft: '#FCE8E6',
-  good: '#1E7A4C',
+import { Platform } from 'react-native';
+
+// Two palettes. On the web every colour is a CSS variable, so switching between day and night
+// (see lib/appearance) recolours the whole app at once without re-rendering anything.
+export const palettes = {
+  light: {
+    green: '#0C3D38',
+    greenDeep: '#072B27',
+    greenSoft: '#E3F0EA', // mint tint for icon tiles and selected states
+    yellow: '#FFB530',
+    yellowSoft: '#FFF1D4',
+    brass: '#B08D57',
+    ink: '#0B1714',
+    muted: '#66756F',
+    paper: '#F2F5F3', // cool, slightly green-grey canvas
+    card: '#FFFFFF',
+    fill: '#EDF1EF', // filled inputs and quiet buttons
+    line: '#E3E9E6',
+    danger: '#B3261E',
+    dangerSoft: '#FCE8E6',
+    good: '#1E7A4C',
+    warnText: '#8A5A00',
+  },
+  dark: {
+    green: '#2A7D70', // brighter so it reads as text and still carries white button labels
+    greenDeep: '#0B2420',
+    greenSoft: '#16302B',
+    yellow: '#FFB530',
+    yellowSoft: '#3A2E14',
+    brass: '#C9A770',
+    ink: '#E8EFEC',
+    muted: '#93A29C',
+    paper: '#0D1412',
+    card: '#17211E',
+    fill: '#202C28',
+    line: '#2A3833',
+    danger: '#F28B82',
+    dangerSoft: '#3B1D1B',
+    good: '#5CC08A',
+    warnText: '#FFCF7A',
+  },
 } as const;
+
+export type ColorName = keyof typeof palettes.light;
+
+export const colors: { readonly [K in ColorName]: string } = Platform.OS === 'web'
+  ? (Object.fromEntries(Object.keys(palettes.light).map((k) => [k, `var(--c-${k})`])) as { [K in ColorName]: string })
+  : palettes.light;
 
 export const fonts = {
   display: 'BricolageGrotesque_700Bold',

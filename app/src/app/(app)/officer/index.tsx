@@ -5,6 +5,7 @@ import { Body, Button, Card, Empty, Heading, ListItem, Loading, ScrollScreen } f
 import { formatDate, formatKsh } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
+import { useT } from '@/lib/i18n';
 
 type Registration = {
   member_id: string | null; full_name: string | null; phone: string; status: string; member_type: string | null; starter_pack: string;
@@ -21,6 +22,7 @@ const STATUS: Record<string, { label: string; tone: 'green' | 'yellow' | 'red' }
 };
 
 export default function OfficerHome() {
+  const t = useT();
   const [rows, setRows] = useState<Registration[] | null>(null);
 
   const load = useCallback(() => supabase.rpc('my_registrations').then(({ data }) => setRows((data as Registration[]) ?? [])), []);
@@ -30,23 +32,23 @@ export default function OfficerHome() {
   const unpaid = rows?.filter((r) => !['paid', 'waived', 'checking'].includes(r.starter_pack)).length ?? 0;
 
   return (
-    <ScrollScreen title="Field officer" onRefresh={load}>
-      <Button label="Register a member" variant="accent" icon="person-add-outline" onPress={() => router.push('/officer/quick')} />
-      <Button label="Duka Stock Express" icon="cart-outline" onPress={() => router.push('/officer/express')} />
-      <Button label="Price calculator" icon="calculator-outline" onPress={() => router.push('/calculator')} />
-      <Button label="Repayments: due and late" icon="calendar-outline" onPress={() => router.push('/officer/repayments')} />
-      <Button label="Send collections to Pesara" icon="cash-outline" onPress={() => router.push('/officer/collect')} />
-      <Button label="Groups and chamas" icon="people-outline" onPress={() => router.push('/officer/groups')} />
-      <Button label="Log a complaint" variant="ghost" icon="chatbubble-ellipses-outline" onPress={() => router.push('/officer/complaints')} />
-      <Button label="Fee guide" variant="ghost" icon="book-outline" onPress={() => router.push('/officer/fees')} />
+    <ScrollScreen title={t('Field officer')} onRefresh={load}>
+      <Button label={t('Register a member')} variant="accent" icon="person-add-outline" onPress={() => router.push('/officer/quick')} />
+      <Button label={t('Duka Stock Express')} icon="cart-outline" onPress={() => router.push('/officer/express')} />
+      <Button label={t('Price calculator')} icon="calculator-outline" onPress={() => router.push('/calculator')} />
+      <Button label={t('Repayments: due and late')} icon="calendar-outline" onPress={() => router.push('/officer/repayments')} />
+      <Button label={t('Send collections to Pesara')} icon="cash-outline" onPress={() => router.push('/officer/collect')} />
+      <Button label={t('Groups and chamas')} icon="people-outline" onPress={() => router.push('/officer/groups')} />
+      <Button label={t('Log a complaint')} variant="ghost" icon="chatbubble-ellipses-outline" onPress={() => router.push('/officer/complaints')} />
+      <Button label={t('Fee guide')} variant="ghost" icon="book-outline" onPress={() => router.push('/officer/fees')} />
       {rows && rows.length > 0 && (
         <Card>
-          <Body>{`${rows.length} registered · ${approved} approved${unpaid ? ` · ${unpaid} registration not paid` : ''}`}</Body>
+          <Body>{`${t('{n} registered · {a} approved', { n: rows.length, a: approved })}${unpaid ? ` · ${t('{n} registration not paid', { n: unpaid })}` : ''}`}</Body>
         </Card>
       )}
-      <Heading>People you registered</Heading>
+      <Heading>{t('People you registered')}</Heading>
       {!rows ? <Loading /> : rows.length === 0 ? (
-        <Empty icon="people-outline" title="No one yet" body="Members you register appear here with their status." />
+        <Empty icon="people-outline" title={t('No one yet')} body={t('Members you register appear here with their status.')} />
       ) : (
         <Card>
           {rows.map((r) => {
@@ -57,7 +59,7 @@ export default function OfficerHome() {
                 icon={r.status === 'active' ? 'checkmark-circle' : 'time-outline'}
                 tone={s.tone}
                 title={r.full_name ?? formatKenyanPhone(r.phone)}
-                subtitle={`${s.label}${r.starter_pack === 'paid' || r.starter_pack === 'waived' ? '' : r.starter_pack === 'checking' ? ' · registration being checked' : ' · registration not paid'}${r.savings_minor > 0 ? ` · saved ${formatKsh(r.savings_minor)}` : ''}${r.maintenance_due_months > 0 ? ` · maintenance ${r.maintenance_due_months} month${r.maintenance_due_months > 1 ? 's' : ''} due` : ''}`}
+                subtitle={`${t(s.label)}${r.starter_pack === 'paid' || r.starter_pack === 'waived' ? '' : r.starter_pack === 'checking' ? ` · ${t('registration being checked')}` : ` · ${t('registration not paid')}`}${r.savings_minor > 0 ? ` · ${t('saved {amount}', { amount: formatKsh(r.savings_minor) })}` : ''}${r.maintenance_due_months > 0 ? ` · ${t('maintenance {n} month(s) due', { n: r.maintenance_due_months })}` : ''}`}
                 right={formatDate(r.registered_at)}
               />
             );

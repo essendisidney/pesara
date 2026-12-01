@@ -51,7 +51,7 @@ export function AdminHero({ name, role, counts, onOpen }: {
   const h = new Date().getHours();
   const greet = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
   return (
-    <LinearGradient colors={['#11504A', colors.green, colors.greenDeep]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+    <LinearGradient colors={['#11504A', '#0C3D38', '#072B27']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
       style={{ borderRadius: 28, padding: 20, gap: 16, overflow: 'hidden' }}>
       <View pointerEvents="none" style={{ position: 'absolute', right: -60, top: -70, width: 200, height: 200, borderRadius: 100, borderWidth: 30, borderColor: 'rgba(255,181,48,0.14)' }} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

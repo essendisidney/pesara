@@ -726,6 +726,58 @@ await service(`update express_settings set contracts_required_from = null`);
   d.s.startsWith('2026-12-10,2026-12-17') && d.f === '2026-12-10' ? pass('schedule: first payment 7 days after the payout, then every 7 days') : fail('payout schedule ' + JSON.stringify(d));
 }
 
+// ---------- language
+{
+  const sw = async (m) => (await service(`select public.sms_to_swahili($1) r`, [m])).rows[0].r;
+  const cases = [
+    ['Pesara ST-AB12CD34: KSh 1,190 was due on 07 Dec and is still unpaid. There is no extra charge. Please pay to Paybill 522522 Acc 1234, or call your officer if you need a new plan.',
+     'Pesara ST-AB12CD34: KSh 1,190 ilipaswa kulipwa tarehe 07 Dec na bado haijalipwa. Hakuna ada ya ziada. Tafadhali lipa kwa Paybill 522522 Akaunti 1234, au mpigie afisa wako kama unahitaji mpango mpya.'],
+    ['Pesara ST-AB12CD34: your weekly payment of KSh 3,570 is due tomorrow. Pay to Paybill 522522 Acc 1234. Asante.',
+     'Pesara ST-AB12CD34: malipo yako ya wiki ya KSh 3,570 ni kesho. Lipa kwa Paybill 522522 Akaunti 1234. Asante.'],
+    ['Pesara: we have received your payment of KSh 3,250 (ref UL1MY3T1G0). Asante.', 'Pesara: tumepokea malipo yako ya KSh 3,250 (kumb. UL1MY3T1G0). Asante.'],
+    ['Pesara Duka Stock ST-AB12CD34: stock of KSh 15,000 from Mama Pima Wholesale. Your price KSh 14,280, 4 weekly payments of about KSh 3,570. Pay KSh 3,850 now (deposit, fee and KSh 600 registration) to Paybill 522522 Acc 1234. No extra charge for paying late.',
+     'Pesara Duka Stock ST-AB12CD34: bidhaa za KSh 15,000 kutoka Mama Pima Wholesale. Bei yako ni KSh 14,280, malipo 4 ya kila wiki ya takriban KSh 3,570. Lipa KSh 3,850 sasa (amana, ada na usajili wa KSh 600) kwa Paybill 522522 Akaunti 1234. Hakuna ada ya ziada ukichelewa.'],
+    ['Pesara: your code to sign your stock agreement is 123456. It expires in 10 minutes. Never share it with anyone else.',
+     'Pesara: nambari yako ya kusaini mkataba wako wa bidhaa ni 123456. Itaisha baada ya dakika 10. Usimpe mtu yeyote.'],
+    ['Pesara: we have received KSh 1,800 for Khadija (registration, books). Ref UKU8X44VDG. Savings now KSh 200. Questions? Talk to your field officer.',
+     'Pesara: tumepokea KSh 1,800 kwa ajili ya Khadija (registration, books). Kumb. UKU8X44VDG. Akiba sasa ni KSh 200. Maswali? Ongea na afisa wako.'],
+  ];
+  let ok = true;
+  for (const [en, want] of cases) { const got = await sw(en); if (got !== want) { ok = false; console.log('   SW mismatch:\n   got  ' + got + '\n   want ' + want); } }
+  ok ? pass('language: SMS templates translate to Kiswahili') : fail('language: translation');
+  (await sw('Some other message.')) === 'Some other message.' ? pass('language: unknown SMS left in English') : fail('language passthrough');
+  await as(bz, `select set_my_language('sw')`);
+  const bzPhone = (await service(`select phone from profiles where id = $1`, [bz])).rows[0].phone;
+  await service(`insert into sms_outbox (phone, message, source_type, source_id) values ($1, 'Pesara: we have received your payment of KSh 100 (ref TESTSW1). Asante.', 'test', 'sw1')`, [bzPhone]);
+  (await service(`select message from sms_outbox where source_id = 'sw1'`)).rows[0].message.startsWith('Pesara: tumepokea') ? pass('language: member who chose Kiswahili gets Kiswahili SMS') : fail('language outbox');
+  await as(bz, `select set_my_language('en')`);
+  await denied(bz, `select set_member_language('${bz}', 'sw')`, 'language: members cannot change others', 'Staff only');
+  await as(admin2, `select set_phone_language('254799000111', 'sw')`);
+  await service(`insert into sms_outbox (phone, message, source_type, source_id) values ('254799000111', 'Pesara: we have received your payment of KSh 100 (ref TESTSW2). Asante.', 'test', 'sw2')`);
+  (await service(`select message from sms_outbox where source_id = 'sw2'`)).rows[0].message.startsWith('Pesara: tumepokea') ? pass('language: officer-chosen Kiswahili works before sign-up') : fail('phone language');
+  const nu = await newUser('254799000111');
+  (await service(`select language from profiles where id = $1`, [nu])).rows[0].language === 'sw' ? pass('language: new account starts in the officer-chosen language') : fail('profile lang from phone');
+  await denied(bz, `select set_phone_language('254799000112', 'sw')`, 'language: members cannot set language by phone', 'Staff only');
+}
+
+// ---------- business health
+{
+  const bh = (await one(admin2, `select business_health() r`)).r;
+  Array.isArray(bh.months) && bh.months.length === 6 ? pass('health: six months of results') : fail('health months ' + JSON.stringify(bh.months));
+  bh.signals.some((s) => s.title === 'Running costs not entered') ? pass('health: asks for running costs') : fail('health signals ' + JSON.stringify(bh.signals));
+  const id = (await one(admin2, `select save_business_cost(null, 'Office rent', 1500000, true) r`)).r;
+  const bh2 = (await one(admin2, `select business_health() r`)).r;
+  Number(bh2.breakeven.fixed_minor) === 1500000 ? pass('health: running costs counted') : fail('health fixed ' + bh2.breakeven.fixed_minor);
+  Number(bh2.this_month.result_minor) === Number(bh2.this_month.income_minor) - Number(bh2.this_month.facilitation_minor) - Number(bh2.this_month.charges_minor) - Number(bh2.this_month.written_off_minor) - Number(bh2.this_month.other_costs_minor) - Number(bh2.this_month.sms_minor) - 1500000
+    ? pass('health: month result = income less all costs') : fail('health result ' + JSON.stringify(bh2.this_month));
+  bh2.breakeven.lend_needed_minor == null || Number(bh2.breakeven.lend_needed_minor) > 0 ? pass('health: break-even lending worked out') : fail('breakeven');
+  bh2.cash.forecast.length === 4 ? pass('health: 4-week cash forecast') : fail('forecast');
+  console.log('   health signals:', bh2.signals.map((s) => s.tone + ': ' + s.title).join(' | '));
+  await one(admin2, `select save_business_cost('${id}', 'Office rent', 1500000, false) r`);
+  await denied(bz, `select business_health()`, 'health: members cannot see it', 'Admins only');
+  await denied(bz, `select save_business_cost(null, 'x y', 100, true)`, 'health: members cannot add costs', 'Admins only');
+}
+
 // ---------- security self-check
 {
   const sc = (await one(admin2, `select security_selfcheck() r`)).r;

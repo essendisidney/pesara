@@ -8,6 +8,8 @@ import { EXPRESS_PLANS, expressQuote, type ExpressPlan } from '@/lib/express';
 import { formatDate, formatKsh } from '@/lib/money';
 import { supabase } from '@/lib/supabase';
 import { colors, fonts, radius, shadow } from '@/theme';
+import { useT } from '@/lib/i18n';
+import { dateLocale } from '@/lib/lang-state';
 
 const REGISTRATION = 60000;
 const PAY_TO = 'Paybill 522522, Account 1358798931';
@@ -26,6 +28,7 @@ function paymentDates(weeks: number, from = new Date()) {
 }
 
 export default function Calculator() {
+  const t = useT();
   const [shillings, setShillings] = useState(15000);
   const [text, setText] = useState('15,000');
   const [plan, setPlan] = useState<ExpressPlan>('duka_30');
@@ -56,8 +59,8 @@ export default function Calculator() {
     setText(v ? v.toLocaleString('en-KE') : '');
     setCopied(false);
   }
-  function onType(t: string) {
-    const digits = t.replace(/[^0-9]/g, '');
+  function onType(input: string) {
+    const digits = input.replace(/[^0-9]/g, '');
     setText(digits ? Number(digits).toLocaleString('en-KE') : '');
     setShillings(Number(digits || 0));
     setCopied(false);
@@ -66,53 +69,53 @@ export default function Calculator() {
   function message() {
     if (!q || upfront == null || fee == null) return '';
     return [
-      `Pesara Duka Stock: ${formatKsh(cost)} of stock for your duka`,
-      `Pay now: ${formatKsh(upfront)} (deposit ${formatKsh(q.deposit)} + processing fee ${formatKsh(fee)}${reg ? ` + registration ${formatKsh(reg)}` : ''})`,
-      `Then ${q.weeks} weekly payments of ${formatKsh(q.weekly[0])}, every 7 days from ${formatDate(dates[0])}. Fixed price ${formatKsh(q.price)}.`,
-      `No extra charge for paying late. Pay to ${PAY_TO}.`,
+      t('Pesara Duka Stock: {cost} of stock for your duka', { cost: formatKsh(cost) }),
+      `${t('Pay now: {upfront} (deposit {deposit} + processing fee {fee}', { upfront: formatKsh(upfront), deposit: formatKsh(q.deposit), fee: formatKsh(fee) })}${reg ? ` + ${t('registration {reg}', { reg: formatKsh(reg) })}` : ''})`,
+      t('Then {n} weekly payments of {weekly}, every 7 days from {date}. Fixed price {price}.', { n: q.weeks, weekly: formatKsh(q.weekly[0]), date: formatDate(dates[0]), price: formatKsh(q.price) }),
+      t('No extra charge for paying late. Pay to {to}.', { to: PAY_TO }),
     ].join('\n');
   }
   async function share() {
-    const t = message();
-    if (!t) return;
-    if (Platform.OS === 'web') await Linking.openURL(`https://wa.me/?text=${encodeURIComponent(t)}`);
-    else await Share.share({ message: t });
+    const msg = message();
+    if (!msg) return;
+    if (Platform.OS === 'web') await Linking.openURL(`https://wa.me/?text=${encodeURIComponent(msg)}`);
+    else await Share.share({ message: msg });
   }
   async function copy() {
-    const t = message();
-    if (!t) return;
-    try { await navigator.clipboard.writeText(t); setCopied(true); } catch { await Share.share({ message: t }); }
+    const msg = message();
+    if (!msg) return;
+    try { await navigator.clipboard.writeText(msg); setCopied(true); } catch { await Share.share({ message: msg }); }
   }
 
   return (
-    <ScrollScreen title="Price calculator">
+    <ScrollScreen title={t('Price calculator')}>
       {/* The answer first: what she pays today, then each week. */}
-      <LinearGradient colors={['#11504A', colors.green, colors.greenDeep]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
+      <LinearGradient colors={['#11504A', '#0C3D38', '#072B27']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
         <View pointerEvents="none" style={s.ring} />
-        <Text style={s.heroLabel}>Pays now</Text>
+        <Text style={s.heroLabel}>{t('Pays now')}</Text>
         <Text style={s.heroAmount} adjustsFontSizeToFit numberOfLines={1}>{upfront == null ? (valid ? '…' : 'KSh 0') : formatKsh(upfront)}</Text>
         <Text style={s.heroSub}>
-          {q ? `then ${q.weeks} × ${formatKsh(q.weekly[0])}${sameWeekly ? '' : ' (about)'} every week` : 'Enter at least KSh 1,000 of stock'}
+          {q ? (sameWeekly ? t('then {n} × {weekly} every week', { n: q.weeks, weekly: formatKsh(q.weekly[0]) }) : t('then {n} × about {weekly} every week', { n: q.weeks, weekly: formatKsh(q.weekly[0]) })) : t('Enter at least KSh 1,000 of stock')}
         </Text>
         {q && (
           <View style={s.heroChips}>
-            <View style={s.chip}><Text style={s.chipText}>{`Stock ${formatKsh(cost)}`}</Text></View>
-            <View style={s.chip}><Text style={s.chipText}>{`Pays back ${formatKsh(q.price)}`}</Text></View>
+            <View style={s.chip}><Text style={s.chipText}>{t('Stock {amount}', { amount: formatKsh(cost) })}</Text></View>
+            <View style={s.chip}><Text style={s.chipText}>{t('Pays back {amount}', { amount: formatKsh(q.price) })}</Text></View>
           </View>
         )}
       </LinearGradient>
 
       <Card>
-        <Text style={s.label}>Stock amount</Text>
+        <Text style={s.label}>{t('Stock amount')}</Text>
         <View style={s.amountRow}>
-          <Pressable onPress={() => setAmount(shillings - 1000)} style={s.step} accessibilityLabel="Less 1,000" hitSlop={6}>
+          <Pressable onPress={() => setAmount(shillings - 1000)} style={s.step} accessibilityLabel={t('Less 1,000')} hitSlop={6}>
             <Ionicons name="remove" size={22} color={colors.green} />
           </Pressable>
           <View style={s.amountBox}>
             <Text style={s.ksh}>KSh</Text>
-            <TextInput value={text} onChangeText={onType} keyboardType="number-pad" style={s.amountInput} accessibilityLabel="Stock amount in shillings" placeholder="0" placeholderTextColor="#9AA8A2" />
+            <TextInput value={text} onChangeText={onType} keyboardType="number-pad" style={s.amountInput} accessibilityLabel={t('Stock amount in shillings')} placeholder="0" placeholderTextColor="#9AA8A2" />
           </View>
-          <Pressable onPress={() => setAmount(shillings + 1000)} style={s.step} accessibilityLabel="Add 1,000" hitSlop={6}>
+          <Pressable onPress={() => setAmount(shillings + 1000)} style={s.step} accessibilityLabel={t('Add 1,000')} hitSlop={6}>
             <Ionicons name="add" size={22} color={colors.green} />
           </Pressable>
         </View>
@@ -132,11 +135,11 @@ export default function Calculator() {
           return (
             <Pressable key={p} onPress={() => setPlan(p)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={[s.plan, on && s.planOn]}>
               <View style={s.planTop}>
-                <Text style={[s.planTitle, on && { color: '#fff' }]}>{PLAN_TEXT[p].title}</Text>
+                <Text style={[s.planTitle, on && { color: '#fff' }]}>{t(PLAN_TEXT[p].title)}</Text>
                 <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={20} color={on ? colors.yellow : colors.muted} />
               </View>
-              <Text style={[s.planSub, on && { color: 'rgba(255,255,255,0.7)' }]}>{PLAN_TEXT[p].sub}</Text>
-              {preview && <Text style={[s.planWeekly, on && { color: '#fff' }]}>{`${formatKsh(preview.weekly[0])}/wk`}</Text>}
+              <Text style={[s.planSub, on && { color: 'rgba(255,255,255,0.7)' }]}>{t(PLAN_TEXT[p].sub)}</Text>
+              {preview && <Text style={[s.planWeekly, on && { color: '#fff' }]}>{t('{amount}/wk', { amount: formatKsh(preview.weekly[0]) })}</Text>}
             </Pressable>
           );
         })}
@@ -144,25 +147,25 @@ export default function Calculator() {
 
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ flex: 1 }}>
-          <Text style={s.rowTitle}>First order</Text>
-          <Text style={s.rowSub}>Adds the one-off KSh 600 registration to what she pays now</Text>
+          <Text style={s.rowTitle}>{t('First order')}</Text>
+          <Text style={s.rowSub}>{t('Adds the one-off KSh 600 registration to what she pays now')}</Text>
         </View>
         <Switch value={firstOrder} onValueChange={(v) => { setFirstOrder(v); setCopied(false); }}
-          trackColor={{ true: colors.green, false: colors.line }} thumbColor="#fff" accessibilityLabel="First order" />
+          trackColor={{ true: colors.green, false: colors.line }} thumbColor="#fff" accessibilityLabel={t('First order')} />
       </Card>
 
       {q && (
         <>
-          <Heading>Pay now</Heading>
+          <Heading>{t('Pay now')}</Heading>
           <Card>
-            <Line label="Deposit (15% of stock)" value={formatKsh(q.deposit)} />
-            <Line label="Processing fee" value={fee == null ? '…' : formatKsh(fee)} />
-            {reg > 0 && <Line label="Registration (first order only)" value={formatKsh(reg)} />}
+            <Line label={t('Deposit (15% of stock)')} value={formatKsh(q.deposit)} />
+            <Line label={t('Processing fee')} value={fee == null ? '…' : formatKsh(fee)} />
+            {reg > 0 && <Line label={t('Registration (first order only)')} value={formatKsh(reg)} />}
             <View style={s.rule} />
-            <Line label="Total today" value={upfront == null ? '…' : formatKsh(upfront)} strong />
+            <Line label={t('Total today')} value={upfront == null ? '…' : formatKsh(upfront)} strong />
           </Card>
 
-          <Heading>Every week</Heading>
+          <Heading>{t('Every week')}</Heading>
           <Card>
             {q.weekly.map((w, i) => (
               <View key={i} style={s.tl}>
@@ -171,21 +174,21 @@ export default function Calculator() {
                   {i < q.weekly.length - 1 && <View style={s.tlLine} />}
                 </View>
                 <View style={{ flex: 1, paddingBottom: i < q.weekly.length - 1 ? 14 : 0 }}>
-                  <Text style={s.rowTitle}>{`Week ${i + 1}`}</Text>
-                  <Text style={s.rowSub}>{new Date(dates[i] + 'T00:00').toLocaleDateString('en-KE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</Text>
+                  <Text style={s.rowTitle}>{t('Week {n}', { n: i + 1 })}</Text>
+                  <Text style={s.rowSub}>{new Date(dates[i] + 'T00:00').toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</Text>
                 </View>
                 <Text style={s.tlAmount}>{formatKsh(w)}</Text>
               </View>
             ))}
             <View style={s.rule} />
-            <Line label="Pesara finances" value={formatKsh(q.financed)} />
-            <Line label={`Markup (${EXPRESS_PLANS[plan].markupBps / 100}%)`} value={formatKsh(q.markup)} />
-            <Line label="Fixed price, never more" value={formatKsh(q.price)} strong />
+            <Line label={t('Pesara finances')} value={formatKsh(q.financed)} />
+            <Line label={t('Markup ({pct}%)', { pct: EXPRESS_PLANS[plan].markupBps / 100 })} value={formatKsh(q.markup)} />
+            <Line label={t('Fixed price, never more')} value={formatKsh(q.price)} strong />
           </Card>
-          <Text style={s.foot}>{`Dates assume the stock is paid for today: the first payment is 7 days after, then every 7 days. No extra charge for paying late. Pay to ${PAY_TO}.`}</Text>
+          <Text style={s.foot}>{t('Dates assume the stock is paid for today: the first payment is 7 days after, then every 7 days. No extra charge for paying late. Pay to {to}.', { to: PAY_TO })}</Text>
 
-          <Button label="Send on WhatsApp" icon="logo-whatsapp" onPress={share} disabled={upfront == null} />
-          <Button label={copied ? 'Copied' : 'Copy the message'} variant="ghost" icon={copied ? 'checkmark' : 'copy-outline'} onPress={copy} disabled={upfront == null} />
+          <Button label={t('Send on WhatsApp')} icon="logo-whatsapp" onPress={share} disabled={upfront == null} />
+          <Button label={copied ? t('Copied') : t('Copy the message')} variant="ghost" icon={copied ? 'checkmark' : 'copy-outline'} onPress={copy} disabled={upfront == null} />
         </>
       )}
     </ScrollScreen>

@@ -15,6 +15,7 @@ import { instalmentState, nextPaymentMinor } from '@/lib/schedule';
 import { supabase } from '@/lib/supabase';
 import { GUARANTOR_LABEL, PRODUCT_ICON, STATUS_LABEL, type FinancingProduct, type Guarantor, type Instalment, type MemberFee, type StockRequest } from '@/lib/types';
 import { colors, fonts } from '@/theme';
+import { useT } from '@/lib/i18n';
 
 
 // The steps every request goes through, shown as a simple tracker.
@@ -30,6 +31,7 @@ const ORDER = ['requested', 'offered', 'accepted', 'supplier_paid', 'delivered',
 export default function FinanceDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { profile } = useAuth();
+  const t = useT();
   const [req, setReq] = useState<StockRequest | null>(null);
   const [product, setProduct] = useState<FinancingProduct | null>(null);
   const [inst, setInst] = useState<Instalment[]>([]);
@@ -70,13 +72,13 @@ export default function FinanceDetail() {
   function confirmAccept() {
     if (!req) return;
     confirmAction(
-      'Accept this offer?',
-      `You agree to buy at this price: ${formatKsh(req.deposit_minor + (req.processing_fee_minor ?? 0))} now, then ${formatKsh(req.sale_price_minor)} in ${req.instalment_count} weekly payments. The price will not change.`,
-      'Accept', () => call('accept', 'respond_to_stock_offer', { p_request: id, p_accept: true }), 'Not yet',
+      t('Accept this offer?'),
+      t('You agree to buy at this price: {now} now, then {price} in {n} weekly payments. The price will not change.', { now: formatKsh(req.deposit_minor + (req.processing_fee_minor ?? 0)), price: formatKsh(req.sale_price_minor), n: req.instalment_count ?? 0 }),
+      t('Accept'), () => call('accept', 'respond_to_stock_offer', { p_request: id, p_accept: true }), t('Not yet'),
     );
   }
 
-  if (!req || !product) return <ScrollScreen title="Financing"><Loading /></ScrollScreen>;
+  if (!req || !product) return <ScrollScreen title={t('Financing')}><Loading /></ScrollScreen>;
 
   const qard = product.structure === 'qard';
   const today = todayIso();
@@ -87,9 +89,9 @@ export default function FinanceDetail() {
   const stepIndex = ORDER.indexOf(req.status === 'delivered' ? 'supplier_paid' : req.status);
 
   return (
-    <ScrollScreen title={product.name} onRefresh={load}>
+    <ScrollScreen title={t(product.name)} onRefresh={load}>
       <Card>
-        <ListItem icon={PRODUCT_ICON[product.code] ?? 'wallet'} tone={qard ? 'yellow' : 'green'} title={req.ref} subtitle={STATUS_LABEL[req.status]} />
+        <ListItem icon={PRODUCT_ICON[product.code] ?? 'wallet'} tone={qard ? 'yellow' : 'green'} title={req.ref} subtitle={t(STATUS_LABEL[req.status])} />
         {!closed && (
           <View style={styles.steps}>
             {STEPS.map((s, i) => {
@@ -97,51 +99,51 @@ export default function FinanceDetail() {
               return (
                 <View key={s.key} style={styles.step}>
                   <View style={[styles.stepDot, done && styles.stepDotOn]} />
-                  <Text style={[styles.stepText, done && { color: colors.ink }]}>{s.label}</Text>
+                  <Text style={[styles.stepText, done && { color: colors.ink }]}>{t(s.label)}</Text>
                   {i < STEPS.length - 1 && <View style={[styles.stepLine, stepIndex > ORDER.indexOf(s.key) && styles.stepLineOn]} />}
                 </View>
               );
             })}
           </View>
         )}
-        {closed && <Pill label={STATUS_LABEL[req.status]} tone="bad" />}
+        {closed && <Pill label={t(STATUS_LABEL[req.status])} tone="bad" />}
         {req.status === 'rejected' && req.admin_note && <Body>{req.admin_note}</Body>}
       </Card>
 
       {req.status === 'offered' && (
         <Card style={{ borderWidth: 2, borderColor: colors.yellow }}>
-          <Heading>Your offer</Heading>
+          <Heading>{t('Your offer')}</Heading>
           <Body muted>
             {qard
-              ? 'Interest-free. You pay back exactly what you receive.'
-              : `Pesara buys this from ${req.supplier_name} and sells it to you at this fixed price. No interest and no late penalties.`}
+              ? t('Interest-free. You pay back exactly what you receive.')
+              : t('Pesara buys this from {seller} and sells it to you at this fixed price. No interest and no late penalties.', { seller: req.supplier_name })}
           </Body>
           {qard ? (
             <>
-              <Row label="Amount sent to your M-Pesa" value={formatKsh(req.cost_minor)} />
-              <Row label="Interest or profit" value={formatKsh(0)} />
+              <Row label={t('Amount sent to your M-Pesa')} value={formatKsh(req.cost_minor)} />
+              <Row label={t('Interest or profit')} value={formatKsh(0)} />
             </>
           ) : (
             <>
-              <Row label="Stock from your seller" value={formatKsh(req.cost_minor)} />
-              <Row label="Your deposit (15%)" value={formatKsh(req.deposit_minor)} />
-              <Row label="Pesara pays the rest" value={formatKsh((req.cost_minor ?? 0) - req.deposit_minor)} />
-              <Row label="Pesara profit (fixed)" value={formatKsh(req.markup_minor)} />
+              <Row label={t('Stock from your seller')} value={formatKsh(req.cost_minor)} />
+              <Row label={t('Your deposit (15%)')} value={formatKsh(req.deposit_minor)} />
+              <Row label={t('Pesara pays the rest')} value={formatKsh((req.cost_minor ?? 0) - req.deposit_minor)} />
+              <Row label={t('Pesara profit (fixed)')} value={formatKsh(req.markup_minor)} />
             </>
           )}
-          <Row label="You pay after payout" value={formatKsh(req.sale_price_minor)} strong />
-          <Row label="Weekly payments, every 7 days" value={`${req.instalment_count} of about ${formatKsh(Math.ceil((req.sale_price_minor ?? 0) / 100 / (req.instalment_count ?? 1)) * 100)}`} />
+          <Row label={t('You pay after payout')} value={formatKsh(req.sale_price_minor)} strong />
+          <Row label={t('Weekly payments, every 7 days')} value={t('{n} of about {amount}', { n: req.instalment_count ?? 0, amount: formatKsh(Math.ceil((req.sale_price_minor ?? 0) / 100 / (req.instalment_count ?? 1)) * 100) })} />
           <View style={styles.upfront}>
-            <Text style={styles.upfrontTitle}>Pay before we {qard ? 'send the money' : 'buy the stock'}</Text>
-            {!qard && <Row label="Deposit" value={formatKsh(req.deposit_minor)} />}
-            <Row label="Processing fee" value={formatKsh(req.processing_fee_minor)} />
-            <Row label="Upfront total" value={formatKsh(req.deposit_minor + (req.processing_fee_minor ?? 0))} strong />
+            <Text style={styles.upfrontTitle}>{qard ? t('Pay before we send the money') : t('Pay before we buy the stock')}</Text>
+            {!qard && <Row label={t('Deposit')} value={formatKsh(req.deposit_minor)} />}
+            <Row label={t('Processing fee')} value={formatKsh(req.processing_fee_minor)} />
+            <Row label={t('Upfront total')} value={formatKsh(req.deposit_minor + (req.processing_fee_minor ?? 0))} strong />
           </View>
-          <Body muted>The first payment is 7 days after Pesara pays for your stock, then every 7 days. No late penalties.</Body>
-          <Row label="Offer open until" value={formatDate(req.offer_expires_at)} />
+          <Body muted>{t('The first payment is 7 days after Pesara pays for your stock, then every 7 days. No late penalties.')}</Body>
+          <Row label={t('Offer open until')} value={formatDate(req.offer_expires_at)} />
           {req.admin_note && <Body>{req.admin_note}</Body>}
-          <Button label="Accept offer" variant="accent" onPress={confirmAccept} loading={busy === 'accept'} />
-          <Button label="Decline" variant="ghost" onPress={() => call('decline', 'respond_to_stock_offer', { p_request: id, p_accept: false })} loading={busy === 'decline'} />
+          <Button label={t('Accept offer')} variant="accent" onPress={confirmAccept} loading={busy === 'accept'} />
+          <Button label={t('Decline')} variant="ghost" onPress={() => call('decline', 'respond_to_stock_offer', { p_request: id, p_accept: false })} loading={busy === 'decline'} />
         </Card>
       )}
 
@@ -149,44 +151,44 @@ export default function FinanceDetail() {
 
       {req.sale_price_minor != null && req.status !== 'offered' && !closed && (
         <Card style={{ backgroundColor: colors.green }}>
-          <Text style={styles.cardLabel}>Left to pay</Text>
+          <Text style={styles.cardLabel}>{t('Left to pay')}</Text>
           <Text style={styles.cardAmount}>{formatKsh(outstanding)}</Text>
           <ProgressBar value={req.sale_price_minor ? req.paid_minor / req.sale_price_minor : 0} light />
-          <Text style={styles.cardSmall}>{formatKsh(req.paid_minor)} paid of {formatKsh(req.sale_price_minor)}</Text>
+          <Text style={styles.cardSmall}>{t('{paid} paid of {total}', { paid: formatKsh(req.paid_minor), total: formatKsh(req.sale_price_minor) })}</Text>
         </Card>
       )}
 
       {req.status === 'accepted' && upfront && (
         <FeeCard
           fee={upfront}
-          intro={qard ? 'Pay the processing fee and we will send the money to your M-Pesa.' : `Pay this and we will pay ${req.supplier_name} for your stock.`}
+          intro={qard ? t('Pay the processing fee and we will send the money to your M-Pesa.') : t('Pay this and we will pay {seller} for your stock.', { seller: req.supplier_name })}
           onPaid={load}
         />
       )}
       {req.status === 'accepted' && upfront && upfront.status !== 'due' && (
         <Card>
-          <Body>{qard ? 'We are sending the money to your M-Pesa.' : `We are paying ${req.supplier_name}. You will be asked to confirm delivery.`}</Body>
+          <Body>{qard ? t('We are sending the money to your M-Pesa.') : t('We are paying {seller}. You will be asked to confirm delivery.', { seller: req.supplier_name })}</Body>
         </Card>
       )}
 
       {req.status === 'supplier_paid' && (
         <Card>
-          <Body>{qard ? 'Did the money arrive on your M-Pesa?' : `We have paid ${req.supplier_name}. Tap below once it reaches your duka.`}</Body>
-          <Button label={qard ? 'Yes, I received it' : 'I have received it'} onPress={() => call('deliver', 'confirm_stock_delivered', { p_request: id })} loading={busy === 'deliver'} icon="checkmark-circle-outline" />
+          <Body>{qard ? t('Did the money arrive on your M-Pesa?') : t('We have paid {seller}. Tap below once it reaches your duka.', { seller: req.supplier_name })}</Body>
+          <Button label={qard ? t('Yes, I received it') : t('I have received it')} onPress={() => call('deliver', 'confirm_stock_delivered', { p_request: id })} loading={busy === 'deliver'} icon="checkmark-circle-outline" />
         </Card>
       )}
 
       {repaying && outstanding > 0 && (
         <Card>
-          <Heading>Make a payment</Heading>
-          <Body muted>{`Next payment ${formatKsh(nextDue)}. You can pay more, up to ${formatKsh(outstanding)}.`}</Body>
+          <Heading>{t('Make a payment')}</Heading>
+          <Body muted>{t('Next payment {next}. You can pay more, up to {max}.', { next: formatKsh(nextDue), max: formatKsh(outstanding) })}</Body>
           <PayToBank target={{ request_id: id }} amountMinor={nextDue} onSubmitted={load} />
         </Card>
       )}
 
       {inst.length > 0 && (
         <>
-          <Heading>Payment plan</Heading>
+          <Heading>{t('Payment plan')}</Heading>
           <Card>
             {inst.map((i) => {
               const s = instalmentState(i, today);
@@ -196,7 +198,7 @@ export default function FinanceDetail() {
                   icon={s === 'paid' ? 'checkmark-circle' : s === 'overdue' ? 'alert-circle-outline' : 'time-outline'}
                   tone={s === 'paid' ? 'green' : s === 'overdue' ? 'red' : 'yellow'}
                   title={formatDate(i.due_date)}
-                  subtitle={{ paid: 'Paid', part: `${formatKsh(i.paid_minor)} paid`, overdue: 'Overdue', due: 'Due' }[s]}
+                  subtitle={{ paid: t('Paid'), part: t('{amount} paid', { amount: formatKsh(i.paid_minor) }), overdue: t('Overdue'), due: t('Due') }[s]}
                   right={formatKsh(i.amount_minor)}
                 />
               );
@@ -205,29 +207,29 @@ export default function FinanceDetail() {
         </>
       )}
 
-      <Heading>Details</Heading>
+      <Heading>{t('Details')}</Heading>
       <Card>
-        {!qard && <Row label="Seller" value={req.supplier_name} />}
-        <Row label="Paid to" value={qard ? formatKenyanPhone(req.supplier_payment) : req.supplier_payment} />
+        {!qard && <Row label={t('Seller')} value={req.supplier_name} />}
+        <Row label={t('Paid to')} value={qard ? formatKenyanPhone(req.supplier_payment) : req.supplier_payment} />
         {req.items.map((it, n) => (
-          <Row key={n} label={qard ? `For: ${it.name}` : `${it.qty} × ${it.name}`} value={formatKsh(it.qty * it.unit_cost_minor)} />
+          <Row key={n} label={qard ? t('For: {item}', { item: it.name }) : `${it.qty} × ${it.name}`} value={formatKsh(it.qty * it.unit_cost_minor)} />
         ))}
-        <Row label="Requested" value={formatKsh(req.requested_total_minor)} strong />
+        <Row label={t('Requested')} value={formatKsh(req.requested_total_minor)} strong />
       </Card>
       {upfront && req.status !== 'accepted' && <FeeCard fee={upfront} onPaid={load} />}
       {guarantors.length > 0 && (
         <>
-          <Heading>{guarantors.length > 1 ? 'Guarantors' : 'Guarantor'}</Heading>
+          <Heading>{guarantors.length > 1 ? t('Guarantors') : t('Guarantor')}</Heading>
           <Card>
             {guarantors.map((x) => (
-              <Row key={x.role} label={GUARANTOR_LABEL[x.role]} value={`${x.full_name} · ${formatKenyanPhone(x.phone)}`} />
+              <Row key={x.role} label={t(GUARANTOR_LABEL[x.role])} value={`${x.full_name} · ${formatKenyanPhone(x.phone)}`} />
             ))}
           </Card>
         </>
       )}
 
       {req.status === 'requested' && (
-        <Button label="Cancel request" variant="ghost" onPress={() => call('cancel', 'cancel_stock_request', { p_request: id })} loading={busy === 'cancel'} />
+        <Button label={t('Cancel request')} variant="ghost" onPress={() => call('cancel', 'cancel_stock_request', { p_request: id })} loading={busy === 'cancel'} />
       )}
       {error && <ErrorText>{error}</ErrorText>}
     </ScrollScreen>

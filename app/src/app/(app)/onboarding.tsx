@@ -4,11 +4,13 @@ import { OnboardingForm } from '@/components/onboarding-form';
 import { ScrollScreen } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
+import { useT } from '@/lib/i18n';
 
 export default function Onboarding() {
   const { session, profile, refreshProfile } = useAuth();
+  const t = useT();
   return (
-    <ScrollScreen title="Open your account">
+    <ScrollScreen title={t('Open your account')}>
       <OnboardingForm
         client={supabase}
         uid={session!.user.id}

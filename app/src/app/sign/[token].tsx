@@ -3,21 +3,23 @@ import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ContractPaper, ContractSign, type Contract } from '@/components/contract-view';
-import { Body, Loading, Mark } from '@/components/ui';
+import { ContractGuide, ContractPaper, ContractSign, type Contract } from '@/components/contract-view';
+import { Body, Loading, Mark, Segmented } from '@/components/ui';
+import { useLang, type Lang } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 import { colors, fonts } from '@/theme';
 
 // Guarantors open this from the SMS link. No account needed: the link is the key and the SMS code proves the phone.
 export default function SignByLink() {
   const { token } = useLocalSearchParams<{ token: string }>();
+  const { lang, setLang, t } = useLang();
   const [c, setC] = useState<Contract | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
     const { data, error: e } = await supabase.rpc('contract_by_token', { p_token: token });
-    if (e || !data) return setError('This link is not valid. Ask Pesara or your field officer for a new one.');
+    if (e || !data) return setError(t('This link is not valid. Ask Pesara or your field officer for a new one.'));
     setC(data as Contract);
-  }, [token]);
+  }, [token, t]);
   useEffect(() => { load(); }, [load]);
 
   return (
@@ -27,11 +29,13 @@ export default function SignByLink() {
           <Mark size={44} />
           <View>
             <Text style={{ fontFamily: fonts.display, fontSize: 22, color: colors.ink }}>Pesara</Text>
-            <Text style={{ color: colors.muted }}>{c?.kind === 'guarantee' ? 'Guarantee to sign' : 'Agreement'}</Text>
+            <Text style={{ color: colors.muted }}>{c?.kind === 'guarantee' ? t('Guarantee to sign') : t('Agreement')}</Text>
           </View>
         </View>
+        <Segmented<Lang> label="" value={lang} onChange={setLang} options={[{ value: 'en', label: 'English' }, { value: 'sw', label: 'Kiswahili' }]} />
         {error && <Body muted>{error}</Body>}
         {!c && !error && <Loading />}
+        {c && <ContractGuide kind={c.kind} />}
         {c && <ContractPaper body={c.body} />}
         {c && (
           <ContractSign contract={c}

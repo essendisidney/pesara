@@ -1,3 +1,5 @@
+import { dateLocale } from './lang-state.ts';
+
 // All money is handled as whole cents (minor units). M-Pesa works in whole shillings.
 export function formatKsh(minor: number | null | undefined): string {
   if (minor == null) return '—';
@@ -15,7 +17,7 @@ export function shillingsToMinor(input: string): number | null {
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return '—';
   const d = new Date(iso.length === 10 ? `${iso}T00:00:00` : iso);
-  return d.toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' });
+  return d.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 export function todayIso(): string {

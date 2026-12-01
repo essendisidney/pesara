@@ -10,6 +10,7 @@ import { formatKenyanPhone, normalizeKenyanPhone } from '@/lib/phone';
 import { createMemberClient, supabase } from '@/lib/supabase';
 import type { MemberFee } from '@/lib/types';
 import { colors } from '@/theme';
+import { useT } from '@/lib/i18n';
 
 type Step = 'phone' | 'code' | 'details' | 'pay' | 'done';
 const STEPS: Step[] = ['phone', 'code', 'details', 'pay', 'done'];
@@ -18,6 +19,7 @@ const STEPS: Step[] = ['phone', 'code', 'details', 'pay', 'done'];
 // The member proves the number is theirs (and agrees) by reading out the SMS code.
 // Everything after that runs in a separate, in-memory session for the member.
 export default function RegisterMember() {
+  const t = useT();
   const member = useRef(createMemberClient()).current;
   const [step, setStep] = useState<Step>('phone');
   const [phoneInput, setPhoneInput] = useState('');
@@ -36,24 +38,24 @@ export default function RegisterMember() {
   async function sendCode() {
     setError(null);
     const p = normalizeKenyanPhone(phoneInput);
-    if (!p) return setError('Enter the member’s Kenyan mobile number, e.g. 0712 345 678.');
+    if (!p) return setError(t('Enter the member’s Kenyan mobile number, e.g. 0712 345 678.'));
     setBusy(true);
-    const { data: t, error: e1 } = await supabase.rpc('start_registration', { p_phone: p });
+    const { data: regToken, error: e1 } = await supabase.rpc('start_registration', { p_phone: p });
     if (e1) { setBusy(false); return setError(friendlyError(e1)); }
     const { error: e2 } = await member.auth.signInWithOtp({ phone: p });
     setBusy(false);
-    if (e2) return setError('We could not send the SMS code. Check the number and try again.');
+    if (e2) return setError(t('We could not send the SMS code. Check the number and try again.'));
     setPhone(p);
-    setToken(t as string);
+    setToken(regToken as string);
     setStep('code');
   }
 
   async function confirmCode() {
     setError(null);
-    if (!/^\d{6}$/.test(code.trim())) return setError('The code has 6 digits.');
+    if (!/^\d{6}$/.test(code.trim())) return setError(t('The code has 6 digits.'));
     setBusy(true);
     const { data, error: e1 } = await member.auth.verifyOtp({ phone, token: code.trim(), type: 'sms' });
-    if (e1 || !data.session) { setBusy(false); return setError('That code is wrong or has expired. Check with the member or resend it.'); }
+    if (e1 || !data.session) { setBusy(false); return setError(t('That code is wrong or has expired. Check with the member or resend it.')); }
     const { error: e2 } = await member.rpc('claim_registration', { p_token: token });
     if (e2) { setBusy(false); return setError(friendlyError(e2)); }
     const { data: p } = await member.from('profiles').select('full_name').eq('id', data.session.user.id).single();
@@ -74,28 +76,28 @@ export default function RegisterMember() {
   }
 
   return (
-    <ScrollScreen title="Register a member">
+    <ScrollScreen title={t('Register a member')}>
       <ProgressBar value={(STEPS.indexOf(step) + 1) / STEPS.length} />
 
       {step === 'phone' && (
         <>
-          <Heading>Member’s phone number</Heading>
-          <Body muted>Use the member’s own phone number. We will send them a 6-digit code by SMS.</Body>
-          <Field label="Phone number" value={phoneInput} onChangeText={setPhoneInput} keyboardType="phone-pad" placeholder="0712 345 678" />
+          <Heading>{t('Member’s phone number')}</Heading>
+          <Body muted>{t('Use the member’s own phone number. We will send them a 6-digit code by SMS.')}</Body>
+          <Field label={t('Phone number')} value={phoneInput} onChangeText={setPhoneInput} keyboardType="phone-pad" placeholder="0712 345 678" />
           {error && <ErrorText>{error}</ErrorText>}
-          <Button label="Send code to the member" onPress={sendCode} loading={busy} icon="chatbox-ellipses-outline" />
+          <Button label={t('Send code to the member')} onPress={sendCode} loading={busy} icon="chatbox-ellipses-outline" />
         </>
       )}
 
       {step === 'code' && (
         <>
-          <Heading>Ask the member for the code</Heading>
-          <Body muted>{`We sent a 6-digit code to ${formatKenyanPhone(phone)}. By reading it to you, the member confirms the number is theirs and agrees to open a Pesara account.`}</Body>
-          <Field label="6-digit code" value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} />
+          <Heading>{t('Ask the member for the code')}</Heading>
+          <Body muted>{t('We sent a 6-digit code to {phone}. By reading it to you, the member confirms the number is theirs and agrees to open a Pesara account.', { phone: formatKenyanPhone(phone) })}</Body>
+          <Field label={t('6-digit code')} value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} />
           {error && <ErrorText>{error}</ErrorText>}
-          <Button label="Confirm" onPress={confirmCode} loading={busy} />
-          <Button label="Resend code" variant="ghost" onPress={() => member.auth.signInWithOtp({ phone })} />
-          <Button label="Use a different number" variant="ghost" onPress={() => { setCode(''); setStep('phone'); }} />
+          <Button label={t('Confirm')} onPress={confirmCode} loading={busy} />
+          <Button label={t('Resend code')} variant="ghost" onPress={() => member.auth.signInWithOtp({ phone })} />
+          <Button label={t('Use a different number')} variant="ghost" onPress={() => { setCode(''); setStep('phone'); }} />
         </>
       )}
 
@@ -106,19 +108,19 @@ export default function RegisterMember() {
 
       {step === 'pay' && (
         <>
-          <Heading>Registration fee</Heading>
-          <Body muted>Either the member pays KSh 600 from their own phone below, or you collect the registration and Passbook and send them together later under Send collections.</Body>
-          {fee ? <FeeCard fee={fee} client={member} onPaid={loadFee} /> : <Body muted>Loading…</Body>}
-          <Button label={fee?.status === 'due' ? 'Finish (I collected it, or they will pay later)' : 'Finish'} variant={fee?.status === 'due' ? 'ghost' : 'primary'} onPress={finish} />
+          <Heading>{t('Registration fee')}</Heading>
+          <Body muted>{t('Either the member pays KSh 600 from their own phone below, or you collect the registration and Passbook and send them together later under Send collections.')}</Body>
+          {fee ? <FeeCard fee={fee} client={member} onPaid={loadFee} /> : <Body muted>{t('Loading…')}</Body>}
+          <Button label={fee?.status === 'due' ? t('Finish (I collected it, or they will pay later)') : t('Finish')} variant={fee?.status === 'due' ? 'ghost' : 'primary'} onPress={finish} />
         </>
       )}
 
       {step === 'done' && (
         <Card style={{ backgroundColor: colors.greenSoft }}>
-          <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>Registration sent for review</Text>
-          <Body>{`We will SMS ${formatKenyanPhone(phone)} once the account is approved. They can sign in on their own phone any time with this number.`}</Body>
-          <Button label="Register another member" onPress={() => router.replace('/officer/register')} />
-          <Button label="Back to my list" variant="ghost" onPress={() => router.replace('/officer')} />
+          <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>{t('Registration sent for review')}</Text>
+          <Body>{t('We will SMS {phone} once the account is approved. They can sign in on their own phone any time with this number.', { phone: formatKenyanPhone(phone) })}</Body>
+          <Button label={t('Register another member')} onPress={() => router.replace('/officer/register')} />
+          <Button label={t('Back to my list')} variant="ghost" onPress={() => router.replace('/officer')} />
         </Card>
       )}
     </ScrollScreen>

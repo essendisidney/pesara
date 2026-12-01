@@ -16,6 +16,8 @@ import { formatKsh } from '@/lib/money';
 import { supabase } from '@/lib/supabase';
 import { PRODUCT_ICON, STATUS_LABEL, type MemberFee } from '@/lib/types';
 import { colors, fonts, shadow, space } from '@/theme';
+import { useT } from '@/lib/i18n';
+import { dateLocale } from '@/lib/lang-state';
 
 function QuickAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   return (
@@ -38,6 +40,7 @@ function WorkTile({ icon, label, onPress }: { icon: IconName; label: string; onP
 
 export default function Home() {
   const { session, profile, refreshProfile } = useAuth();
+  const t = useT();
   const { products, requests, summary, reload } = useFinancing();
   const { canEnableFingerprint, enableFingerprint } = useLock();
   const [bioDismissed, setBioDismissed] = useState(() => {
@@ -75,7 +78,7 @@ export default function Home() {
 
   const active = profile?.status === 'active';
   const open = requests.filter(isOpen);
-  const productName = (code: string) => products.find((p) => p.code === code)?.name ?? 'Financing';
+  const productName = (code: string) => t(products.find((p) => p.code === code)?.name ?? 'Financing');
   const first = profile?.full_name?.split(' ')[0];
 
   return (
@@ -85,10 +88,10 @@ export default function Home() {
           <Avatar name={profile?.full_name ?? profile?.phone} />
           <View style={{ flex: 1 }}>
             <Text style={styles.hello}>{first ? `Habari, ${first}` : 'Habari'}</Text>
-            <Text style={styles.sub}>{active ? new Date().toLocaleDateString('en-KE', { weekday: 'long', day: 'numeric', month: 'long' }) : 'Let’s get you set up'}</Text>
+            <Text style={styles.sub}>{active ? new Date().toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' }) : t('Let’s get you set up')}</Text>
           </View>
           {(profile?.role === 'admin' || profile?.role === 'operations') && (
-            <Pressable onPress={() => router.push('/admin')} style={styles.adminBtn} accessibilityLabel="Open admin">
+            <Pressable onPress={() => router.push('/admin')} style={styles.adminBtn} accessibilityLabel={t('Open admin')}>
               <Ionicons name="shield-checkmark" size={20} color={colors.green} />
             </Pressable>
           )}
@@ -100,16 +103,16 @@ export default function Home() {
               <Ionicons name="finger-print" size={24} color={colors.yellow} />
             </View>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ fontWeight: '800', color: colors.ink, fontSize: 15 }}>Open Pesara with your fingerprint</Text>
-              <Text style={{ color: colors.muted, fontSize: 13 }}>No more typing your PIN on this phone.</Text>
+              <Text style={{ fontWeight: '800', color: colors.ink, fontSize: 15 }}>{t('Open Pesara with your fingerprint')}</Text>
+              <Text style={{ color: colors.muted, fontSize: 13 }}>{t('No more typing your PIN on this phone.')}</Text>
             </View>
             <View style={{ gap: 6, alignItems: 'flex-end' }}>
               <Pressable onPress={async () => { if (await enableFingerprint()) setBioDismissed(true); }} accessibilityRole="button"
                 style={{ backgroundColor: colors.green, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 }}>
-                <Text style={{ color: '#fff', fontWeight: '700' }}>Turn on</Text>
+                <Text style={{ color: '#fff', fontWeight: '700' }}>{t('Turn on')}</Text>
               </Pressable>
               <Pressable onPress={() => { setBioDismissed(true); try { window.localStorage.setItem('pesara.bio.later', '1'); } catch { /* fine */ } }} hitSlop={8}>
-                <Text style={{ color: colors.muted, fontSize: 12, fontWeight: '600' }}>Not now</Text>
+                <Text style={{ color: colors.muted, fontSize: 12, fontWeight: '600' }}>{t('Not now')}</Text>
               </Pressable>
             </View>
           </Card>
@@ -125,13 +128,13 @@ export default function Home() {
           return (
             <Pressable onPress={() => router.push('/officer/repayments')} accessibilityRole="button" style={({ pressed }) => [styles.today, pressed && { opacity: 0.92 }]}>
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={styles.todayLabel}>Your field work today</Text>
+                <Text style={styles.todayLabel}>{t('Your field work today')}</Text>
                 <Text style={styles.todayMain}>
-                  {watch == null ? '…' : late.length ? `${late.length} late · ${formatKsh(late.reduce((a, w) => a + w.overdue_minor, 0))}`
-                    : due.length ? `${due.length} due today · ${formatKsh(due.reduce((a, w) => a + (w.next_due_minor ?? 0), 0))}` : 'Nobody late today'}
+                  {watch == null ? '…' : late.length ? t('{n} late · {amount}', { n: late.length, amount: formatKsh(late.reduce((a, w) => a + w.overdue_minor, 0)) })
+                    : due.length ? t('{n} due today · {amount}', { n: due.length, amount: formatKsh(due.reduce((a, w) => a + (w.next_due_minor ?? 0), 0)) }) : t('Nobody late today')}
                 </Text>
                 <Text style={styles.todaySub}>
-                  {watch == null ? '' : `${watch.length} order${watch.length === 1 ? '' : 's'} being repaid${next ? ` · next due ${new Date(next.next_due_date + 'T00:00').toLocaleDateString('en-KE', { weekday: 'short', day: 'numeric', month: 'short' })}` : ''}`}
+                  {watch == null ? '' : `${watch.length === 1 ? t('1 order being repaid') : t('{n} orders being repaid', { n: watch.length })}${next ? ` · ${t('next due {date}', { date: new Date(next.next_due_date + 'T00:00').toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' }) })}` : ''}`}
                 </Text>
               </View>
               <View style={[styles.todayBadge, late.length ? { backgroundColor: colors.dangerSoft } : null]}>
@@ -143,53 +146,53 @@ export default function Home() {
 
         {staff && (
           <View style={styles.workGrid}>
-            <WorkTile icon="person-add" label="Register" onPress={() => router.push('/officer/quick')} />
-            <WorkTile icon="cart" label="Express" onPress={() => router.push('/officer/express')} />
-            <WorkTile icon="calculator" label="Calculator" onPress={() => router.push('/calculator')} />
-            <WorkTile icon="calendar" label="Due & late" onPress={() => router.push('/officer/repayments')} />
-            <WorkTile icon="people-circle" label="Groups" onPress={() => router.push('/officer/groups')} />
-            <WorkTile icon="people" label="My people" onPress={() => router.push('/officer')} />
+            <WorkTile icon="person-add" label={t('Register')} onPress={() => router.push('/officer/quick')} />
+            <WorkTile icon="cart" label={t('Express')} onPress={() => router.push('/officer/express')} />
+            <WorkTile icon="calculator" label={t('Calculator')} onPress={() => router.push('/calculator')} />
+            <WorkTile icon="calendar" label={t('Due & late')} onPress={() => router.push('/officer/repayments')} />
+            <WorkTile icon="people-circle" label={t('Groups')} onPress={() => router.push('/officer/groups')} />
+            <WorkTile icon="people" label={t('My people')} onPress={() => router.push('/officer')} />
           </View>
         )}
 
         {profile?.status === 'pending_kyc' && (
           <Card>
             <IconCircle name="id-card-outline" tone="yellow" />
-            <Text style={styles.cardTitle}>Open your Pesara account</Text>
-            <Text style={styles.cardBody}>Takes about 5 minutes. Have your national ID ready. Once approved you get a member number and can request financing.</Text>
+            <Text style={styles.cardTitle}>{t('Open your Pesara account')}</Text>
+            <Text style={styles.cardBody}>{t('Takes about 5 minutes. Have your national ID ready. Once approved you get a member number and can request financing.')}</Text>
             {reviewNote && (
               <View style={styles.note}>
-                <Text style={{ fontWeight: '700', color: colors.ink }}>Message from Pesara</Text>
+                <Text style={{ fontWeight: '700', color: colors.ink }}>{t('Message from Pesara')}</Text>
                 <Text style={{ color: colors.ink }}>{reviewNote}</Text>
               </View>
             )}
-            <Button label={reviewNote ? 'Update my details' : 'Start'} onPress={() => router.push('/onboarding')} icon="arrow-forward" />
+            <Button label={reviewNote ? t('Update my details') : t('Start')} onPress={() => router.push('/onboarding')} icon="arrow-forward" />
           </Card>
         )}
         {profile?.status === 'under_review' && (
           <Card>
             <IconCircle name="hourglass-outline" tone="yellow" />
-            <Text style={styles.cardTitle}>We are checking your details</Text>
+            <Text style={styles.cardTitle}>{t('We are checking your details')}</Text>
             <Text style={styles.cardBody}>
               {starter?.status === 'due'
-                ? 'Pay your KSh 600 registration below so we can open your account. We usually finish within one working day.'
-                : 'This usually takes one working day. We will send you an SMS when your account is open.'}
+                ? t('Pay your KSh 600 registration below so we can open your account. We usually finish within one working day.')
+                : t('This usually takes one working day. We will send you an SMS when your account is open.')}
             </Text>
           </Card>
         )}
         {savings > 0 && session && <SavingsCard memberId={session.user.id} balance={savings} onChanged={load} />}
         {starter?.status === 'due' && (
-          <FeeCard fee={starter} intro="A one-off KSh 600 to join Pesara." onPaid={load} />
+          <FeeCard fee={starter} intro={t('A one-off KSh 600 to join Pesara.')} onPaid={load} />
         )}
         {starter?.status !== 'due' && maint.length > 0 && (
           <FeeCard fee={maint[0]} onPaid={load}
-            intro={`KSh 200 a month keeps your Pesara account, records and SMS receipts running.${maint.length > 1 ? ` ${maint.length} months are due (${formatKsh(maint.length * 20000)}). Pay the oldest first, or give your field officer the total.` : ''} No penalty is ever added.`} />
+            intro={`${t('KSh 200 a month keeps your Pesara account, records and SMS receipts running.')}${maint.length > 1 ? ` ${t('{n} months are due ({amount}). Pay the oldest first, or give your field officer the total.', { n: maint.length, amount: formatKsh(maint.length * 20000) })}` : ''} ${t('No penalty is ever added.')}`} />
         )}
         {(profile?.status === 'rejected' || profile?.status === 'suspended') && (
           <Card>
             <IconCircle name="alert-circle-outline" tone="red" />
-            <Text style={styles.cardTitle}>{profile.status === 'rejected' ? 'We could not open your account' : 'Your account is on hold'}</Text>
-            <Text style={styles.cardBody}>{reviewNote ?? 'Please contact Pesara for help.'}</Text>
+            <Text style={styles.cardTitle}>{profile.status === 'rejected' ? t('We could not open your account') : t('Your account is on hold')}</Text>
+            <Text style={styles.cardBody}>{reviewNote ?? t('Please contact Pesara for help.')}</Text>
           </Card>
         )}
 
@@ -201,27 +204,27 @@ export default function Home() {
               onPay={() => summary.next && router.push({ pathname: '/finance/[id]', params: { id: summary.next.requestId } })}
             />
             <View style={styles.quickRow}>
-              <QuickAction icon="add-circle-outline" label="Get finance" onPress={() => router.push('/finance')} />
-              <QuickAction icon="phone-portrait-outline" label="Pay" onPress={() => summary.next ? router.push({ pathname: '/finance/[id]', params: { id: summary.next.requestId } }) : router.push('/finance')} />
-              <QuickAction icon="document-text-outline" label="Statement" onPress={() => router.push('/activity')} />
-              <QuickAction icon="calculator-outline" label="Prices" onPress={() => router.push('/calculator')} />
+              <QuickAction icon="add-circle-outline" label={t('Get finance')} onPress={() => router.push('/finance')} />
+              <QuickAction icon="phone-portrait-outline" label={t('Pay')} onPress={() => summary.next ? router.push({ pathname: '/finance/[id]', params: { id: summary.next.requestId } }) : router.push('/finance')} />
+              <QuickAction icon="document-text-outline" label={t('Statement')} onPress={() => router.push('/activity')} />
+              <QuickAction icon="calculator-outline" label={t('Prices')} onPress={() => router.push('/calculator')} />
             </View>
 
-            <Heading action={open.length ? 'See all' : undefined} onAction={() => router.push('/finance')}>Your financing</Heading>
+            <Heading action={open.length ? t('See all') : undefined} onAction={() => router.push('/finance')}>{t('Your financing')}</Heading>
             <Card>
               {open.length === 0 ? (
-                <ListItem icon="sparkles-outline" tone="yellow" title="Nothing open right now" subtitle="Tap Get finance to start a request" onPress={() => router.push('/finance')} />
+                <ListItem icon="sparkles-outline" tone="yellow" title={t('Nothing open right now')} subtitle={t('Tap Get finance to start a request')} onPress={() => router.push('/finance')} />
               ) : (
                 open.slice(0, 3).map((r) => (
                   <ListItem
                     key={r.id}
                     icon={PRODUCT_ICON[r.product_code] ?? 'wallet'}
                     title={productName(r.product_code)}
-                    subtitle={STATUS_LABEL[r.status]}
+                    subtitle={t(STATUS_LABEL[r.status])}
                     right={formatKsh(
                       r.status === 'offered' ? r.sale_price_minor : r.sale_price_minor != null ? r.sale_price_minor - r.paid_minor : r.requested_total_minor,
                     )}
-                    rightSub={r.status === 'offered' ? 'offer' : r.sale_price_minor != null ? 'left' : 'requested'}
+                    rightSub={r.status === 'offered' ? t('offer') : r.sale_price_minor != null ? t('left') : t('requested')}
                     onPress={() => router.push({ pathname: '/finance/[id]', params: { id: r.id } })}
                   />
                 ))
@@ -230,11 +233,11 @@ export default function Home() {
 
             {open.some((r) => r.status === 'offered') && (
               <Card style={{ backgroundColor: colors.yellowSoft }}>
-                <Pill label="Action needed" tone="warn" />
-                <Text style={styles.cardTitle}>You have an offer waiting</Text>
-                <Text style={styles.cardBody}>Check the price and payment plan, then accept or decline.</Text>
+                <Pill label={t('Action needed')} tone="warn" />
+                <Text style={styles.cardTitle}>{t('You have an offer waiting')}</Text>
+                <Text style={styles.cardBody}>{t('Check the price and payment plan, then accept or decline.')}</Text>
                 <Button
-                  label="View offer"
+                  label={t('View offer')}
                   onPress={() => router.push({ pathname: '/finance/[id]', params: { id: open.find((r) => r.status === 'offered')!.id } })}
                 />
               </Card>

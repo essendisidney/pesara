@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Stat } from '@/components/admin-panels';
+import { BusinessHealth } from '@/components/business-health';
 import { Body, Card, Heading, Loading, Pill, ProgressBar, Row, Segmented } from '@/components/ui';
 import { formatDate, formatKsh } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
@@ -68,6 +69,7 @@ export function PerformancePanel() {
 
   return (
     <>
+      {r.finance && <BusinessHealth />}
       <Segmented label="Weekly figures for the last" value={weeks} onChange={setWeeks}
         options={[{ value: '4', label: '4 weeks' }, { value: '8', label: '8 weeks' }, { value: '13', label: '3 months' }]} />
 

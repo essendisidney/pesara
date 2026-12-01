@@ -19,6 +19,7 @@ import {
 } from 'react-native';
 
 import { colors } from '@/theme';
+import { tr } from '@/lib/i18n';
 
 const native = Platform.OS !== 'web';
 const BOX = 16;
@@ -75,7 +76,7 @@ export function RestockLoader({ progress, caption = true, size = 1 }: { progress
     ? progress.interpolate({ inputRange: [0, 1], outputRange: [0, FULL], extrapolate: 'clamp' })
     : loop.interpolate({ inputRange: [0, 1], outputRange: [0, 1] });
   return (
-    <View style={{ alignItems: 'center', gap: 8 }} accessibilityRole="progressbar" accessibilityLabel="Loading">
+    <View style={{ alignItems: 'center', gap: 8 }} accessibilityRole="progressbar" accessibilityLabel={tr('Loading')}>
       <View style={{ width: 48, height: 46, transform: [{ scale: size }] }}>
         <View style={styles.stage}>
           {BOXES.map((_, i) => <Box key={i} t={t} i={i} />)}
@@ -84,7 +85,7 @@ export function RestockLoader({ progress, caption = true, size = 1 }: { progress
         <View style={[styles.leg, { left: 4 }]} />
         <View style={[styles.leg, { right: 4 }]} />
       </View>
-      {caption && !progress && <Text style={styles.caption}>{CAPTIONS[line]}</Text>}
+      {caption && !progress && <Text style={styles.caption}>{tr(CAPTIONS[line])}</Text>}
     </View>
   );
 }
