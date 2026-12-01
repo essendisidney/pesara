@@ -2,10 +2,11 @@
 // Order follows the working day: act first, then check the money, then chase, then reconcile.
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, Text, TextInput, View } from 'react-native';
 
 import { DayReportPanel } from '@/components/day-report';
+import { H, Hero, Money, SoftCard, TaskRow, shillings } from '@/components/premium';
 import { DownloadButton } from '@/components/download-button';
 import { KycGaps } from '@/components/kyc-gaps';
 import { NewClients } from '@/components/new-clients';
@@ -24,13 +25,58 @@ type Dest = 'stock' | 'members' | 'payments' | 'investors' | 'staff';
 export function FinanceHome({ counts, onOpen }: { counts: Counts; onOpen: (t: Dest) => void }) {
   return (
     <>
-      <NeedsYou counts={counts} onOpen={onOpen} />
+      <FinanceToday counts={counts} onOpen={onOpen} />
+      <BankMatch />
       <NewClients finance />
       <KycGaps showOfficer />
       <DayReportPanel />
       <RepaymentsBoard />
-      <BankMatch />
       <Reports onOpen={onOpen} />
+    </>
+  );
+}
+
+type Today = { in_minor: number | null; out_minor: number | null; owed_to_staff_minor: number | null; late_minor: number; late_clients: number; book_minor: number;
+  approve: number; approve_minor: number; payout: number; payout_minor: number; claims: number; remits: number; withdrawals: number; withdrawals_minor: number; members: number };
+
+/** Money in and out today, then everything waiting on finance, each with the one button that does it. */
+function FinanceToday({ counts, onOpen }: { counts: Counts; onOpen: (t: Dest) => void }) {
+  const [d, setD] = useState<Today | null>(null);
+  useFocusEffect(useCallback(() => { supabase.rpc('finance_today').then(({ data }) => setD((data as Today) ?? null)); }, []));
+  useEffect(() => { /* refresh when the counts above change */ supabase.rpc('finance_today').then(({ data }) => setD((data as Today) ?? null)); }, [counts.claims, counts.remits, counts.withdrawals, counts.orders, counts.members]);
+  if (!d) return null;
+  const small = (label: string, v: string, gold?: boolean) => (
+    <View style={{ flex: 1, gap: 2 }}>
+      <Text style={{ fontSize: 11.5, color: H.soft }}>{label}</Text>
+      <Text style={{ fontFamily: 'BricolageGrotesque_700Bold', fontSize: 16, color: gold ? H.gold : H.cream, fontVariant: ['tabular-nums'] }}>{v}</Text>
+    </View>
+  );
+  type R = Parameters<typeof TaskRow>[0];
+  const rows: R[] = [];
+  if (d.approve > 0) rows.push({ icon: 'clipboard-outline', title: 'Approve new clients', sub: `KSh ${shillings(d.approve_minor)} of stock`, count: d.approve, action: 'Review', onPress: () => onOpen('stock') });
+  if (d.payout > 0) rows.push({ icon: 'paper-plane-outline', tone: 'gold', title: 'Pay out orders', sub: `Accepted · KSh ${shillings(d.payout_minor)}`, count: d.payout, action: 'Pay out', onPress: () => onOpen('stock') });
+  if (d.claims + d.remits > 0) rows.push({ icon: 'checkmark-done-outline', tone: 'good', title: 'Confirm payments', sub: `${d.claims} from members · ${d.remits} officer collections`, count: d.claims + d.remits, action: 'Match', onPress: () => onOpen('payments') });
+  if (d.withdrawals > 0) rows.push({ icon: 'wallet-outline', tone: 'grey', title: 'Savings withdrawals', sub: `KSh ${shillings(d.withdrawals_minor)} to M-Pesa`, count: d.withdrawals, action: 'Check', onPress: () => onOpen('payments') });
+  if (d.members > 0) rows.push({ icon: 'person-add-outline', tone: 'grey', title: 'New members to review', count: d.members, action: 'Review', onPress: () => onOpen('members') });
+  return (
+    <>
+      <Hero>
+        <View style={{ gap: 6 }}>
+          <Text style={{ fontSize: 13, color: H.soft }}>Came in today</Text>
+          <Money minor={d.in_minor ?? 0} size={36} />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 10, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(201,174,128,0.35)' }}>
+          {small('Went out (KCB)', shillings(d.out_minor ?? 0))}
+          {small('Late', shillings(d.late_minor), d.late_minor > 0)}
+          {small('Owed to you', shillings(d.owed_to_staff_minor ?? 0))}
+        </View>
+      </Hero>
+      <Heading>{rows.length ? `Needs you · ${rows.length}` : 'Needs you'}</Heading>
+      <SoftCard>
+        {rows.length === 0
+          ? <View style={{ paddingVertical: 16 }}><Body muted>Nothing waiting. New clients and matching are below.</Body></View>
+          : rows.map((r, i) => <TaskRow key={r.title} {...r} last={i === rows.length - 1} />)}
+      </SoftCard>
     </>
   );
 }

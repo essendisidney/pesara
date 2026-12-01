@@ -397,7 +397,7 @@ const styles = StyleSheet.create({
   inputFocus: { borderColor: colors.green, backgroundColor: colors.card },
   button: { borderRadius: radius.pill, paddingVertical: 16, paddingHorizontal: 20, alignItems: 'center', borderWidth: 1 },
   buttonText: { fontSize: 16, fontWeight: '700', letterSpacing: 0.1 },
-  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.lg, gap: 10, ...shadow },
+  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.lg, gap: 10, borderWidth: 1, borderColor: colors.line, ...shadow },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: space.md, paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   rowLabel: { fontSize: 15, color: colors.muted, flex: 1, minWidth: 0, lineHeight: 21 },
   rowValue: { fontSize: 15, color: colors.ink, fontWeight: '600', textAlign: 'right', maxWidth: '62%', lineHeight: 21, fontVariant: ['tabular-nums'] },

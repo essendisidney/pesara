@@ -4,7 +4,8 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BalanceCard } from '@/components/balance-card';
+import { MemberHome } from '@/components/member-home';
+import { OfficerToday } from '@/components/officer-today';
 import { FeeCard } from '@/components/fee-card';
 import { SavingsCard } from '@/components/savings-card';
 import { PullScrollView } from '@/components/refresh';
@@ -12,22 +13,13 @@ import { Avatar, Button, Card, Heading, IconCircle, ListItem, Pill, type IconNam
 import { useAuth } from '@/lib/auth';
 import { useLock } from '@/lib/lock';
 import { isOpen, useFinancing } from '@/lib/financing';
-import { formatKsh } from '@/lib/money';
+import { formatKsh, todayIso } from '@/lib/money';
 import { supabase } from '@/lib/supabase';
 import { PRODUCT_ICON, STATUS_LABEL, type MemberFee } from '@/lib/types';
 import { colors, fonts, shadow, space } from '@/theme';
 import { useT } from '@/lib/i18n';
 import { usePayTo } from '@/lib/pay-to';
 import { dateLocale } from '@/lib/lang-state';
-
-function QuickAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.quick, pressed && { transform: [{ scale: 0.95 }] }]} accessibilityRole="button">
-      <View style={styles.quickTile}><Ionicons name={icon} size={24} color={colors.green} /></View>
-      <Text style={styles.quickLabel}>{label}</Text>
-    </Pressable>
-  );
-}
 
 // Field officer shortcuts: dark tiles so the work tools stand apart from the member's own money.
 function WorkTile({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
@@ -43,7 +35,7 @@ export default function Home() {
   const { session, profile, refreshProfile } = useAuth();
   const t = useT();
   const pay = usePayTo();
-  const { products, requests, summary, reload } = useFinancing();
+  const { products, requests, instalments, summary, reload } = useFinancing();
   const { canEnableFingerprint, enableFingerprint } = useLock();
   const [bioDismissed, setBioDismissed] = useState(() => {
     try { return typeof window !== 'undefined' && window.localStorage?.getItem('pesara.bio.later') === '1'; } catch { return false; }
@@ -53,8 +45,6 @@ export default function Home() {
   const [maint, setMaint] = useState<MemberFee[]>([]);
   const [savings, setSavings] = useState(0);
   const staff = profile?.role === 'officer' || profile?.role === 'admin' || profile?.role === 'operations';
-  type Watch = { overdue_minor: number; next_due_date: string | null; next_due_minor: number | null };
-  const [watch, setWatch] = useState<Watch[] | null>(null);
 
   const load = useCallback(async () => {
     if (!session) return;
@@ -73,7 +63,6 @@ export default function Home() {
     setStarter(fee.data as MemberFee | null);
     setMaint((mf.data as MemberFee[]) ?? []);
     setSavings(Number((sv.data as { balance_minor: number } | null)?.balance_minor ?? 0));
-    if (staff) supabase.rpc('repayment_watchlist').then(({ data }) => setWatch((data as Watch[]) ?? []));
   }, [session, refreshProfile, reload, staff]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -120,31 +109,7 @@ export default function Home() {
           </Card>
         )}
 
-        {staff && (() => {
-          const d = new Date();
-          const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-          const late = (watch ?? []).filter((w) => w.overdue_minor > 0);
-          const due = (watch ?? []).filter((w) => w.overdue_minor === 0 && w.next_due_date === today);
-          const next = (watch ?? []).filter((w) => w.overdue_minor === 0 && w.next_due_date && w.next_due_date > today)
-            .sort((a, b) => (a.next_due_date ?? '').localeCompare(b.next_due_date ?? ''))[0];
-          return (
-            <Pressable onPress={() => router.push('/officer/repayments')} accessibilityRole="button" style={({ pressed }) => [styles.today, pressed && { opacity: 0.92 }]}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={styles.todayLabel}>{t('Your field work today')}</Text>
-                <Text style={styles.todayMain}>
-                  {watch == null ? '…' : late.length ? t('{n} late · {amount}', { n: late.length, amount: formatKsh(late.reduce((a, w) => a + w.overdue_minor, 0)) })
-                    : due.length ? t('{n} due today · {amount}', { n: due.length, amount: formatKsh(due.reduce((a, w) => a + (w.next_due_minor ?? 0), 0)) }) : t('Nobody late today')}
-                </Text>
-                <Text style={styles.todaySub}>
-                  {watch == null ? '' : `${watch.length === 1 ? t('1 order being repaid') : t('{n} orders being repaid', { n: watch.length })}${next ? ` · ${t('next due {date}', { date: new Date(next.next_due_date + 'T00:00').toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' }) })}` : ''}`}
-                </Text>
-              </View>
-              <View style={[styles.todayBadge, late.length ? { backgroundColor: colors.dangerSoft } : null]}>
-                <Ionicons name={late.length ? 'alert' : 'checkmark'} size={22} color={late.length ? colors.danger : colors.green} />
-              </View>
-            </Pressable>
-          );
-        })()}
+        {staff && <OfficerToday showOfficer={profile?.role !== 'officer'} />}
 
         {staff && (
           <View style={styles.workGrid}>
@@ -220,19 +185,9 @@ export default function Home() {
 
         {active && (
           <>
-            <BalanceCard
-              summary={summary}
-              memberNo={profile?.member_no ?? null}
-              onPay={() => summary.next && router.push({ pathname: '/finance/[id]', params: { id: summary.next.requestId } })}
-            />
-            <View style={styles.quickRow}>
-              <QuickAction icon="add-circle-outline" label={t('Get finance')} onPress={() => router.push('/finance')} />
-              <QuickAction icon="phone-portrait-outline" label={t('Pay')} onPress={() => summary.next ? router.push({ pathname: '/finance/[id]', params: { id: summary.next.requestId } }) : router.push('/finance')} />
-              <QuickAction icon="document-text-outline" label={t('Statement')} onPress={() => router.push('/activity')} />
-              <QuickAction icon="calculator-outline" label={t('Prices')} onPress={() => router.push('/calculator')} />
-            </View>
+            <MemberHome summary={summary} requests={requests} instalments={instalments as never} savingsMinor={savings} today={todayIso()} />
 
-            <Heading action={open.length ? t('See all') : undefined} onAction={() => router.push('/finance')}>{t('Your financing')}</Heading>
+            <Heading action={open.length ? t('See all') : undefined} onAction={() => router.push('/finance')}>{t('My orders')}</Heading>
             <Card>
               {open.length === 0 ? (
                 <ListItem icon="sparkles-outline" tone="yellow" title={t('Nothing open right now')} subtitle={t('Tap Get finance to start a request')} onPress={() => router.push('/finance')} />

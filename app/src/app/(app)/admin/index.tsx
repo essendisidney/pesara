@@ -1,8 +1,9 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 
 import { AdminHero, AdminTabs, EnquiriesPanel, FacilitationPanel, OfficersPanel, OverviewPanel, TeamPanel, DownloadReport } from '@/components/admin-panels';
+import { AdminDesk } from '@/components/admin-desk';
 import { ComplaintsPanel } from '@/components/complaints';
 import { InvestorsAdmin } from '@/components/investors-admin';
 import { NewClients } from '@/components/new-clients';
@@ -59,6 +60,8 @@ export default function Admin() {
   // Segregation of duties: only finance admins confirm money; operations oversees people.
   const finance = profile?.role === 'admin';
   const [tab, setTab] = useState<Tab>('overview');
+  const { width } = useWindowDimensions();
+  const wide = width >= 1024;
   const [more, setMore] = useState<More>('officers');
   // Finance keeps the people and website tools under More; operations sees them as tabs.
   const on = (t: Exclude<Tab, 'more'>) => tab === t || (finance && tab === 'more' && more === t);
@@ -190,23 +193,7 @@ export default function Admin() {
   ]), [loadClaims, loadRemits, loadWithdrawals]);
   useFocusEffect(useCallback(() => { loadAll(); }, [loadAll]));
 
-  return (
-    <ScrollScreen title={finance ? 'Admin' : 'Operations'} onRefresh={loadAll}>
-      <AdminHero
-        name={profile?.full_name ?? 'Pesara'}
-        role={owner ? 'Owner' : finance ? 'Finance' : 'Operations'}
-        counts={[
-          { key: 'payments', label: finance ? 'To check' : 'Collections', value: finance ? claims.length + remits.length + withdrawals.length : remits.length, icon: 'cash' },
-          { key: 'members', label: 'To approve', value: members.length, icon: 'person-add' },
-          ...(finance ? [{ key: 'stock', label: 'Orders', value: orders.length, icon: 'cube' as const }] : []),
-          { key: 'repayments', label: 'Late', value: late, icon: 'calendar' },
-        ]}
-        onOpen={(k) => (k === 'repayments' ? router.push('/officer/repayments') : setTab(k as Tab))}
-      />
-      <AdminTabs<Tab>
-        value={tab}
-        onChange={setTab}
-        tabs={finance ? [
+  const adminTabs: { value: Tab; label: string; count?: number }[] = finance ? [
           { value: 'overview', label: 'Today' },
           { value: 'payments', label: 'Payments', count: claims.length + remits.length + withdrawals.length },
           { value: 'stock', label: 'Stock orders', count: orders.length },
@@ -225,8 +212,25 @@ export default function Admin() {
           { value: 'complaints', label: 'Complaints' },
           { value: 'enquiries', label: 'Enquiries' },
           ...(finance ? [{ value: 'investors' as Tab, label: 'Investors' }, { value: 'staff' as Tab, label: 'Staff and pay' }, { value: 'security' as Tab, label: 'Security' }] : []),
+        ];
+  const body = (
+    <>
+      {!(finance && tab === 'overview') && <AdminHero
+        name={profile?.full_name ?? 'Pesara'}
+        role={owner ? 'Owner' : finance ? 'Finance' : 'Operations'}
+        counts={[
+          { key: 'payments', label: finance ? 'To check' : 'Collections', value: finance ? claims.length + remits.length + withdrawals.length : remits.length, icon: 'cash' },
+          { key: 'members', label: 'To approve', value: members.length, icon: 'person-add' },
+          ...(finance ? [{ key: 'stock', label: 'Orders', value: orders.length, icon: 'cube' as const }] : []),
+          { key: 'repayments', label: 'Late', value: late, icon: 'calendar' },
         ]}
-      />
+        onOpen={(k) => (k === 'repayments' ? router.push('/officer/repayments') : setTab(k as Tab))}
+      />}
+      {!wide && <AdminTabs<Tab>
+        value={tab}
+        onChange={setTab}
+        tabs={adminTabs}
+      />}
       {tab === 'overview' && <Button label="New client and order" icon="person-add-outline" onPress={() => router.push('/officer/new-client')} />}
       {tab === 'overview' && finance && (
         <FinanceHome onOpen={(t) => setTab(t)}
@@ -388,6 +392,9 @@ export default function Admin() {
           })}
         </>
       )}
-    </ScrollScreen>
+    </>
   );
+  return wide
+    ? <AdminDesk tabs={adminTabs} value={tab} onChange={setTab} name={profile?.full_name ?? 'Pesara'} role={owner ? 'Owner' : finance ? 'Finance' : 'Operations'} onRefresh={loadAll}>{body}</AdminDesk>
+    : <ScrollScreen title={finance ? 'Admin' : 'Operations'} onRefresh={loadAll}>{body}</ScrollScreen>;
 }

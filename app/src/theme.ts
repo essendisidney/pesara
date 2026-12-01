@@ -7,7 +7,7 @@ import { Platform } from 'react-native';
 // (see lib/appearance) recolours the whole app at once without re-rendering anything.
 export const palettes = {
   light: {
-    green: '#0C3D38',
+    green: '#0A322E',
     greenDeep: '#072B27',
     greenSoft: '#E3F0EA', // mint tint for icon tiles and selected states
     yellow: '#FFB530',
@@ -15,10 +15,10 @@ export const palettes = {
     brass: '#B08D57',
     ink: '#0B1714',
     muted: '#66756F',
-    paper: '#F2F5F3', // cool, slightly green-grey canvas
+    paper: '#F1F3EE', // cool off-white canvas
     card: '#FFFFFF',
     fill: '#EDF1EF', // filled inputs and quiet buttons
-    line: '#E3E9E6',
+    line: '#E4E8E2',
     danger: '#B3261E',
     dangerSoft: '#FCE8E6',
     good: '#1E7A4C',

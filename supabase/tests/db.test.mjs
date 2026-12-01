@@ -1005,6 +1005,22 @@ await service(`update express_settings set contracts_required_from = null`);
   await denied(pend, `select complete_kyc('Pending Person Here', '34567890', '1990-01-01', '${pend}/a.jpg', '${pend}/b.jpg', '${pend}/c.jpg', '2026-11-v1')`, 'kyc: new members use account opening instead', 'Open your account first');
 }
 
+// ---------- home screens: promise to pay, officer's day, finance's day, client's officer
+{
+  const rq = (await service(`select id, member_id from stock_requests where status::text in ('supplier_paid','delivered') limit 1`)).rows[0];
+  if (!rq) { fail('home: no order being repaid to test with'); } else {
+    await denied(rq.member_id, `select record_promise('${rq.id}', current_date + 2)`, 'home: members cannot record promises', 'Field officers');
+    await denied(admin, `select record_promise('${rq.id}', current_date - 1)`, 'home: a promise must be for a coming day', 'next 30 days');
+    await as(admin, `select record_promise('${rq.id}', current_date + 2, 50000, 'After market day')`);
+    const od = (await one(admin, `select officer_today() r`)).r;
+    od && Array.isArray(od.visits) && 'collected_today_minor' in od ? pass('home: officer_today returns the day and the visit list') : fail('officer_today ' + JSON.stringify(od));
+    const ft = (await one(admin, `select finance_today() r`)).r;
+    ft && 'approve' in ft && 'in_minor' in ft && 'late_minor' in ft ? pass('home: finance_today returns money and what is waiting') : fail('finance_today ' + JSON.stringify(ft));
+    await denied(rq.member_id, `select finance_today()`, 'home: members cannot see finance_today', 'Admin or operations');
+    (await one(rq.member_id, `select count(*)::int n from payment_promises`)).n >= 1 ? pass('home: a member sees their own promise') : fail('own promise hidden');
+  }
+}
+
 // ---------- investors (Mudaraba pool) and default rates
 {
   const inv = (await one(admin2, `select save_investor(null, 'Amani Capital', '254733000111', 70, 'MUD-001') id`)).id;
