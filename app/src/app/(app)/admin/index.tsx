@@ -6,6 +6,7 @@ import { AdminHero, AdminTabs, EnquiriesPanel, FacilitationPanel, OfficersPanel,
 import { ComplaintsPanel } from '@/components/complaints';
 import { InvestorsAdmin } from '@/components/investors-admin';
 import { NewClients } from '@/components/new-clients';
+import { DayReportPanel } from '@/components/day-report';
 import { PerformancePanel } from '@/components/performance-panel';
 import { Body, Button, Card, ErrorText, Field, Heading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -214,6 +215,7 @@ export default function Admin() {
         ]}
       />
       {(tab === 'overview' || tab === 'performance') && <DownloadReport />}
+      {tab === 'overview' && finance && <DayReportPanel />}
       {tab === 'overview' && <Button label="New client and order" icon="person-add-outline" onPress={() => router.push('/officer/new-client')} />}
       {tab === 'overview' && <NewClients finance={finance} />}
       {tab === 'overview' && <TeamPanel />}

@@ -274,6 +274,54 @@ export async function downloadMonthlyReport(months: number) {
   sh.finish(`Pesara month-by-month report ${r.as_of}.pdf`);
 }
 
+// ------------------------------------------------------------------ day report
+export async function downloadDayReport(day: string | null) {
+  const { loadDayReport, dayTotals } = await import('./day-report');
+  const r = await loadDayReport(day);
+  const t = dayTotals(r);
+  const ref = `DAY-${r.day}`;
+  const sh = await start('Day report', ref);
+  sh.pairs([
+    ['Day', formatDate(r.day)], ['Paid out', `KSh ${amt(t.stock)} · ${r.payouts.length} orders`],
+    ['Fees and deposits', `KSh ${amt(t.fees)}`], ['Weekly repayments', `KSh ${amt(t.repaid)}`],
+    ['New members', String(r.new_members.length)], ['Agreements signed', String(r.signed_today)],
+  ]);
+  if (r.payouts.length) {
+    sh.heading('Paid out');
+    sh.table(['Time', 'Client', 'Officer', 'Order', 'Payout', 'Stock', 'Price', 'Signed'],
+      r.payouts.map((p) => [p.at, p.name ?? '—', p.officer ?? '—', p.ref, p.payout_ref ?? '—', amt(p.stock_minor), amt(p.price_minor), p.signed ? 'Yes' : 'No']),
+      { small: true, right: [5, 6], foot: ['', 'Total', '', '', '', amt(t.stock), amt(t.price), ''] });
+  }
+  if (r.fees.length) {
+    sh.heading('Fees and deposits recorded');
+    sh.table(['Client', 'For', 'Reference', 'KSh'], r.fees.map((f) => [f.name ?? '—', f.kind, f.reference, amt(f.amount_minor)]), { right: [3], foot: ['Total', '', '', amt(t.fees)] });
+  }
+  if (r.repayments.length) {
+    sh.heading('Weekly repayments');
+    sh.table(['Client', 'Order', 'Reference', 'KSh'], r.repayments.map((p) => [p.name ?? '—', p.ref, p.reference, amt(p.amount_minor)]), { right: [3], foot: ['Total', '', '', amt(t.repaid)] });
+  }
+  if (r.collections.length) {
+    sh.heading('Officer collections');
+    sh.table(['Officer', 'M-Pesa', 'Status', 'KSh'], r.collections.map((c) => [c.officer, c.mpesa_ref, c.status, amt(c.amount_minor)]), { right: [3] });
+  }
+  sh.heading('Still to do');
+  sh.table(['Item', 'Detail'], [
+    ['Orders waiting for approval', String(r.waiting_approval)],
+    ['Paid out, agreement not signed', r.unsigned_paid_out.length ? `${r.unsigned_paid_out.length}: ${r.unsigned_paid_out.map((u) => u.name).join(', ')}` : 'None'],
+    ['Registration owed', r.registration_owed.length ? `${r.registration_owed.map((u) => u.name).join(', ')} (KSh ${amt(r.registration_owed.reduce((a, x) => a + Number(x.amount_minor), 0))})` : 'None'],
+    ['Due the next day', `KSh ${amt(r.due_next_day.amount_minor)} (${r.due_next_day.n} payments)`],
+    ['Late now', r.overdue.members ? `${r.overdue.members} members, KSh ${amt(r.overdue.amount_minor)}` : 'Nobody'],
+  ], { right: [], widths: { 0: 60 } });
+  sh.heading('Money position at the end of the day');
+  sh.table(['Item', 'KSh'], [
+    ['Members owe Pesara', amt(r.position.owed_by_members_minor)], ['Open orders', String(r.position.open_orders)],
+    ['Pesara owes staff (paid personally)', amt(r.position.owed_to_staff_minor)], ['KCB (per books)', amt(r.position.kcb_minor)],
+    ['M-Pesa and SMS charges this day', amt(r.position.charges_today_minor)],
+  ]);
+  sh.stamp('CONFIDENTIAL', checkCode(ref), 'From Pesara’s records and books. For Pesara management only.');
+  sh.finish(`Pesara day report ${r.day}.pdf`);
+}
+
 // ------------------------------------------------------------------ investor statement
 export async function downloadInvestorStatement(investorId: string | null) {
   const { loadInvestorView, headline, monthName, MOVEMENT, pct, ratio } = await import('./investor');

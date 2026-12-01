@@ -2,7 +2,7 @@
 // - The app's code and fonts have a fingerprint in their file names and never change, so they come
 //   straight from the phone's cache after the first visit (this is what makes the app open fast).
 // - The page itself is fetched from the network first so members always get the latest version;
-//   the cached copy is only used when the phone is offline.
+//   the saved copy is used when the phone is offline, or when the server takes over 3 seconds.
 // - Supabase and M-Pesa calls are never touched.
 const CACHE = 'pesara-v5';
 const SHELL = ['/', '/manifest.json', '/logo192.png', '/logo512.png', '/register-sw.js'];
@@ -35,15 +35,19 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
+  // The page: network first, but if the server has not answered in 3 seconds and the phone has a
+  // saved copy, open that copy now and let the fresh one replace it in the background.
+  const network = fetch(req).then((res) => {
+    if (res.ok && req.mode === 'navigate') {
+      const copy = res.clone();
+      caches.open(CACHE).then((c) => c.put('/', copy));
+    }
+    return res;
+  });
+  const saved = () => caches.match(req.mode === 'navigate' ? '/' : req);
+  const slow = new Promise((resolve) => setTimeout(() => saved().then((r) => r && resolve(r)), 3000));
+  e.waitUntil(network.catch(() => null));
   e.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res.ok && req.mode === 'navigate') {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('/', copy));
-        }
-        return res;
-      })
-      .catch(() => caches.match(req.mode === 'navigate' ? '/' : req).then((r) => r || Response.error())),
+    Promise.race([network, slow]).catch(() => saved().then((r) => r || Response.error())),
   );
 });
