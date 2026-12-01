@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Animated, Easing, Platform, Pressable, Text, View } from 'react-native';
 
 import { PinDots, PinPad } from '@/components/pin-pad';
 import { Avatar, Mark, Screen } from '@/components/ui';
@@ -21,13 +21,28 @@ export default function Unlock() {
   const asked = useRef(false);
   const checking = useRef(false);
 
-  // Offer fingerprint or face once, straight away, when the phone supports it.
+  // Opening goes in order: greeting, then the PIN pad, then (once all of it is on screen) the fingerprint prompt.
+  const step = useRef([0, 1, 2].map(() => new Animated.Value(0))).current;
+  const [shown, setShown] = useState(false);
   useEffect(() => {
-    if (biometricAvailable && !asked.current) {
+    const anim = Animated.stagger(180, step.map((v) => Animated.timing(v, {
+      toValue: 1, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web',
+    })));
+    anim.start(() => setShown(true));
+    return () => anim.stop();
+  }, [step]);
+  const rise = (v: Animated.Value) => ({ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] });
+
+  // Offer fingerprint or face once, after the screen has settled, unless they have started typing their PIN.
+  useEffect(() => {
+    if (!shown || !biometricAvailable || asked.current) return;
+    const id = setTimeout(() => {
+      if (asked.current) return;
       asked.current = true;
       unlockWithBiometrics();
-    }
-  }, [biometricAvailable, unlockWithBiometrics]);
+    }, 350);
+    return () => clearTimeout(id);
+  }, [shown, biometricAvailable, unlockWithBiometrics]);
 
   useEffect(() => {
     if (pin.length !== 4 || checking.current) return;
@@ -49,9 +64,11 @@ export default function Unlock() {
   return (
     <Screen dark>
       <StatusBar style="light" />
-      <View style={{ alignItems: 'center', gap: 12, marginTop: 40 }}>
+      <Animated.View style={[{ alignItems: 'center', gap: 12, marginTop: 40 }, rise(step[0])]}>
         {profile?.full_name ? <Avatar name={profile.full_name} size={64} /> : <Mark size={64} />}
         <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>{first ? `Karibu tena, ${first}` : 'Karibu tena'}</Text>
+      </Animated.View>
+      <Animated.View style={[{ alignItems: 'center', gap: 12 }, rise(step[1])]}>
         <Text style={{ color: 'rgba(255,255,255,0.75)' }}>{biometricAvailable ? t('Touch the fingerprint sensor, or enter your PIN') : t('Enter your PIN')}</Text>
         {biometricAvailable && (
           <Pressable onPress={() => unlockWithBiometrics()} accessibilityRole="button" accessibilityLabel={t('Unlock with fingerprint')}
@@ -61,15 +78,15 @@ export default function Unlock() {
             <Text style={{ color: colors.greenDeep, fontWeight: '800', fontSize: 16 }}>{t('Unlock with fingerprint')}</Text>
           </Pressable>
         )}
-      </View>
+      </Animated.View>
       <PinDots value={pin} error={!!error} />
       <Text style={{ color: colors.yellow, textAlign: 'center', minHeight: 22 }}>{error ?? ''}</Text>
-      <View style={{ flex: 1, justifyContent: 'flex-end', gap: 16, paddingBottom: 12 }}>
-        <PinPad value={pin} onChange={(v) => { setError(null); setPin(v); }} onBiometric={biometricAvailable ? unlockWithBiometrics : undefined} />
+      <Animated.View style={[{ flex: 1, justifyContent: 'flex-end', gap: 16, paddingBottom: 12 }, rise(step[2])]}>
+        <PinPad value={pin} onChange={(v) => { asked.current = true; setError(null); setPin(v); }} onBiometric={biometricAvailable ? unlockWithBiometrics : undefined} />
         <Pressable onPress={forgot} hitSlop={10}>
           <Text style={{ color: 'rgba(255,255,255,0.8)', textAlign: 'center', fontWeight: '600' }}>{t('Forgot PIN?')}</Text>
         </Pressable>
-      </View>
+      </Animated.View>
     </Screen>
   );
 }

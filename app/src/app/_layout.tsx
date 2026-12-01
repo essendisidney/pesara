@@ -5,6 +5,9 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
+import { Text, View } from 'react-native';
+
+import { Mark } from '@/components/ui';
 
 import { AppearanceProvider, useAppearance } from '@/lib/appearance';
 import { AuthProvider, useAuth } from '@/lib/auth';
@@ -26,7 +29,8 @@ function RootNavigator() {
     if (loaded) SplashScreen.hideAsync();
   }, [loaded]);
 
-  if (!loaded) return null;
+  // Step 2: the app's own opening screen, the same as the page shell, until sign-in, PIN and fonts are ready.
+  if (!loaded) return <Launch />;
   const signedIn = !!session;
 
   return (
@@ -51,6 +55,15 @@ function RootNavigator() {
         <Stack.Screen name="(app)" />
       </Stack.Protected>
     </Stack>
+  );
+}
+
+function Launch() {
+  return (
+    <View style={{ flex: 1, backgroundColor: '#0C3D38', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
+      <Mark size={72} />
+      <Text style={{ color: '#D2B27C', fontWeight: '600', letterSpacing: 5, fontSize: 13 }}>PESARA</Text>
+    </View>
   );
 }
 
