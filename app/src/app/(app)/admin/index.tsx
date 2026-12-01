@@ -348,7 +348,7 @@ export default function Admin() {
           {claimError && <ErrorText>{claimError}</ErrorText>}
           {finance && <Heading>Where members pay</Heading>}
           {finance && <Card>
-            <Field label="Paybill (KCB is 522522)" value={paybill} onChangeText={setPaybill} keyboardType="number-pad" />
+            <Field label="Paybill (KCB merchant is 522533)" value={paybill} onChangeText={setPaybill} keyboardType="number-pad" />
             <Field label="Account number (Pesara's KCB account)" value={accountNo} onChangeText={setAccountNo} keyboardType="number-pad" />
             {payMsg && <Body>{payMsg}</Body>}
             <Button label="Save payment details" variant="ghost" onPress={savePaymentDetails} />

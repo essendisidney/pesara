@@ -10,6 +10,7 @@ import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 import { useT } from '@/lib/i18n';
+import { usePayTo } from '@/lib/pay-to';
 
 const REGISTRATION = REGISTRATION_MINOR;
 const PASSBOOK = PASSBOOK_MINOR;
@@ -37,6 +38,7 @@ const keyOf = (p: { member_id: string | null; phone: string }) => p.member_id ??
 // A field officer sends one M-Pesa payment for several members and says who paid what.
 export default function Collect() {
   const t = useT();
+  const pay = usePayTo();
   const [people, setPeople] = useState<Person[] | null>(null);
   const [history, setHistory] = useState<Remittance[]>([]);
   const [picks, setPicks] = useState<Record<string, Pick>>({});
@@ -93,7 +95,7 @@ export default function Collect() {
 
   return (
     <ScrollScreen title={t('Send collections')} onRefresh={load}>
-      <Body muted>{t('Send the money you collected to Pesara’s KCB account (Paybill 522522, Account 1358798931), ideally in one M-Pesa payment. Then tick what each member paid and enter the M-Pesa code. Pesara does not take savings: members keep them with their chama. If the money went in several payments, add each one.')}</Body>
+      <Body muted>{t('Send the money you collected to Pesara (Paybill {p}, Account {a}), ideally in one M-Pesa payment. Then tick what each member paid and enter the M-Pesa code. Pesara does not take savings: members keep them with their chama. If the money went in several payments, add each one.', { p: pay.paybill, a: pay.account })}</Body>
       {people.length === 0 && <Body muted>{t('Register members first with Register a member. Only people you registered appear here.')}</Body>}
       {people.map((p) => {
         const k = keyOf(p);

@@ -17,6 +17,7 @@ import { supabase } from '@/lib/supabase';
 import { PRODUCT_ICON, STATUS_LABEL, type MemberFee } from '@/lib/types';
 import { colors, fonts, shadow, space } from '@/theme';
 import { useT } from '@/lib/i18n';
+import { usePayTo } from '@/lib/pay-to';
 import { dateLocale } from '@/lib/lang-state';
 
 function QuickAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
@@ -41,6 +42,7 @@ function WorkTile({ icon, label, onPress }: { icon: IconName; label: string; onP
 export default function Home() {
   const { session, profile, refreshProfile } = useAuth();
   const t = useT();
+  const pay = usePayTo();
   const { products, requests, summary, reload } = useFinancing();
   const { canEnableFingerprint, enableFingerprint } = useLock();
   const [bioDismissed, setBioDismissed] = useState(() => {
@@ -155,6 +157,18 @@ export default function Home() {
           </View>
         )}
 
+        {(active || staff) && (
+          <Pressable onPress={() => router.push('/pay')} accessibilityRole="button" style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: 16, padding: 14 }, pressed && { opacity: 0.9 }]}>
+            <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="cash-outline" size={22} color={colors.yellow} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: '800', color: colors.ink, fontSize: 15 }}>{t('Pay Pesara')}</Text>
+              <Text style={{ color: colors.muted, fontSize: 13 }}>{t('Paybill {p} · Account {a}', { p: pay.paybill, a: pay.account })}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+          </Pressable>
+        )}
         {profile?.needs_details && (
           <Card style={{ backgroundColor: colors.yellowSoft }}>
             <IconCircle name="id-card-outline" tone="yellow" />

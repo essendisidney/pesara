@@ -11,6 +11,7 @@ import { formatKenyanPhone, normalizeKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 import { useT } from '@/lib/i18n';
+import { usePayTo } from '@/lib/pay-to';
 
 type Order = {
   id: string; ref: string; status: string; express: boolean; supplier_name: string;
@@ -31,11 +32,11 @@ type Found = {
 };
 type Item = { name: string; qty: string; price: string };
 const EMPTY_ITEM: Item = { name: '', qty: '1', price: '' };
-const PAY_TO = 'Paybill 522522, Account 1358798931';
 
 // Duka Stock Express: the officer places a pre-approved stock order with the member present.
 export default function Express() {
   const t = useT();
+  const PAY_TO = usePayTo().text;
   const params = useLocalSearchParams<{ phone?: string }>();
   const [phone, setPhone] = useState(params.phone ? formatKenyanPhone(params.phone) : '');
   const [found, setFound] = useState<Found | null>(null);

@@ -7,6 +7,8 @@ import { formatDate, formatKsh, shillingsToMinor } from '@/lib/money';
 import { supabase as defaultClient, type Client } from '@/lib/supabase';
 import { colors } from '@/theme';
 import { useT } from '@/lib/i18n';
+import { PAYBILL, PAY_ACCOUNT } from '@/lib/pay-to';
+import { router } from 'expo-router';
 
 type Settings = { paybill: string; account_no: string | null; account_name: string };
 type Claim = { id: string; amount_minor: number; mpesa_ref: string; status: 'pending' | 'confirmed' | 'rejected'; submitted_at: string; review_note: string | null };
@@ -77,11 +79,12 @@ export function PayToBank({ target, amountMinor, fixedAmount, client = defaultCl
           <View style={{ backgroundColor: colors.yellowSoft, borderRadius: 12, padding: 12, gap: 6 }}>
             <Text style={{ fontWeight: '800', color: colors.ink }}>{t('Pay with M-Pesa')}</Text>
             {step(1, t('Open M-Pesa, then Lipa na M-Pesa, then Pay Bill'))}
-            {step(2, t('Business number: {n}', { n: settings?.paybill ?? '522522' }))}
-            {step(3, t('Account number: {n}', { n: settings?.account_no ?? t('ask your field officer') }))}
+            {step(2, t('Business number: {n}', { n: settings?.paybill ?? PAYBILL }))}
+            {step(3, t('Account number: {n}', { n: settings?.account_no ?? PAY_ACCOUNT }))}
             {step(4, t('Amount: {a}', { a: fixedAmount ? formatKsh(amountMinor) : t('the amount you want to pay') }))}
             {step(5, t('Check the name says {name}, then enter your PIN', { name: settings?.account_name ?? 'PESARA LIMITED' }))}
           </View>
+          <Button label={t('See the payment sign')} variant="ghost" icon="image-outline" onPress={() => router.push('/pay')} />
           {!fixedAmount && <Field label={t('Amount you paid (KSh)')} value={amount} onChangeText={setAmount} keyboardType="number-pad" />}
           <Field label={t('M-Pesa code from your SMS')} value={ref} onChangeText={setRef} autoCapitalize="characters" placeholder={t('e.g. UKU754JAHB')} maxLength={12} />
           <Body muted>{t('Pesara checks the payment, usually the same day, and it then shows on your statement.')}</Body>

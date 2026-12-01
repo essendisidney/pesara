@@ -10,6 +10,7 @@ import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
 import { colors, fonts, radius } from '@/theme';
 import { useT } from '@/lib/i18n';
+import { usePayTo } from '@/lib/pay-to';
 
 type Line = {
   request_id: string; ref: string; member_id: string; member_name: string | null; member_phone: string; officer_name: string | null;
@@ -19,7 +20,6 @@ type Bucket = 'late' | 'today' | 'week' | 'later';
 type Filter = 'all' | Bucket;
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const PAY_TO = 'Paybill 522522, Account 1358798931';
 
 const BUCKET: Record<Bucket, { label: string; tone: string; soft: string; icon: IconName }> = {
   late: { label: 'Late', tone: colors.danger, soft: colors.dangerSoft, icon: 'alert-circle' },
@@ -32,6 +32,7 @@ const BUCKET: Record<Bucket, { label: string; tone: string; soft: string; icon: 
 // Members also get SMS reminders automatically: the day before, on the day, and when late. Never a charge.
 export default function Repayments() {
   const t = useT();
+  const PAY_TO = usePayTo().text;
   const [rows, setRows] = useState<Line[] | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
   const load = useCallback(() => supabase.rpc('repayment_watchlist').then(({ data }) => setRows((data as Line[]) ?? [])), []);

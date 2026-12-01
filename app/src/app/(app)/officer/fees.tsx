@@ -6,6 +6,7 @@ import { GROUP_BOOK_MINOR, MAINTENANCE_MINOR, PASSBOOK_MINOR, REGISTRATION_MINOR
 import { formatKsh } from '@/lib/money';
 import { offerNumbers } from '@/lib/offer';
 import { tr, useT } from '@/lib/i18n';
+import { usePayTo } from '@/lib/pay-to';
 import { supabase } from '@/lib/supabase';
 
 type Band = { min_minor: number; max_minor: number; fee_minor: number };
@@ -30,6 +31,7 @@ function feeFor(bands: Band[], amount: number) {
 
 export default function FeeGuide() {
   const t = useT();
+  const pay = usePayTo();
   const [bands, setBands] = useState<Band[] | null>(null);
   const [plans, setPlans] = useState<Plan[] | null>(null);
 
@@ -116,7 +118,7 @@ export default function FeeGuide() {
         <Body>{t('On her first Express order, if she has not paid the KSh 600 registration, it is added to the upfront payment: deposit + processing fee + KSh 600, in one M-Pesa. Example for KSh 15,000 of stock: 2,250 + 1,000 + 600 = KSh 3,850. Never add it to the weekly payments.')}</Body>
         <Body muted>{t('A member cannot start a new order while a weekly payment is overdue, or if maintenance is unpaid after the 5th of the month. Nothing extra is charged.')}</Body>
         <Body muted>{t('Pesara does not take or hold savings. Never collect savings: members keep them with their chama or a bank. The deposit is her first payment for the stock and is not returned.')}</Body>
-        <Row label={t('Pay to')} value={t('Paybill 522522, Account 1358798931')} strong />
+        <Row label={t('Pay to')} value={t('Paybill {p}, Account {a}', { p: pay.paybill, a: pay.account })} strong />
       </Card>
 
       <Heading>{t('How to talk about it')}</Heading>

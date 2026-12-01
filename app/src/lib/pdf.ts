@@ -5,6 +5,7 @@
 import { Platform } from 'react-native';
 
 import { formatAmount, formatDate } from './money';
+import { PAYBILL, PAY_ACCOUNT } from './pay-to';
 import { supabase } from './supabase';
 
 type Doc = import('jspdf').jsPDF;
@@ -526,7 +527,7 @@ export async function downloadStatement(requestId: string) {
     sh.table(['Date', 'Method', 'Reference', 'KSh'], payments.map((x) => [formatDate(x.received_at.slice(0, 10)), x.method, x.reference, amt(x.amount_minor)]),
       { right: [3], foot: ['Total', '', '', amt(payments.reduce((a, x) => a + Number(x.amount_minor), 0))] });
   }
-  sh.total('Balance outstanding', `KSh ${amt(balance)}`, next ? `Next payment KSh ${amt(Number(next.amount_minor) - Number(next.paid_minor))} due ${formatDate(next.due_date)}. Pay to Paybill 522522, account 1358798931.` : 'Fully paid. Thank you.');
+  sh.total('Balance outstanding', `KSh ${amt(balance)}`, next ? `Next payment KSh ${amt(Number(next.amount_minor) - Number(next.paid_minor))} due ${formatDate(next.due_date)}. Pay to Paybill ${PAYBILL}, account ${PAY_ACCOUNT}.` : 'Fully paid. Thank you.');
   sh.stamp(balance <= 0 ? 'FULLY PAID' : 'ISSUED', checkCode(req.ref), 'The price was fixed when you accepted the offer. Pesara charges no interest and no late-payment penalties. If anything on this statement looks wrong, contact your field officer or Pesara administration.');
   sh.finish(`Pesara statement ${req.ref}.pdf`);
 }

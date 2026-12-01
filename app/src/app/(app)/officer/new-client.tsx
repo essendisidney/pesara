@@ -8,6 +8,7 @@ import { Body, Button, Card, ErrorText, Field, Heading, Row, ScrollScreen, Segme
 import { friendlyError } from '@/lib/errors';
 import { EXPRESS_PLANS, expressQuote, processingFee, type ExpressPlan } from '@/lib/express';
 import { useT } from '@/lib/i18n';
+import { usePayTo } from '@/lib/pay-to';
 import { formatKsh, shillingsToMinor } from '@/lib/money';
 import { formatKenyanPhone, normalizeKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
@@ -17,6 +18,7 @@ const REGISTRATION = 60000;
 
 export default function NewClient() {
   const t = useT();
+  const pay = usePayTo();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [business, setBusiness] = useState('');
@@ -54,7 +56,7 @@ export default function NewClient() {
           <Text style={{ fontWeight: '800', color: colors.ink, fontSize: 18 }}>{`${done.name}: ${done.ref}`}</Text>
           <Body>{t('Sent to finance for approval. When it is approved, the client gets an SMS with the price, the weekly payments and a link to sign the agreement.')}</Body>
           {q && <Row label={t('Client pays now')} value={formatKsh(q.deposit + fee + (done.registration_unpaid ? REGISTRATION : 0))} strong />}
-          <Body muted>{t('Paybill 522522, Account 1358798931.')}</Body>
+          <Body muted>{t('Paybill {p}, Account {a}.', { p: pay.paybill, a: pay.account })}</Body>
         </Card>
         <Button label={t('Enter another client')} icon="person-add-outline" onPress={() => { setDone(null); setName(''); setPhone(''); setBusiness(''); setAmount(''); setTown(''); setNote(''); }} />
         <Button label={t('Back to field officer')} variant="ghost" onPress={() => router.back()} />

@@ -9,10 +9,10 @@ import { formatDate, formatKsh } from '@/lib/money';
 import { supabase } from '@/lib/supabase';
 import { colors, fonts, radius, shadow } from '@/theme';
 import { useT } from '@/lib/i18n';
+import { usePayTo } from '@/lib/pay-to';
 import { dateLocale } from '@/lib/lang-state';
 
 const REGISTRATION = 60000;
-const PAY_TO = 'Paybill 522522, Account 1358798931';
 const QUICK = [5000, 10000, 15000, 20000, 30000, 50000];
 const PLAN_TEXT: Record<ExpressPlan, { title: string; sub: string }> = {
   duka_30: { title: '1 month', sub: '4 weekly · 12%' },
@@ -29,6 +29,7 @@ function paymentDates(weeks: number, from = new Date()) {
 
 export default function Calculator() {
   const t = useT();
+  const PAY_TO = usePayTo().text;
   const [shillings, setShillings] = useState(15000);
   const [text, setText] = useState('15,000');
   const [plan, setPlan] = useState<ExpressPlan>('duka_30');
