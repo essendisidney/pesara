@@ -1,4 +1,6 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { DownloadButton } from '@/components/download-button';
+import { downloadStatement } from '@/lib/pdf';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ContractsCard } from '@/components/contract-view';
@@ -283,6 +285,7 @@ export default function AdminStock() {
 
       {inst.length > 0 && (
         <>
+          <DownloadButton label="Download statement (PDF)" run={() => downloadStatement(String(id))} />
           <Heading>Schedule</Heading>
           <Card>
             <Table columns={[{ label: 'Week due' }, { label: 'Due', width: 72 }, { label: 'Paid', width: 72 }]}

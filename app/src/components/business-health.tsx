@@ -1,5 +1,7 @@
 // Admin → Performance, top: is Pesara making money, what it must lend to break even, what cash is
 // coming in, where the risk sits, and the decisions the numbers point to.
+import { DownloadButton } from '@/components/download-button';
+import { downloadBusinessReport } from '@/lib/pdf';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -69,6 +71,7 @@ export function BusinessHealth() {
     <>
       <Heading>Business health</Heading>
       <Body muted>What the numbers say to do. Red means act now, amber means watch, green means fine.</Body>
+      <DownloadButton label="Download business report (PDF)" run={downloadBusinessReport} />
       {h.signals.map((s, i) => (
         <View key={i} style={{ flexDirection: 'row', gap: 12, backgroundColor: TONE[s.tone].bg, borderRadius: 18, padding: 14 }}>
           <Ionicons name={TONE[s.tone].icon} size={22} color={TONE[s.tone].fg} />

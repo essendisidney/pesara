@@ -5,7 +5,9 @@ import { Pressable, Text, View } from 'react-native';
 
 import { ContractPaper, ContractSign, type Contract } from '@/components/contract-view';
 import { Body, Button, Card, Empty, ErrorText, Field, Heading, Loading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
+import { DownloadButton } from '@/components/download-button';
 import { confirmAction } from '@/lib/confirm';
+import { downloadPayslip } from '@/lib/pdf';
 import { friendlyError } from '@/lib/errors';
 import { useAuth } from '@/lib/auth';
 import { useLang } from '@/lib/i18n';
@@ -154,6 +156,7 @@ export default function MyWork() {
           <Row label="PAYE" value={`− ${formatKsh(s.paye_minor)}`} />
           {s.deductions.map((d, i) => <Row key={i} label={d.label} value={`− ${formatKsh(d.amount_minor)}`} />)}
           <Row label={t('Take-home')} value={formatKsh(s.net_minor)} strong />
+          <DownloadButton label={t('Download payslip (PDF)')} run={() => downloadPayslip(s.id)} />
         </Card>
       ))}
     </ScrollScreen>

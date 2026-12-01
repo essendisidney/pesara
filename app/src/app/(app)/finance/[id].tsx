@@ -1,4 +1,6 @@
 import { ContractsCard } from '@/components/contract-view';
+import { DownloadButton } from '@/components/download-button';
+import { downloadStatement } from '@/lib/pdf';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -205,6 +207,10 @@ export default function FinanceDetail() {
             })}
           </Card>
         </>
+      )}
+
+      {['supplier_paid', 'delivered', 'completed', 'written_off'].includes(req.status) && (
+        <DownloadButton label={t('Download statement (PDF)')} run={() => downloadStatement(req.id)} />
       )}
 
       <Heading>{t('Details')}</Heading>

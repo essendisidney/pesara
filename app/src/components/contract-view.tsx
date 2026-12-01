@@ -9,6 +9,7 @@ import { useLang } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 import { colors, fonts, radius, shadow } from '@/theme';
 import { dateLocale } from '@/lib/lang-state';
+import { downloadContract } from '@/lib/pdf';
 
 export type Contract = {
   kind: 'murabaha' | 'guarantee' | 'employment'; status: 'pending' | 'signed' | 'void'; body: string; name: string | null;
@@ -116,7 +117,7 @@ export function ContractSign({ contract, send, sign, onSigned }: {
           </View>
         </View>
         {contract.signature_sha256 && <Text style={s.hash}>{t('Seal {hash}…', { hash: contract.signature_sha256.slice(0, 16) })}</Text>}
-        {Platform.OS === 'web' && <Button label={t('Save or print a copy (PDF)')} variant="ghost" icon="print-outline" onPress={() => printContract(contract)} />}
+        {Platform.OS === 'web' && <Button label={t('Download a stamped copy (PDF)')} variant="ghost" icon="download-outline" onPress={() => { downloadContract(contract).catch(() => printContract(contract)); }} />}
       </Card>
     );
   }

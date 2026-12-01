@@ -5,7 +5,9 @@ import { Pressable, Text, View } from 'react-native';
 
 import { Stat } from '@/components/admin-panels';
 import { Body, Button, Card, ErrorText, Field, Heading, Loading, Pill, Row, Segmented, Table } from '@/components/ui';
+import { DownloadButton } from '@/components/download-button';
 import { confirmAction } from '@/lib/confirm';
+import { downloadPayrollReport, downloadPayslip } from '@/lib/pdf';
 import { friendlyError } from '@/lib/errors';
 import { formatAmount, formatDate, formatKsh, shillingsToMinor } from '@/lib/money';
 import { formatKenyanPhone, normalizeKenyanPhone } from '@/lib/phone';
@@ -322,6 +324,7 @@ function PayrollSection({ staff }: { staff: Employee[] }) {
                       <Row label="PAYE" value={`− ${formatKsh(s.paye_minor)}`} />
                       {s.deductions.map((d, i) => <Row key={i} label={d.label} value={`− ${formatKsh(d.amount_minor)}`} />)}
                       <Row label="Take-home" value={formatKsh(s.net_minor)} strong />
+                      {run.status !== 'draft' && <DownloadButton label="Download payslip (PDF)" run={() => downloadPayslip(s.id)} />}
                     </View>
                   ) : undefined,
                 };
@@ -329,6 +332,7 @@ function PayrollSection({ staff }: { staff: Employee[] }) {
               total={['Total', '', formatAmount(slips.reduce((a, s) => a + Number(s.nssf_minor) + Number(s.shif_minor) + Number(s.ahl_minor) + Number(s.paye_minor) + Number(s.deductions_minor), 0)), formatAmount(sum('net_minor'))]}
             />
             <Body muted>Amounts in KSh. Tap a name for the full payslip.</Body>
+            <DownloadButton label="Download payroll report (PDF)" run={() => downloadPayrollReport(run.id)} />
           </Card>
           <Card>
             <Text style={{ fontWeight: '700', color: colors.ink }}>Pay to the government by the 9th of next month</Text>
