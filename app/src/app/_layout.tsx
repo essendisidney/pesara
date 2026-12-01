@@ -4,8 +4,8 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { PrivacyShield } from '@/components/privacy';
 import { Mark } from '@/components/ui';
@@ -30,11 +30,36 @@ function RootNavigator() {
     if (loaded) SplashScreen.hideAsync();
   }, [loaded]);
 
-  // Step 2: the app's own opening screen, the same as the page shell, until sign-in, PIN and fonts are ready.
+  // Step 2: the app's own opening screen (identical to the page shell) stays on top until everything is
+  // ready, then fades away over the first screen instead of cutting to it.
+  const fade = useRef(new Animated.Value(1)).current;
+  const [launchGone, setLaunchGone] = useState(false);
+  useEffect(() => {
+    if (!loaded) return;
+    const id = setTimeout(() => Animated.timing(fade, { toValue: 0, duration: 420, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' })
+      .start(() => setLaunchGone(true)), 120);
+    return () => clearTimeout(id);
+  }, [loaded, fade]);
+  // Step 4: after the PIN or fingerprint, the dark lock screen dissolves into the app instead of cutting.
+  const veil = useRef(new Animated.Value(0)).current;
+  const [veilOn, setVeilOn] = useState(false);
+  const wasLocked = useRef(lock.locked);
+  useEffect(() => {
+    if (wasLocked.current && !lock.locked && !!session) {
+      veil.setValue(1); setVeilOn(true);
+      Animated.timing(veil, { toValue: 0, duration: 380, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' })
+        .start(() => setVeilOn(false));
+    }
+    wasLocked.current = lock.locked;
+  }, [lock.locked, session, veil]);
+  const launch = !launchGone && (
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: fade }]}><Launch /></Animated.View>
+  );
   if (!loaded) return <Launch />;
   const signedIn = !!session;
 
   return (
+    <View style={{ flex: 1 }}>
     <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
       {/* Guarantors sign from an SMS link, with or without an account */}
       <Stack.Screen name="sign/[token]" />
@@ -56,6 +81,9 @@ function RootNavigator() {
         <Stack.Screen name="(app)" />
       </Stack.Protected>
     </Stack>
+    {veilOn && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: veil, backgroundColor: '#0C3D38' }]} />}
+    {launch}
+    </View>
   );
 }
 

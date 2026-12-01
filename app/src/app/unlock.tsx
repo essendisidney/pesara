@@ -25,13 +25,13 @@ export default function Unlock() {
   const step = useRef([0, 1, 2].map(() => new Animated.Value(0))).current;
   const [shown, setShown] = useState(false);
   useEffect(() => {
-    const anim = Animated.stagger(180, step.map((v) => Animated.timing(v, {
-      toValue: 1, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web',
+    const anim = Animated.stagger(140, step.map((v) => Animated.timing(v, {
+      toValue: 1, duration: 480, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web',
     })));
-    anim.start(() => setShown(true));
-    return () => anim.stop();
+    const id = setTimeout(() => anim.start(() => setShown(true)), 260);
+    return () => { clearTimeout(id); anim.stop(); };
   }, [step]);
-  const rise = (v: Animated.Value) => ({ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] });
+  const rise = (v: Animated.Value) => ({ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] });
 
   // Offer fingerprint or face once, after the screen has settled, unless they have started typing their PIN.
   useEffect(() => {
@@ -40,7 +40,7 @@ export default function Unlock() {
       if (asked.current) return;
       asked.current = true;
       unlockWithBiometrics();
-    }, 350);
+    }, 500);
     return () => clearTimeout(id);
   }, [shown, biometricAvailable, unlockWithBiometrics]);
 

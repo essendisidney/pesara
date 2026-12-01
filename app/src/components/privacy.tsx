@@ -1,13 +1,13 @@
 // Keeping what is on screen inside the app.
 // - Phone app (Android): screenshots and screen recording are blocked outright.
 // - Browser and installed web app: browsers do not let any website block screenshots, so instead:
-//   * the screen is covered whenever the app is in the background, in the app switcher or loses focus,
+//   * the screen is covered (with a soft fade back) whenever the app is in the background or the app switcher,
 //   * every signed-in screen carries a faint mark with the viewer's number and the time, so a leaked
 //     picture shows whose phone it came from,
 //   * copying, long-press menus and printing are switched off outside form fields.
 import { usePreventScreenCapture } from 'expo-screen-capture';
-import { useEffect, useState, type ReactNode } from 'react';
-import { AppState, Platform, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, AppState, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { Mark } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -25,28 +25,23 @@ function useHidden() {
     if (web) {
       if (typeof document === 'undefined') return;
       const vis = () => setHidden(document.visibilityState !== 'visible');
-      const blur = () => setHidden(true);
-      const focus = () => setHidden(document.visibilityState !== 'visible');
+      const gone = () => setHidden(true);
       const noMenu = (e: Event) => {
         const t = e.target as HTMLElement | null;
         if (!t || !t.closest('input, textarea')) e.preventDefault();
       };
       document.addEventListener('visibilitychange', vis);
-      window.addEventListener('blur', blur);
-      window.addEventListener('focus', focus);
-      window.addEventListener('pagehide', blur);
+      window.addEventListener('pagehide', gone);
       document.addEventListener('contextmenu', noMenu);
       document.addEventListener('copy', noMenu);
       return () => {
         document.removeEventListener('visibilitychange', vis);
-        window.removeEventListener('blur', blur);
-        window.removeEventListener('focus', focus);
-        window.removeEventListener('pagehide', blur);
+        window.removeEventListener('pagehide', gone);
         document.removeEventListener('contextmenu', noMenu);
         document.removeEventListener('copy', noMenu);
       };
     }
-    const sub = AppState.addEventListener('change', (s) => setHidden(s !== 'active'));
+    const sub = AppState.addEventListener('change', (s) => setHidden(s === 'background'));
     return () => sub.remove();
   }, []);
   return hidden;
@@ -80,12 +75,25 @@ export function PrivacyShield({ children }: { children: ReactNode }) {
       {!web && <NativeCaptureBlock />}
       {children}
       {session && phone.length >= 12 && <Watermark phone={phone} />}
-      {hidden && session && (
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: '#0C3D38', alignItems: 'center', justifyContent: 'center', gap: 14 }]}>
-          <Mark size={64} />
-          <Text style={{ color: '#D2B27C', fontWeight: '600', letterSpacing: 5, fontSize: 13 }}>PESARA</Text>
-        </View>
-      )}
+      {session && <Cover hidden={hidden} />}
     </View>
+  );
+}
+
+// Appears at once when the app goes to the background (so the app switcher never shows content),
+// and fades gently away when it comes back.
+function Cover({ hidden }: { hidden: boolean }) {
+  const o = useRef(new Animated.Value(0)).current;
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    if (hidden) { o.setValue(1); setOn(true); return; }
+    Animated.timing(o, { toValue: 0, duration: 260, useNativeDriver: !web }).start(() => setOn(false));
+  }, [hidden, o]);
+  if (!on && !hidden) return null;
+  return (
+    <Animated.View pointerEvents={hidden ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { opacity: o, backgroundColor: '#0C3D38', alignItems: 'center', justifyContent: 'center', gap: 14 }]}>
+      <Mark size={72} />
+      <Text style={{ color: '#D2B27C', fontWeight: '600', letterSpacing: 5, fontSize: 13 }}>PESARA</Text>
+    </Animated.View>
   );
 }
