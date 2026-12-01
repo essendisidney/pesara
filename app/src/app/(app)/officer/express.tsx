@@ -20,7 +20,7 @@ type Order = {
 type Found = {
   member_id: string; full_name: string | null; phone: string; status: string; is_self: boolean;
   duka: { name: string; town: string; main_supplier: string | null } | null;
-  express: { limit_minor: number; savings_minor: number; orders_completed: number; cap_minor: number; hold: string | null; route: 'chama' | 'business' | null; takings_minor: number | null };
+  express: { limit_minor: number; savings_minor: number; orders_completed: number; cap_minor: number; hold: string | null; route: 'chama' | 'business' | null; takings_minor: number | null; registration_due_minor?: number };
   business: { monthly_takings_minor: number; evidence: string; guarantor_name: string; guarantor_phone: string; guarantor_relationship: string; checked_at: string } | null;
   chama: { chama_name: string; treasurer_name: string; treasurer_phone: string; amount_minor: number; checked_at: string } | null;
   savings: { balance_minor: number; locked_minor: number; available_minor: number; pending_withdrawal_minor: number };
@@ -282,7 +282,10 @@ export default function Express() {
               <Row label="Pesara's markup" value={formatKsh(quote.markup)} />
               <Row label="Price to pay weekly" value={formatKsh(quote.price)} strong />
               <Row label={`${quote.weeks} weekly payments`} value={formatKsh(quote.weekly[0])} strong />
-              <Body muted>Plus the processing fee from the fee guide, paid with the deposit.</Body>
+              {!!found.express.registration_due_minor && <Row label="Registration (first order only)" value={formatKsh(found.express.registration_due_minor)} />}
+              <Body muted>{found.express.registration_due_minor
+                ? 'She pays the deposit, the processing fee from the fee guide and the KSh 600 registration together, in one M-Pesa.'
+                : 'Plus the processing fee from the fee guide, paid with the deposit.'}</Body>
               {total > found.express.limit_minor && <ErrorText>{`Above the member's limit of ${formatKsh(found.express.limit_minor)}.`}</ErrorText>}
             </View>
           )}
@@ -312,7 +315,7 @@ export default function Express() {
 
           {o.status === 'accepted' && o.upfront && o.upfront.status === 'due' && !o.upfront.checking && (
             <>
-              <Body>{`The member pays ${formatKsh(o.upfront.amount_minor)} (deposit and fee) to ${PAY_TO}. Enter the M-Pesa code from their message.`}</Body>
+              <Body>{`The member pays ${formatKsh(o.upfront.amount_minor)} upfront (deposit and fee, plus registration on her first order) to ${PAY_TO}. Enter the M-Pesa code from their message.`}</Body>
               <Field label="M-Pesa code" value={code} onChangeText={setCode} autoCapitalize="characters" placeholder="e.g. UKU754JAHB" maxLength={12} />
               <Button label="Send for checking" variant="accent" onPress={() => sendPayment(o, true)} loading={busy} />
             </>

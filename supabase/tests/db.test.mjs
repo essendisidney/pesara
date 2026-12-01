@@ -508,17 +508,21 @@ const xo = (await one(mary, `select officer_express_order('${ex}','Bidco Eastlei
 const xr = (await service(`select status, deposit_minor d, markup_minor m, processing_fee_minor f, sale_price_minor s, express, entered_by from stock_requests where id='${xo}'`)).rows[0];
 xr.status === 'offered' && Number(xr.d) === 225000 && Number(xr.m) === 153000 && Number(xr.f) === 100000 && Number(xr.s) === 1428000 && xr.express && xr.entered_by === mary
   ? pass('express: offer made at once (deposit 2,250, markup 1,530, fee 1,000, price 14,280)') : fail('express offer ' + JSON.stringify(xr));
-(await service(`select message from sms_outbox where source_type='express_offer' and source_id='${xo}'`)).rows[0]?.message.includes('3,250') ? pass('express: member gets the terms and the KSh 3,250 to pay by SMS') : fail('express sms');
+(await service(`select message from sms_outbox where source_type='express_offer' and source_id='${xo}'`)).rows[0]?.message.includes('3,850 now (deposit, fee and KSh 600 registration)') ? pass('express: member gets the terms and KSh 3,850 to pay by SMS (deposit, fee and registration)') : fail('express sms');
 await as(mary, `select officer_accept_express('${xo}')`);
 const xi = (await service(`select count(*)::int n, sum(amount_minor)::int s, min(amount_minor)::int lo from stock_instalments where request_id='${xo}'`)).rows[0];
 xi.n === 4 && xi.s === 1428000 && xi.lo === 357000 ? pass('express: 4 weekly payments of KSh 3,570') : fail('express instalments ' + JSON.stringify(xi));
 const xfee = (await service(`select id, amount_minor from member_fees where request_id='${xo}' and kind='upfront'`)).rows[0];
-Number(xfee.amount_minor) === 325000 ? pass('express: upfront KSh 3,250 is due') : fail('express upfront ' + JSON.stringify(xfee));
+Number(xfee.amount_minor) === 385000 ? pass('express: upfront KSh 3,850 is due (3,250 + 600 registration not yet paid)') : fail('express upfront ' + JSON.stringify(xfee));
 await denied(admin2, `select mark_supplier_paid('${xo}','BANKREF001')`, 'express: wholesaler not paid before the upfront is confirmed', 'upfront');
-const xc = (await one(mary, `select officer_submit_claim('${ex}','${xfee.id}',null,325000,'EXP1234567') id`)).id;
+const xc = (await one(mary, `select officer_submit_claim('${ex}','${xfee.id}',null,385000,'EXP1234567') id`)).id;
 await as(admin2, `select review_payment_claim('${xc}', true, null)`);
 await as(admin2, `select mark_supplier_paid('${xo}','BANKREF001')`);
 (await service(`select status from stock_requests where id='${xo}'`)).rows[0].status === 'supplier_paid' ? pass('express: confirmed upfront, wholesaler paid the same day') : fail('express pay supplier');
+const xreg = (await service(`select status, reference from member_fees where member_id='${ex}' and kind='registration'`)).rows[0];
+xreg?.status === 'paid' && xreg.reference === 'EXP1234567-REG' ? pass('express: paying the upfront also marks registration paid') : fail('express registration ' + JSON.stringify(xreg));
+const xinc = (await service(`select coalesce(sum(l.credit_minor - l.debit_minor),0)::bigint b from journal_lines l join ledger_accounts a on a.id=l.account_id join journal_entries e on e.id=l.entry_id where a.code='4110' and e.source_type='fee_payment' and e.source_id='${xfee.id}'`)).rows[0].b;
+Number(xinc) === 60000 ? pass('express: KSh 600 booked as registration income') : fail('express reg income ' + xinc);
 const f2 = (await one(mary, `select officer_find_member('0711700001') m`)).m;
 f2.express.hold?.includes('open') && f2.order?.next_due?.amount_minor === 357000 ? pass('express: one open order at a time; officer sees the next KSh 3,570') : fail('express open ' + JSON.stringify(f2));
 await service(`update stock_instalments set due_date = current_date - 3 where request_id='${xo}' and seq=1`);
@@ -551,7 +555,7 @@ await as(mary, `select record_chama_savings('${ex2}', 1000000, 'Pumwani Group', 
 const yo = (await one(mary, `select officer_express_order('${ex2}','Bidco Pumwani','Till 777777',${xitems(15000)},'duka_30',${gx}) id`)).id;
 await as(mary, `select officer_accept_express('${yo}')`);
 const yfee = (await service(`select id from member_fees where request_id='${yo}' and kind='upfront'`)).rows[0].id;
-const yc = (await one(mary, `select officer_submit_claim('${ex2}','${yfee}',null,325000,'EXP7654321') id`)).id;
+const yc = (await one(mary, `select officer_submit_claim('${ex2}','${yfee}',null,385000,'EXP7654321') id`)).id;
 await as(admin2, `select review_payment_claim('${yc}', true, null)`);
 await as(admin2, `select mark_supplier_paid('${yo}','BANKREF002')`);
 await as(admin2, `select record_stock_payment('${yo}', 1428000, 'FULLPAY001', 'bank')`);
