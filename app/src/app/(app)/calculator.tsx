@@ -1,89 +1,244 @@
-import { useEffect, useState } from 'react';
-import { Linking, Platform, Share, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useEffect, useMemo, useState } from 'react';
+import { Linking, Platform, Pressable, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
-import { Body, Button, Card, ErrorText, Field, Heading, Row, ScrollScreen, Segmented } from '@/components/ui';
+import { Button, Card, Heading, ScrollScreen } from '@/components/ui';
 import { EXPRESS_PLANS, expressQuote, type ExpressPlan } from '@/lib/express';
-import { formatKsh, shillingsToMinor } from '@/lib/money';
+import { formatDate, formatKsh } from '@/lib/money';
 import { supabase } from '@/lib/supabase';
-import { colors } from '@/theme';
+import { colors, fonts, radius, shadow } from '@/theme';
 
 const REGISTRATION = 60000;
 const PAY_TO = 'Paybill 522522, Account 1358798931';
+const QUICK = [5000, 10000, 15000, 20000, 30000, 50000];
+const PLAN_TEXT: Record<ExpressPlan, { title: string; sub: string }> = {
+  duka_30: { title: '1 month', sub: '4 Fridays · 12%' },
+  duka_14: { title: '2 weeks', sub: '2 Fridays · 10%' },
+};
 
-// Duka Stock price calculator for officers and members. Same rules as the server.
+// Same rule as the server: the first Friday at least a week after the stock is paid for.
+function fridays(weeks: number, from = new Date()) {
+  const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 7);
+  d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7));
+  return Array.from({ length: weeks }, (_, i) => {
+    const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i * 7);
+    return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  });
+}
+
 export default function Calculator() {
-  const [amount, setAmount] = useState('15000');
+  const [shillings, setShillings] = useState(15000);
+  const [text, setText] = useState('15,000');
   const [plan, setPlan] = useState<ExpressPlan>('duka_30');
-  const [first, setFirst] = useState<'yes' | 'no'>('yes');
+  const [firstOrder, setFirstOrder] = useState(true);
   const [fee, setFee] = useState<number | null>(null);
-  const cost = shillingsToMinor(amount) ?? 0;
-  const valid = cost >= 100000 && cost % 100 === 0;
+  const [copied, setCopied] = useState(false);
+
+  const cost = shillings * 100;
+  const valid = shillings >= 1000;
   const q = valid ? expressQuote(cost, plan) : null;
+  const other = valid ? expressQuote(cost, plan === 'duka_30' ? 'duka_14' : 'duka_30') : null;
+  const dates = useMemo(() => fridays(EXPRESS_PLANS[plan].weeks), [plan]);
 
   useEffect(() => {
-    if (!q) return setFee(null);
+    if (!q) { setFee(null); return; }
     let live = true;
     supabase.rpc('processing_fee_quote', { p_amount_minor: q.financed }).then(({ data }) => { if (live) setFee(data == null ? null : Number(data)); });
     return () => { live = false; };
   }, [q?.financed]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const reg = first === 'yes' ? REGISTRATION : 0;
+  const reg = firstOrder ? REGISTRATION : 0;
   const upfront = q && fee != null ? q.deposit + fee + reg : null;
+  const sameWeekly = q ? q.weekly.every((w) => w === q.weekly[0]) : true;
+
+  function setAmount(sh: number) {
+    const v = Math.max(0, Math.min(200000, Math.round(sh)));
+    setShillings(v);
+    setText(v ? v.toLocaleString('en-KE') : '');
+    setCopied(false);
+  }
+  function onType(t: string) {
+    const digits = t.replace(/[^0-9]/g, '');
+    setText(digits ? Number(digits).toLocaleString('en-KE') : '');
+    setShillings(Number(digits || 0));
+    setCopied(false);
+  }
 
   function message() {
     if (!q || upfront == null || fee == null) return '';
     return [
-      `Pesara Duka Stock: ${formatKsh(cost)} of stock`,
+      `Pesara Duka Stock: ${formatKsh(cost)} of stock for your duka`,
       `Pay now: ${formatKsh(upfront)} (deposit ${formatKsh(q.deposit)} + processing fee ${formatKsh(fee)}${reg ? ` + registration ${formatKsh(reg)}` : ''})`,
-      `Then ${q.weeks} weekly payments of ${formatKsh(q.weekly[0])} every Friday (total ${formatKsh(q.price)}).`,
-      `Fixed price, no extra charge for paying late. Pay to ${PAY_TO}.`,
+      `Then ${q.weeks} weekly payments of ${formatKsh(q.weekly[0])}, every Friday from ${formatDate(dates[0])}. Fixed price ${formatKsh(q.price)}.`,
+      `No extra charge for paying late. Pay to ${PAY_TO}.`,
     ].join('\n');
   }
-
   async function share() {
-    const text = message();
-    if (!text) return;
-    if (Platform.OS === 'web') {
-      await Linking.openURL(`https://wa.me/?text=${encodeURIComponent(text)}`);
-    } else {
-      await Share.share({ message: text });
-    }
+    const t = message();
+    if (!t) return;
+    if (Platform.OS === 'web') await Linking.openURL(`https://wa.me/?text=${encodeURIComponent(t)}`);
+    else await Share.share({ message: t });
+  }
+  async function copy() {
+    const t = message();
+    if (!t) return;
+    try { await navigator.clipboard.writeText(t); setCopied(true); } catch { await Share.share({ message: t }); }
   }
 
   return (
     <ScrollScreen title="Price calculator">
-      <Body muted>Work out exactly what a member pays for Duka Stock before placing the order.</Body>
+      {/* The answer first: what she pays today, then each Friday. */}
+      <LinearGradient colors={['#11504A', colors.green, colors.greenDeep]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
+        <View pointerEvents="none" style={s.ring} />
+        <Text style={s.heroLabel}>Pays now</Text>
+        <Text style={s.heroAmount} adjustsFontSizeToFit numberOfLines={1}>{upfront == null ? (valid ? '…' : 'KSh 0') : formatKsh(upfront)}</Text>
+        <Text style={s.heroSub}>
+          {q ? `then ${q.weeks} × ${formatKsh(q.weekly[0])}${sameWeekly ? '' : ' (about)'} every Friday` : 'Enter at least KSh 1,000 of stock'}
+        </Text>
+        {q && (
+          <View style={s.heroChips}>
+            <View style={s.chip}><Text style={s.chipText}>{`Stock ${formatKsh(cost)}`}</Text></View>
+            <View style={s.chip}><Text style={s.chipText}>{`Pays back ${formatKsh(q.price)}`}</Text></View>
+          </View>
+        )}
+      </LinearGradient>
+
       <Card>
-        <Field label="Stock amount, KSh" value={amount} onChangeText={setAmount} keyboardType="number-pad" />
-        {!valid && amount.trim() !== '' && <ErrorText>Enter at least KSh 1,000, in whole shillings.</ErrorText>}
-        <Segmented<ExpressPlan> label="Pay back over" value={plan} onChange={setPlan}
-          options={(Object.keys(EXPRESS_PLANS) as ExpressPlan[]).map((k) => ({ value: k, label: k === 'duka_30' ? '1 month · 4 Fridays' : '2 weeks · 2 Fridays' }))} />
-        <Segmented label="First order? (registration not yet paid)" value={first} onChange={setFirst}
-          options={[{ value: 'yes', label: 'Yes, add KSh 600' }, { value: 'no', label: 'No, already registered' }]} />
+        <Text style={s.label}>Stock amount</Text>
+        <View style={s.amountRow}>
+          <Pressable onPress={() => setAmount(shillings - 1000)} style={s.step} accessibilityLabel="Less 1,000" hitSlop={6}>
+            <Ionicons name="remove" size={22} color={colors.green} />
+          </Pressable>
+          <View style={s.amountBox}>
+            <Text style={s.ksh}>KSh</Text>
+            <TextInput value={text} onChangeText={onType} keyboardType="number-pad" style={s.amountInput} accessibilityLabel="Stock amount in shillings" placeholder="0" placeholderTextColor="#9AA8A2" />
+          </View>
+          <Pressable onPress={() => setAmount(shillings + 1000)} style={s.step} accessibilityLabel="Add 1,000" hitSlop={6}>
+            <Ionicons name="add" size={22} color={colors.green} />
+          </Pressable>
+        </View>
+        <View style={s.quickRow}>
+          {QUICK.map((v) => (
+            <Pressable key={v} onPress={() => setAmount(v)} style={[s.quick, shillings === v && s.quickOn]} accessibilityRole="button">
+              <Text style={[s.quickText, shillings === v && { color: '#fff' }]}>{v >= 1000 ? `${v / 1000}k` : v}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </Card>
+
+      <View style={s.planRow}>
+        {(['duka_30', 'duka_14'] as ExpressPlan[]).map((p) => {
+          const on = plan === p;
+          const preview = p === plan ? q : other;
+          return (
+            <Pressable key={p} onPress={() => setPlan(p)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={[s.plan, on && s.planOn]}>
+              <View style={s.planTop}>
+                <Text style={[s.planTitle, on && { color: '#fff' }]}>{PLAN_TEXT[p].title}</Text>
+                <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={20} color={on ? colors.yellow : colors.muted} />
+              </View>
+              <Text style={[s.planSub, on && { color: 'rgba(255,255,255,0.7)' }]}>{PLAN_TEXT[p].sub}</Text>
+              {preview && <Text style={[s.planWeekly, on && { color: '#fff' }]}>{`${formatKsh(preview.weekly[0])}/wk`}</Text>}
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ flex: 1 }}>
+          <Text style={s.rowTitle}>First order</Text>
+          <Text style={s.rowSub}>Adds the one-off KSh 600 registration to what she pays now</Text>
+        </View>
+        <Switch value={firstOrder} onValueChange={(v) => { setFirstOrder(v); setCopied(false); }}
+          trackColor={{ true: colors.green, false: colors.line }} thumbColor="#fff" accessibilityLabel="First order" />
       </Card>
 
       {q && (
         <>
           <Heading>Pay now</Heading>
           <Card>
-            <Row label="Deposit (15%)" value={formatKsh(q.deposit)} />
-            <Row label="Processing fee" value={fee == null ? '…' : formatKsh(fee)} />
-            {reg > 0 && <Row label="Registration (first order only)" value={formatKsh(reg)} />}
-            <View style={{ height: 1, backgroundColor: colors.line, marginVertical: 4 }} />
-            <Row label="Total to pay now" value={upfront == null ? '…' : formatKsh(upfront)} strong />
+            <Line label="Deposit (15% of stock)" value={formatKsh(q.deposit)} />
+            <Line label="Processing fee" value={fee == null ? '…' : formatKsh(fee)} />
+            {reg > 0 && <Line label="Registration (first order only)" value={formatKsh(reg)} />}
+            <View style={s.rule} />
+            <Line label="Total today" value={upfront == null ? '…' : formatKsh(upfront)} strong />
           </Card>
-          <Heading>Then every Friday</Heading>
+
+          <Heading>Every Friday</Heading>
           <Card>
-            <Row label="Pesara pays the wholesaler" value={formatKsh(cost)} />
-            <Row label="Pesara finances" value={formatKsh(q.financed)} />
-            <Row label={`Markup (${EXPRESS_PLANS[plan].markupBps / 100}%)`} value={formatKsh(q.markup)} />
-            <Row label="Fixed price to pay back" value={formatKsh(q.price)} strong />
-            <Row label={`${q.weeks} weekly payments`} value={q.weekly.every((w) => w === q.weekly[0]) ? formatKsh(q.weekly[0]) : q.weekly.map((w) => formatKsh(w)).join(', ')} strong />
+            {q.weekly.map((w, i) => (
+              <View key={i} style={s.tl}>
+                <View style={s.tlDotCol}>
+                  <View style={[s.tlDot, i === 0 && { backgroundColor: colors.yellow }]} />
+                  {i < q.weekly.length - 1 && <View style={s.tlLine} />}
+                </View>
+                <View style={{ flex: 1, paddingBottom: i < q.weekly.length - 1 ? 14 : 0 }}>
+                  <Text style={s.rowTitle}>{`Week ${i + 1}`}</Text>
+                  <Text style={s.rowSub}>{`Fri ${formatDate(dates[i])}`}</Text>
+                </View>
+                <Text style={s.tlAmount}>{formatKsh(w)}</Text>
+              </View>
+            ))}
+            <View style={s.rule} />
+            <Line label="Pesara finances" value={formatKsh(q.financed)} />
+            <Line label={`Markup (${EXPRESS_PLANS[plan].markupBps / 100}%)`} value={formatKsh(q.markup)} />
+            <Line label="Fixed price, never more" value={formatKsh(q.price)} strong />
           </Card>
-          <Body muted>{`No extra charge for paying late. Pay to ${PAY_TO}.`}</Body>
-          <Button label="Send to the member on WhatsApp" icon="logo-whatsapp" onPress={share} disabled={upfront == null} />
+          <Text style={s.foot}>{`Dates assume the stock is paid for today. No extra charge for paying late. Pay to ${PAY_TO}.`}</Text>
+
+          <Button label="Send on WhatsApp" icon="logo-whatsapp" onPress={share} disabled={upfront == null} />
+          <Button label={copied ? 'Copied' : 'Copy the message'} variant="ghost" icon={copied ? 'checkmark' : 'copy-outline'} onPress={copy} disabled={upfront == null} />
         </>
       )}
     </ScrollScreen>
   );
 }
+
+function Line({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <View style={s.line}>
+      <Text style={[s.lineLabel, strong && { color: colors.ink, fontWeight: '800' }]}>{label}</Text>
+      <Text style={[s.lineValue, strong && { fontFamily: fonts.display, fontSize: 18 }]}>{value}</Text>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  hero: { borderRadius: radius.xl, padding: 22, gap: 6, overflow: 'hidden' },
+  ring: { position: 'absolute', right: -60, top: -70, width: 200, height: 200, borderRadius: 100, borderWidth: 30, borderColor: 'rgba(255,181,48,0.15)' },
+  heroLabel: { color: 'rgba(255,255,255,0.72)', fontSize: 13, fontWeight: '600' },
+  heroAmount: { color: '#fff', fontSize: 46, lineHeight: 52, fontFamily: fonts.display, letterSpacing: -1.4, fontVariant: ['tabular-nums'] },
+  heroSub: { color: colors.yellow, fontSize: 16, fontFamily: fonts.displayMedium },
+  heroChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  chip: { backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  chipText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  label: { fontSize: 13, fontWeight: '700', color: colors.muted },
+  amountRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  step: { width: 48, height: 48, borderRadius: 16, backgroundColor: colors.greenSoft, alignItems: 'center', justifyContent: 'center' },
+  amountBox: { flex: 1, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 6, backgroundColor: colors.fill, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 10 },
+  ksh: { fontSize: 16, color: colors.muted, fontWeight: '700' },
+  amountInput: { fontSize: 30, fontFamily: fonts.display, color: colors.ink, minWidth: 90, textAlign: 'center', padding: 0 },
+  quickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  quick: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: colors.fill },
+  quickOn: { backgroundColor: colors.green },
+  quickText: { fontWeight: '800', color: colors.green, fontSize: 14 },
+  planRow: { flexDirection: 'row', gap: 10 },
+  plan: { flex: 1, backgroundColor: colors.card, borderRadius: radius.lg, padding: 16, gap: 4, borderWidth: 2, borderColor: 'transparent', ...shadow },
+  planOn: { backgroundColor: colors.green, borderColor: colors.yellow },
+  planTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  planTitle: { fontSize: 18, fontFamily: fonts.display, color: colors.ink },
+  planSub: { fontSize: 12, color: colors.muted, fontWeight: '600' },
+  planWeekly: { fontSize: 15, fontWeight: '800', color: colors.green, marginTop: 6, fontVariant: ['tabular-nums'] },
+  rowTitle: { fontSize: 15, fontWeight: '700', color: colors.ink },
+  rowSub: { fontSize: 13, color: colors.muted },
+  rule: { height: 1, backgroundColor: colors.line, marginVertical: 4 },
+  line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 3 },
+  lineLabel: { fontSize: 15, color: colors.muted, flex: 1 },
+  lineValue: { fontSize: 15, color: colors.ink, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  tl: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  tlDotCol: { alignItems: 'center', width: 14, paddingTop: 4 },
+  tlDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.green },
+  tlLine: { width: 2, flex: 1, minHeight: 28, backgroundColor: colors.line, marginTop: 2 },
+  tlAmount: { fontSize: 16, fontFamily: fonts.display, color: colors.ink, fontVariant: ['tabular-nums'] },
+  foot: { fontSize: 12, color: colors.muted, lineHeight: 17 },
+});

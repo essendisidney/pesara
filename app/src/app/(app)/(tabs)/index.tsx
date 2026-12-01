@@ -47,6 +47,9 @@ export default function Home() {
   const [starter, setStarter] = useState<MemberFee | null>(null);
   const [maint, setMaint] = useState<MemberFee[]>([]);
   const [savings, setSavings] = useState(0);
+  const staff = profile?.role === 'officer' || profile?.role === 'admin' || profile?.role === 'operations';
+  type Watch = { overdue_minor: number; next_due_date: string | null; next_due_minor: number | null };
+  const [watch, setWatch] = useState<Watch[] | null>(null);
 
   const load = useCallback(async () => {
     if (!session) return;
@@ -65,7 +68,8 @@ export default function Home() {
     setStarter(fee.data as MemberFee | null);
     setMaint((mf.data as MemberFee[]) ?? []);
     setSavings(Number((sv.data as { balance_minor: number } | null)?.balance_minor ?? 0));
-  }, [session, refreshProfile, reload]);
+    if (staff) supabase.rpc('repayment_watchlist').then(({ data }) => setWatch((data as Watch[]) ?? []));
+  }, [session, refreshProfile, reload, staff]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -81,7 +85,7 @@ export default function Home() {
           <Avatar name={profile?.full_name ?? profile?.phone} />
           <View style={{ flex: 1 }}>
             <Text style={styles.hello}>{first ? `Habari, ${first}` : 'Habari'}</Text>
-            <Text style={styles.sub}>{active ? 'Welcome back' : 'Let’s get you set up'}</Text>
+            <Text style={styles.sub}>{active ? new Date().toLocaleDateString('en-KE', { weekday: 'long', day: 'numeric', month: 'long' }) : 'Let’s get you set up'}</Text>
           </View>
           {(profile?.role === 'admin' || profile?.role === 'operations') && (
             <Pressable onPress={() => router.push('/admin')} style={styles.adminBtn} accessibilityLabel="Open admin">
@@ -111,13 +115,40 @@ export default function Home() {
           </Card>
         )}
 
-        {(profile?.role === 'officer' || profile?.role === 'admin' || profile?.role === 'operations') && (
-          <View style={styles.workRow}>
+        {staff && (() => {
+          const d = new Date();
+          const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          const late = (watch ?? []).filter((w) => w.overdue_minor > 0);
+          const due = (watch ?? []).filter((w) => w.overdue_minor === 0 && w.next_due_date === today);
+          const next = (watch ?? []).filter((w) => w.overdue_minor === 0 && w.next_due_date && w.next_due_date > today)
+            .sort((a, b) => (a.next_due_date ?? '').localeCompare(b.next_due_date ?? ''))[0];
+          return (
+            <Pressable onPress={() => router.push('/officer/repayments')} accessibilityRole="button" style={({ pressed }) => [styles.today, pressed && { opacity: 0.92 }]}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.todayLabel}>Your field work today</Text>
+                <Text style={styles.todayMain}>
+                  {watch == null ? '…' : late.length ? `${late.length} late · ${formatKsh(late.reduce((a, w) => a + w.overdue_minor, 0))}`
+                    : due.length ? `${due.length} due today · ${formatKsh(due.reduce((a, w) => a + (w.next_due_minor ?? 0), 0))}` : 'Nobody late today'}
+                </Text>
+                <Text style={styles.todaySub}>
+                  {watch == null ? '' : `${watch.length} order${watch.length === 1 ? '' : 's'} being repaid${next ? ` · next due ${new Date(next.next_due_date + 'T00:00').toLocaleDateString('en-KE', { weekday: 'short', day: 'numeric', month: 'short' })}` : ''}`}
+                </Text>
+              </View>
+              <View style={[styles.todayBadge, late.length ? { backgroundColor: colors.dangerSoft } : null]}>
+                <Ionicons name={late.length ? 'alert' : 'checkmark'} size={22} color={late.length ? colors.danger : colors.green} />
+              </View>
+            </Pressable>
+          );
+        })()}
+
+        {staff && (
+          <View style={styles.workGrid}>
             <WorkTile icon="person-add" label="Register" onPress={() => router.push('/officer/quick')} />
             <WorkTile icon="cart" label="Express" onPress={() => router.push('/officer/express')} />
             <WorkTile icon="calculator" label="Calculator" onPress={() => router.push('/calculator')} />
-            <WorkTile icon="calendar" label="Due" onPress={() => router.push('/officer/repayments')} />
-            <WorkTile icon="people" label="People" onPress={() => router.push('/officer')} />
+            <WorkTile icon="calendar" label="Due & late" onPress={() => router.push('/officer/repayments')} />
+            <WorkTile icon="people-circle" label="Groups" onPress={() => router.push('/officer/groups')} />
+            <WorkTile icon="people" label="My people" onPress={() => router.push('/officer')} />
           </View>
         )}
 
@@ -224,8 +255,13 @@ const styles = StyleSheet.create({
   quick: { alignItems: 'center', gap: 8, flex: 1 },
   quickTile: { width: '100%', aspectRatio: 1.15, maxHeight: 72, borderRadius: 20, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', ...shadow },
   quickLabel: { fontSize: 12, fontWeight: '700', color: colors.ink },
-  workRow: { flexDirection: 'row', gap: 10 },
-  workTile: { flex: 1, backgroundColor: colors.green, borderRadius: 20, paddingVertical: 14, alignItems: 'center', gap: 6 },
+  workGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  workTile: { flexBasis: '30%', flexGrow: 1, backgroundColor: colors.green, borderRadius: 20, paddingVertical: 16, alignItems: 'center', gap: 6 },
+  today: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.card, borderRadius: 22, padding: 16, ...shadow },
+  todayLabel: { fontSize: 12, fontWeight: '700', color: colors.muted, letterSpacing: 0.2 },
+  todayMain: { fontSize: 19, fontFamily: fonts.display, color: colors.ink, letterSpacing: -0.3 },
+  todaySub: { fontSize: 13, color: colors.muted },
+  todayBadge: { width: 46, height: 46, borderRadius: 15, backgroundColor: colors.greenSoft, alignItems: 'center', justifyContent: 'center' },
   workLabel: { fontSize: 12, fontWeight: '700', color: '#fff' },
   cardTitle: { fontSize: 19, fontFamily: fonts.display, color: colors.ink, letterSpacing: -0.3 },
   cardBody: { fontSize: 15, color: colors.muted, lineHeight: 22 },
