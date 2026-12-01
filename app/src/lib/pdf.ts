@@ -479,8 +479,8 @@ export async function downloadBusinessReport() {
 export async function downloadContract(c: { kind: string; status: string; body: string; signed_name: string | null; signed_at: string | null;
   phone_hint: string; body_sha256?: string | null; signature_sha256?: string | null }) {
   const title = c.kind === 'employment' ? 'Employment contract' : c.kind === 'guarantee' ? 'Guarantee' : 'Stock agreement';
-  const firstLine = c.body.split('\n').find((l) => /Version|ST-/.test(l)) ?? '';
-  const sh = await start(title, firstLine.slice(0, 60));
+  const ref = c.body.match(/\b(ST-[A-Z0-9]{8})\b/)?.[1] ?? c.body.match(/version\s+([a-z0-9-]+)/i)?.[1] ?? '';
+  const sh = await start(title, ref);
   const d = sh.doc;
   d.setFont('times', 'normal'); d.setFontSize(10); d.setTextColor(...INK);
   for (const para of c.body.split('\n')) {
@@ -499,7 +499,7 @@ export async function downloadContract(c: { kind: string; status: string; body: 
     sh.stamp('SIGNED', `SEAL ${(c.signature_sha256 ?? '00000000').slice(0, 4).toUpperCase()}-${(c.signature_sha256 ?? '00000000').slice(4, 8).toUpperCase()}`,
       `Document fingerprint (SHA-256): ${c.body_sha256 ?? ''}. Signature fingerprint: ${c.signature_sha256 ?? ''}. Any change to the text above changes the fingerprint.`);
   } else {
-    sh.note('Not yet signed. This copy is for reading only and is not stamped.');
+    sh.note('Not yet signed. The Pesara stamp is added to the copy once it is signed.');
   }
   sh.finish(`Pesara ${title.toLowerCase()}${c.signed_name ? ' ' + c.signed_name : ''}.pdf`);
 }
