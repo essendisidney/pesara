@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 
-import { Body, Button, Card, Empty, Field, Heading, Loading, Mark, Pill, Row, Segmented, type IconName } from '@/components/ui';
+import { Body, Button, Card, Empty, Field, Heading, Loading, Mark, Pill, Row, Segmented, Table, type IconName } from '@/components/ui';
 import { formatDate, formatKsh } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
 import { downloadReport } from '@/lib/export';
@@ -143,23 +143,11 @@ export function TeamPanel() {
         <Stat icon="cube" label="Repaying an order" value={String(t.open_orders)} />
       </View>
       <Card>
-        <View style={{ flexDirection: 'row', paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: colors.line }}>
-          <Text style={{ flex: 1, fontSize: 12, fontWeight: '700', color: colors.muted }}>Officer</Text>
-          {['Members', 'On app', 'Paid', 'Orders'].map((h) => (
-            <Text key={h} style={{ width: 56, textAlign: 'right', fontSize: 12, fontWeight: '700', color: colors.muted }}>{h}</Text>
-          ))}
-        </View>
-        {t.by_officer.map((o) => (
-          <View key={o.phone} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 6 }}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontWeight: '700', color: colors.ink }} numberOfLines={1}>{o.name ?? formatKenyanPhone(o.phone)}</Text>
-              {!o.signed_up && <Text style={{ fontSize: 11, color: colors.muted }}>Not signed in yet</Text>}
-            </View>
-            {[o.members, o.on_app, o.reg_paid, o.open_orders].map((v, i) => (
-              <Text key={i} style={{ width: 56, textAlign: 'right', fontVariant: ['tabular-nums'], color: v ? colors.ink : colors.muted, fontWeight: i === 0 ? '800' : '500' }}>{v}</Text>
-            ))}
-          </View>
-        ))}
+        <Table columns={[{ label: 'Officer' }, { label: 'Members', width: 60 }, { label: 'On app', width: 52 }, { label: 'Paid', width: 40 }, { label: 'Orders', width: 50 }]}
+          rows={t.by_officer.map((o) => ({ key: o.phone, cells: [o.name ?? formatKenyanPhone(o.phone), o.members, o.on_app, o.reg_paid, o.open_orders],
+            sub: o.signed_up ? undefined : 'Not signed in yet' }))}
+          total={['Total', t.by_officer.reduce((a, o) => a + o.members, 0), t.by_officer.reduce((a, o) => a + o.on_app, 0),
+            t.by_officer.reduce((a, o) => a + o.reg_paid, 0), t.by_officer.reduce((a, o) => a + o.open_orders, 0)]} />
         {t.no_officer > 0 && <Body muted>{`${t.no_officer} member${t.no_officer === 1 ? '' : 's'} with no field officer (registered from the office).`}</Body>}
       </Card>
     </>

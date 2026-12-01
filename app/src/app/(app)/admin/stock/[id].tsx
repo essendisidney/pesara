@@ -3,9 +3,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ContractsCard } from '@/components/contract-view';
 import { ReceiptsCard, WriteOffCard } from '@/components/order-extras';
-import { Body, Button, Card, ErrorText, Field, Heading, Loading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
+import { Body, Button, Card, ErrorText, Field, Heading, Loading, Pill, Row, ScrollScreen, Segmented, Table } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
-import { formatDate, formatKsh, shillingsToMinor } from '@/lib/money';
+import { formatAmount, formatDate, formatKsh, shillingsToMinor } from '@/lib/money';
 import { offerNumbers, savingsLimit } from '@/lib/offer';
 import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
@@ -285,9 +285,11 @@ export default function AdminStock() {
         <>
           <Heading>Schedule</Heading>
           <Card>
-            {inst.map((i) => (
-              <Row key={i.id} label={`${i.seq}. ${formatDate(i.due_date)}`} value={`${formatKsh(i.paid_minor)} / ${formatKsh(i.amount_minor)}`} />
-            ))}
+            <Table columns={[{ label: 'Week due' }, { label: 'Due', width: 72 }, { label: 'Paid', width: 72 }]}
+              rows={inst.map((i) => ({ key: String(i.id), cells: [`${i.seq}. ${formatDate(i.due_date)}`, formatAmount(i.amount_minor), formatAmount(i.paid_minor)],
+                sub: Number(i.paid_minor) >= Number(i.amount_minor) ? 'Paid' : Number(i.paid_minor) > 0 ? 'Part paid' : undefined }))}
+              total={['Total', formatAmount(inst.reduce((a, i) => a + Number(i.amount_minor), 0)), formatAmount(inst.reduce((a, i) => a + Number(i.paid_minor), 0))]} />
+            <Body muted>Amounts in KSh.</Body>
           </Card>
         </>
       )}
@@ -295,9 +297,9 @@ export default function AdminStock() {
         <>
           <Heading>Payments</Heading>
           <Card>
-            {payments.map((p) => (
-              <Row key={p.id} label={`${formatDate(p.received_at)} · ${p.method} · ${p.reference}`} value={formatKsh(p.amount_minor)} />
-            ))}
+            <Table columns={[{ label: 'Date and reference' }, { label: 'KSh', width: 80 }]}
+              rows={payments.map((p) => ({ key: String(p.id), cells: [formatDate(p.received_at), formatAmount(p.amount_minor)], sub: `${p.method} · ${p.reference}` }))}
+              total={['Total', formatAmount(payments.reduce((a, p) => a + Number(p.amount_minor), 0))]} />
           </Card>
         </>
       )}

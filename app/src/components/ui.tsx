@@ -222,8 +222,48 @@ export function Card({ children, style, onPress }: { children: ReactNode; style?
 export function Row({ label, value, strong }: { label: string; value: ReactNode; strong?: boolean }) {
   return (
     <View style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
+      <Text style={[styles.rowLabel, strong && { color: colors.ink, fontWeight: '700' }]}>{label}</Text>
       <Text style={[styles.rowValue, strong && { fontWeight: '800', fontSize: 16 }]}>{value}</Text>
+    </View>
+  );
+}
+
+export type TableColumn = { label: string; width?: number; align?: 'left' | 'right' };
+export type TableRow = { key: string; cells: ReactNode[]; sub?: string; onPress?: () => void; children?: ReactNode };
+
+/** A proper table: the first column takes the space left, the others are fixed-width and right-aligned
+ *  with lining figures, so amounts line up down the page. Optional totals row at the bottom. */
+export function Table({ columns, rows, total }: { columns: TableColumn[]; rows: TableRow[]; total?: ReactNode[] }) {
+  const cell = (c: TableColumn, i: number) => (i === 0 ? { flex: 1, minWidth: 0 } : { width: c.width ?? 72 });
+  const align = (c: TableColumn, i: number) => (c.align ?? (i === 0 ? 'left' : 'right'));
+  return (
+    <View>
+      <View style={[styles.tr, styles.th]}>
+        {columns.map((c, i) => <Text key={i} style={[styles.thText, cell(c, i), { textAlign: align(c, i) }]} numberOfLines={1}>{c.label}</Text>)}
+      </View>
+      {rows.map((r) => {
+        const line = (
+          <View style={styles.tr}>
+            {r.cells.map((v, i) => (
+              <View key={i} style={cell(columns[i], i)}>
+                <Text style={[i === 0 ? styles.tdFirst : styles.td, { textAlign: align(columns[i], i) }]} numberOfLines={1}>{v}</Text>
+                {i === 0 && r.sub ? <Text style={styles.tdSub} numberOfLines={1}>{r.sub}</Text> : null}
+              </View>
+            ))}
+          </View>
+        );
+        return (
+          <View key={r.key} style={styles.trWrap}>
+            {r.onPress ? <Pressable onPress={r.onPress} accessibilityRole="button">{line}</Pressable> : line}
+            {r.children}
+          </View>
+        );
+      })}
+      {total && (
+        <View style={[styles.tr, styles.tfoot]}>
+          {total.map((v, i) => <Text key={i} style={[styles.tfootText, cell(columns[i], i), { textAlign: align(columns[i], i) }]} numberOfLines={1}>{v}</Text>)}
+        </View>
+      )}
     </View>
   );
 }
@@ -358,9 +398,18 @@ const styles = StyleSheet.create({
   button: { borderRadius: radius.pill, paddingVertical: 16, paddingHorizontal: 20, alignItems: 'center', borderWidth: 1 },
   buttonText: { fontSize: 16, fontWeight: '700', letterSpacing: 0.1 },
   card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.lg, gap: 10, ...shadow },
-  row: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md, paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
-  rowLabel: { fontSize: 15, color: colors.muted, flexShrink: 1 },
-  rowValue: { fontSize: 15, color: colors.ink, fontWeight: '600', textAlign: 'right', flexShrink: 1, fontVariant: ['tabular-nums'] },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: space.md, paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  rowLabel: { fontSize: 15, color: colors.muted, flex: 1, minWidth: 0, lineHeight: 21 },
+  rowValue: { fontSize: 15, color: colors.ink, fontWeight: '600', textAlign: 'right', maxWidth: '62%', lineHeight: 21, fontVariant: ['tabular-nums'] },
+  tr: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10 },
+  trWrap: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  th: { paddingTop: 0, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: colors.line },
+  thText: { fontSize: 12, fontWeight: '700', color: colors.muted, letterSpacing: 0.2 },
+  td: { fontSize: 14, color: colors.ink, fontVariant: ['tabular-nums'] },
+  tdFirst: { fontSize: 14, color: colors.ink, fontWeight: '700' },
+  tdSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  tfoot: { borderTopWidth: 1, borderTopColor: colors.ink, marginTop: -StyleSheet.hairlineWidth },
+  tfootText: { fontSize: 14, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] },
   pill: { alignSelf: 'flex-start', borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5 },
   pillText: { fontSize: 12, fontWeight: '700', letterSpacing: 0.1 },
   segmented: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

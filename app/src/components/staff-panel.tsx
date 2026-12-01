@@ -4,10 +4,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Stat } from '@/components/admin-panels';
-import { Body, Button, Card, ErrorText, Field, Heading, Loading, Pill, Row, Segmented } from '@/components/ui';
+import { Body, Button, Card, ErrorText, Field, Heading, Loading, Pill, Row, Segmented, Table } from '@/components/ui';
 import { confirmAction } from '@/lib/confirm';
 import { friendlyError } from '@/lib/errors';
-import { formatDate, formatKsh, shillingsToMinor } from '@/lib/money';
+import { formatAmount, formatDate, formatKsh, shillingsToMinor } from '@/lib/money';
 import { formatKenyanPhone, normalizeKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
@@ -249,6 +249,7 @@ function PayrollSection({ staff }: { staff: Employee[] }) {
   const [error, setError] = useState<string | null>(null);
   const [paidFrom, setPaidFrom] = useState<'kcb' | 'staff'>('staff');
   const [ref, setRef] = useState('');
+  const [open, setOpen] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const { data: r } = await supabase.from('payroll_runs').select('*').eq('period', period).maybeSingle();
@@ -301,18 +302,34 @@ function PayrollSection({ staff }: { staff: Employee[] }) {
             <Stat dark icon="wallet" label="Take-home to pay" value={formatKsh(sum('net_minor'))} note={`${slips.length} payslips · ${run.status}`} />
             <Stat icon="business" label="Total cost to Pesara" value={formatKsh(sum('gross_minor') + sum('employer_nssf_minor') + sum('employer_ahl_minor') + sum('nita_minor'))} note="Gross plus employer contributions" />
           </View>
-          {slips.map((s) => (
-            <Card key={s.id}>
-              <Text style={{ fontWeight: '800', color: colors.ink }}>{name(s.employee_id)}</Text>
-              {s.days_worked < s.days_in_month && <Body muted>{`Paid for ${s.days_worked} of ${s.days_in_month} days${s.unpaid_leave_days ? ` (${s.unpaid_leave_days} days unpaid leave)` : ''}`}</Body>}
-              {s.pay_basis === 'stipend' && <Body muted>Stipend, no deductions</Body>}
-              <Row label="Gross" value={formatKsh(s.gross_minor)} />
-              <Row label="NSSF · SHIF · Housing levy" value={`${formatKsh(s.nssf_minor)} · ${formatKsh(s.shif_minor)} · ${formatKsh(s.ahl_minor)}`} />
-              <Row label="PAYE" value={formatKsh(s.paye_minor)} />
-              {s.deductions.map((d, i) => <Row key={i} label={d.label} value={`− ${formatKsh(d.amount_minor)}`} />)}
-              <Row label="Take-home" value={formatKsh(s.net_minor)} strong />
-            </Card>
-          ))}
+          <Card>
+            <Table
+              columns={[{ label: 'Staff' }, { label: 'Days', width: 40 }, { label: 'Deducted', width: 76 }, { label: 'Take-home', width: 80 }]}
+              rows={slips.map((s) => {
+                const ded = Number(s.nssf_minor) + Number(s.shif_minor) + Number(s.ahl_minor) + Number(s.paye_minor) + Number(s.deductions_minor);
+                return {
+                  key: s.id,
+                  cells: [name(s.employee_id), `${s.days_worked}`, formatAmount(ded), formatAmount(s.net_minor)],
+                  sub: s.pay_basis === 'stipend' ? 'Stipend' : s.pay_basis === 'net' ? 'Take-home pay' : 'Gross salary',
+                  onPress: () => setOpen(open === s.id ? null : s.id),
+                  children: open === s.id ? (
+                    <View style={{ paddingBottom: 10 }}>
+                      <Body muted>{`${s.days_worked} of ${s.days_in_month} days${s.unpaid_leave_days ? `, ${s.unpaid_leave_days} days unpaid leave` : ''}`}</Body>
+                      <Row label="Gross pay" value={formatKsh(s.gross_minor)} />
+                      <Row label="NSSF (6%)" value={`− ${formatKsh(s.nssf_minor)}`} />
+                      <Row label="SHIF (2.75%)" value={`− ${formatKsh(s.shif_minor)}`} />
+                      <Row label="Housing levy (1.5%)" value={`− ${formatKsh(s.ahl_minor)}`} />
+                      <Row label="PAYE" value={`− ${formatKsh(s.paye_minor)}`} />
+                      {s.deductions.map((d, i) => <Row key={i} label={d.label} value={`− ${formatKsh(d.amount_minor)}`} />)}
+                      <Row label="Take-home" value={formatKsh(s.net_minor)} strong />
+                    </View>
+                  ) : undefined,
+                };
+              })}
+              total={['Total', '', formatAmount(slips.reduce((a, s) => a + Number(s.nssf_minor) + Number(s.shif_minor) + Number(s.ahl_minor) + Number(s.paye_minor) + Number(s.deductions_minor), 0)), formatAmount(sum('net_minor'))]}
+            />
+            <Body muted>Amounts in KSh. Tap a name for the full payslip.</Body>
+          </Card>
           <Card>
             <Text style={{ fontWeight: '700', color: colors.ink }}>Pay to the government by the 9th of next month</Text>
             <Row label="PAYE (KRA)" value={formatKsh(sum('paye_minor'))} />
@@ -459,7 +476,8 @@ function LeaveSection({ staff }: { staff: Employee[] }) {
 
       <Heading>Leave balances this year</Heading>
       <Card>
-        {active.map((s) => <Row key={s.id} label={s.full_name} value={bal[s.id] ? `${bal[s.id].left} of ${bal[s.id].accrued} days left` : '—'} />)}
+        <Table columns={[{ label: 'Staff' }, { label: 'Earned', width: 58 }, { label: 'Used', width: 46 }, { label: 'Left', width: 46 }]}
+          rows={active.map((s) => ({ key: s.id, cells: [s.full_name, bal[s.id] ? String(bal[s.id].accrued) : '—', bal[s.id] ? String(bal[s.id].used) : '—', bal[s.id] ? String(bal[s.id].left) : '—'] }))} />
         <Body muted>Annual leave is earned month by month (21 days a year is 1.75 a month).</Body>
       </Card>
 

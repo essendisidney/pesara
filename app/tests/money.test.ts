@@ -15,6 +15,9 @@ test('shillings to cents', () => {
 test('formats shillings', () => {
   assert.equal(formatKsh(4150000), 'KSh 41,500');
   assert.equal(formatKsh(null), '—');
+  assert.equal(formatKsh(2228410), 'KSh 22,284.10');
+  assert.equal(formatKsh(2228412), 'KSh 22,284.12');
+  assert.equal(formatKsh(-150000), 'KSh -1,500');
 });
 
 const plan = [
