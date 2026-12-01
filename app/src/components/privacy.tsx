@@ -2,10 +2,11 @@
 // - Phone app (Android): screenshots and screen recording are blocked outright.
 // - Browser and installed web app: browsers do not let any website block screenshots, so instead:
 //   * the screen is covered (with a soft fade back) whenever the app is in the background or the app switcher,
-//   * every signed-in screen carries a faint mark with the viewer's number and the time, so a leaked
-//     picture shows whose phone it came from,
+//   * the sensitive screens (admin, field officer, contracts, payslips) carry a faint mark with the
+//     viewer's number and the time, so a leaked picture shows whose phone it came from,
 //   * copying, long-press menus and printing are switched off outside form fields.
 import { usePreventScreenCapture } from 'expo-screen-capture';
+import { usePathname } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, AppState, Platform, StyleSheet, Text, View } from 'react-native';
 
@@ -13,6 +14,9 @@ import { Mark } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 
 const web = Platform.OS === 'web';
+
+// Screens that carry the watermark: business figures, staff and pay, member lists, contracts and payslips.
+const MARKED = /^\/(admin|officer|contract|sign|work)(\/|$)/;
 
 function NativeCaptureBlock() {
   usePreventScreenCapture();
@@ -69,12 +73,13 @@ function Watermark({ phone }: { phone: string }) {
 export function PrivacyShield({ children }: { children: ReactNode }) {
   const { session, profile } = useAuth();
   const hidden = useHidden();
+  const path = usePathname();
   const phone = profile?.phone ?? session?.user.phone?.replace(/^\+/, '') ?? '';
   return (
     <View style={{ flex: 1 }}>
       {!web && <NativeCaptureBlock />}
       {children}
-      {session && phone.length >= 12 && <Watermark phone={phone} />}
+      {session && phone.length >= 12 && MARKED.test(path) && <Watermark phone={phone} />}
       {session && <Cover hidden={hidden} />}
     </View>
   );
