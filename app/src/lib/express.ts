@@ -22,3 +22,10 @@ export function expressQuote(costMinor: number, plan: ExpressPlan) {
   const weekly = Array.from({ length: p.weeks }, (_, i) => (base + (i < extra ? 1 : 0)) * 100);
   return { deposit, financed, markup, price, weekly, weeks: p.weeks };
 }
+
+// Processing fee bands on the amount after the deposit, mirroring processing_fee_for (KSh).
+const FEE_BANDS: [number, number][] = [[5000, 500], [15000, 1000], [20000, 1500], [30000, 2000], [50000, 3000], [70000, 4000], [Infinity, 5000]];
+export function processingFee(financedMinor: number) {
+  const sh = financedMinor / 100;
+  return (FEE_BANDS.find(([upTo]) => sh <= upTo) ?? FEE_BANDS[FEE_BANDS.length - 1])[1] * 100;
+}

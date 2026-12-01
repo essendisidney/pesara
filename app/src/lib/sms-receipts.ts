@@ -30,3 +30,24 @@ export function parseReceipts(text: string): Receipt[] {
   }
   return [...out.values()];
 }
+
+// A payout Pesara (or a staff member) sent from M-Pesa: "UL1NL4V7ZM Confirmed. Ksh5,000.00 sent to LILIAN WANGUI
+// 0714553926 on 1/12/26 at 5:09 PM ... Transaction cost, Ksh57.00."
+export type Payout = { mpesa_ref: string; amount_minor: number; fee_minor: number; name: string | null; phone: string | null };
+
+export function parsePayout(text: string): Payout | null {
+  const t = text.replace(/\s+/g, ' ');
+  const ref = t.match(/\b([A-Z0-9]{10})\s+Confirmed/i)?.[1]?.toUpperCase();
+  const amt = t.match(/Confirmed\.?\s*(?:Ksh|KES)\s?([\d,]+(?:\.\d{1,2})?)\s+sent to/i)?.[1];
+  if (!ref || !isCode(ref) || !amt) return null;
+  const to = t.match(/sent to\s+(.+?)\s+(0[17]\d{8}|254[17]\d{8})\b/i);
+  const fee = t.match(/Transaction cost,?\s*(?:Ksh|KES)\s?([\d,]+(?:\.\d{1,2})?)/i)?.[1];
+  const phone = to?.[2] ? `254${to[2].replace(/^(254|0)/, '')}` : null;
+  return {
+    mpesa_ref: ref,
+    amount_minor: Math.round(Number(amt.replace(/,/g, '')) * 100),
+    fee_minor: fee ? Math.round(Number(fee.replace(/,/g, '')) * 100) : 0,
+    name: to?.[1]?.trim() ?? null,
+    phone,
+  };
+}

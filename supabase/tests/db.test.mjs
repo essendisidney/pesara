@@ -10,7 +10,7 @@ const db = new PGlite();
 await db.exec(`
 create role anon; create role authenticated; create role service_role;
 create schema auth;
-create table auth.users (id uuid primary key default gen_random_uuid(), phone text);
+create table auth.users (id uuid primary key default gen_random_uuid(), phone text, instance_id uuid, aud text, role text, raw_app_meta_data jsonb, raw_user_meta_data jsonb, is_sso_user boolean default false, is_anonymous boolean default false, created_at timestamptz default now(), updated_at timestamptz default now());
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.uid', true), '')::uuid $$;
 create schema storage;
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
@@ -931,6 +931,34 @@ await service(`update express_settings set contracts_required_from = null`);
   for (let i = 0; i < 3; i++) await as(null, `insert into enquiries (full_name,email,kind,message) values ('Spam Bot','bot@x.co','other','hello there ${i}')`);
   await denied(null, `insert into enquiries (full_name,email,kind,message) values ('Spam Bot','bot@x.co','other','hello again')`, 'website: 4th message in an hour from one email blocked', 'Too many');
   await denied(null, `insert into enquiries (full_name,email,kind,message) values ('Link Bot','l@x.co','other','see http://a.co http://b.co http://c.co')`, 'website: link spam blocked', 'links');
+}
+
+// ---------- new client and order in one screen; approval; signing by SMS link
+{
+  const nc = (await one(mary, `select officer_new_client('Halima Said Omar', '254755000111', 'Welding', 'Approved ground', 1000000, 'duka_30', 'From WhatsApp') r`)).r;
+  const np = (await service(`select p.id, p.role::text role, p.registered_by, p.member_no, r.status::text st, r.requested_total_minor amt from profiles p join stock_requests r on r.member_id = p.id where p.phone = '254755000111'`)).rows[0];
+  np && np.role === 'member' && np.registered_by === mary && np.st === 'requested' && Number(np.amt) === 1000000 && np.member_no ? pass('new client: officer enters client and order in one go, waiting for finance') : fail('new client ' + JSON.stringify({ nc, np }));
+  await denied(bz, `select officer_new_client('Someone Else', '254755000222', 'Shop', 'Town', 500000, 'duka_30')`, 'new client: members cannot enter clients', 'Field officers only');
+  await denied(mary, `select officer_new_client('Halima Said Omar', '254755000111', 'Welding', 'Approved ground', 500000, 'duka_30')`, 'new client: one open order per client', 'already has an order');
+  await denied(mary, `select officer_new_client('Halima', '254755000333', 'Welding', 'Town', 500000, 'duka_30')`, 'new client: needs a full name', 'full name');
+  await denied(mary, `select approve_client_order('${nc.request_id}')`, 'new client: officers cannot approve', 'Only finance');
+  const ap = (await one(admin2, `select approve_client_order('${nc.request_id}') r`)).r;
+  const after = (await service(`select r.status::text st, r.sale_price_minor sp, (select sum(amount_minor) from stock_instalments i where i.request_id = r.id)::bigint inst,
+      (select amount_minor from member_fees f where f.request_id = r.id and f.kind = 'upfront') up, (select status::text from profiles where id = r.member_id) ps,
+      (select token from contracts c where c.request_id = r.id and c.kind = 'murabaha') tok,
+      (select count(*)::int from sms_outbox s where s.source_type in ('order_approved','sign_link') and s.phone = '254755000111') sms
+    from stock_requests r where r.id = '${nc.request_id}'`)).rows[0];
+  after.st === 'accepted' && Number(after.sp) === 952000 && Number(after.inst) === 952000 ? pass('new client: approval fixes the price (KSh 9,520) and the weekly payments add up to it') : fail('approve ' + JSON.stringify(after));
+  const reg = (await service(`select amount_minor, status::text st from member_fees where member_id = (select member_id from stock_requests where id = '${nc.request_id}') and kind = 'registration'`)).rows;
+  Number(after.up) === 250000 && reg.length === 1 && Number(reg[0].amount_minor) === 60000 && reg[0].st === 'due' ? pass('new client: upfront = deposit 1,500 + fee 1,000; registration 600 owed on its own') : fail('upfront ' + after.up + ' ' + JSON.stringify(reg));
+  after.ps === 'active' && after.tok && after.tok.length === 64 && after.sms === 2 ? pass('new client: member approved, agreement made and SMS sent with a signing link') : fail('approve extras ' + JSON.stringify(after));
+  (await as(null, `select contract_by_token('${after.tok}') c`)).rows[0].c.kind === 'murabaha' ? pass('new client: the member opens their agreement from the link without signing in') : fail('token open');
+  const cid = (await service(`select id from contracts where request_id = '${nc.request_id}' and kind = 'murabaha'`)).rows[0].id;
+  await denied(mary, `select send_sign_link('${cid}')`, 'new client: one signing link every 10 minutes', '10 minutes');
+  await denied(bz, `select send_sign_link('${cid}')`, 'new client: members cannot send links', 'Field officers');
+  const q = (await one(mary, `select new_client_queue() r`)).r;
+  q.some((x) => x.ref === ap.ref && x.contract && x.contract.link_sent && x.upfront && x.upfront.status === 'due') ? pass('new client: the officer sees the order, the upfront due and the link sent') : fail('queue ' + JSON.stringify(q));
+  await denied(admin2, `select mark_supplier_paid_from('${nc.request_id}', 'UL1TESTPAY', 'staff', 9000)`, 'new client: no payout before the deposit and fee are paid', 'upfront');
 }
 
 // ---------- investors (Mudaraba pool) and default rates

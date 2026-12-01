@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
+import { NewClients } from '@/components/new-clients';
 import { Body, Button, Card, Empty, Heading, ListItem, Loading, ScrollScreen } from '@/components/ui';
 import { formatDate, formatKsh } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
@@ -33,7 +34,9 @@ export default function OfficerHome() {
 
   return (
     <ScrollScreen title={t('Field officer')} onRefresh={load}>
-      <Button label={t('Register a member')} variant="accent" icon="person-add-outline" onPress={() => router.push('/officer/quick')} />
+      <Button label={t('New client and order')} variant="accent" icon="person-add-outline" onPress={() => router.push('/officer/new-client')} />
+      <NewClients finance={false} />
+      <Button label={t('Register a member only')} variant="ghost" icon="person-outline" onPress={() => router.push('/officer/quick')} />
       <Button label={t('Duka Stock Express')} icon="cart-outline" onPress={() => router.push('/officer/express')} />
       <Button label={t('Price calculator')} icon="calculator-outline" onPress={() => router.push('/calculator')} />
       <Button label={t('Repayments: due and late')} icon="calendar-outline" onPress={() => router.push('/officer/repayments')} />

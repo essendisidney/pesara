@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { AdminHero, AdminTabs, EnquiriesPanel, FacilitationPanel, OfficersPanel, OverviewPanel, TeamPanel, DownloadReport } from '@/components/admin-panels';
 import { ComplaintsPanel } from '@/components/complaints';
 import { InvestorsAdmin } from '@/components/investors-admin';
+import { NewClients } from '@/components/new-clients';
 import { PerformancePanel } from '@/components/performance-panel';
 import { Body, Button, Card, ErrorText, Field, Heading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -213,6 +214,8 @@ export default function Admin() {
         ]}
       />
       {(tab === 'overview' || tab === 'performance') && <DownloadReport />}
+      {tab === 'overview' && <Button label="New client and order" icon="person-add-outline" onPress={() => router.push('/officer/new-client')} />}
+      {tab === 'overview' && <NewClients finance={finance} />}
       {tab === 'overview' && <TeamPanel />}
       {tab === 'overview' && <OverviewPanel />}
       {tab === 'performance' && <PerformancePanel />}
