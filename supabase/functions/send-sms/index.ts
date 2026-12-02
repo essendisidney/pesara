@@ -29,7 +29,8 @@ Deno.serve(async (req) => {
   const apiKey = (Deno.env.get('TAIFA_API_KEY') ?? '').trim();
   if (!apiKey) return hookError(500, 'SMS is not configured');
   const mobile = '+' + payload.user.phone.replace(/\D/g, '').replace(/^0/, '254');
-  const message = `${payload.sms.otp} is your Pesara code. It expires in 5 minutes. Do not share it with anyone.`;
+  // The last line lets Android Chrome fill the code in for the member (WebOTP); it must stay last.
+  const message = `${payload.sms.otp} is your Pesara code. It expires in 5 minutes. Do not share it.\n\n@app.pesara.ke #${payload.sms.otp}`;
 
   let row: TaifaRow | undefined;
   try {
