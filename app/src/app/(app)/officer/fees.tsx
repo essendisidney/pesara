@@ -11,7 +11,7 @@ import { supabase } from '@/lib/supabase';
 
 type Band = { min_minor: number; max_minor: number; fee_minor: number };
 type Plan = {
-  code: string; name: string; weeks: number; markup_bps: number; deposit_bps: number;
+  code: string; product_code: string; name: string; weeks: number; markup_bps: number; deposit_bps: number;
   product: { name: string; flat_fee_minor: number | null; max_minor: number } | null;
 };
 
@@ -39,12 +39,15 @@ export default function FeeGuide() {
     supabase.from('fee_bands').select('min_minor, max_minor, fee_minor').order('min_minor')
       .then(({ data }) => setBands((data as Band[]) ?? []));
     supabase.from('financing_plans')
-      .select('code, name, weeks, markup_bps, deposit_bps, product:financing_products(name, flat_fee_minor, max_minor)')
+      .select('code, product_code, name, weeks, markup_bps, deposit_bps, product:financing_products(name, flat_fee_minor, max_minor)')
       .eq('active', true).order('sort')
       .then(({ data }) => setPlans((data as unknown as Plan[]) ?? []));
   }, []);
 
-  const murabaha = plans?.filter((p) => p.markup_bps > 0) ?? [];
+  const murabaha = plans?.filter((p) => p.markup_bps > 0 && p.product_code === 'duka_stock') ?? [];
+  const assetPlans = plans?.filter((p) => p.product_code === 'asset') ?? [];
+  const school = plans?.find((p) => p.product_code === 'school_fees');
+  const boda = plans?.find((p) => p.product_code === 'boda');
   const threeMonth = murabaha.find((p) => p.code === 'duka_90');
   const qard = plans?.filter((p) => p.markup_bps === 0) ?? [];
   const example = murabaha[0];
@@ -95,6 +98,71 @@ export default function FeeGuide() {
                 <Body muted>{t('A client who paid KSh 1,904 a week on an KSh 8,000 order gets two and a half times the stock for a lower weekly payment.')}</Body>
               </>
             ); })()}
+          </Card>
+        </>
+      )}
+
+      {assetPlans.length > 0 && (
+        <>
+          <Heading>{t('Asset Finance')}</Heading>
+          <Card>
+            <Body>{t('Pesara buys a fridge, freezer, solar kit, shelves, a boda or tools from the dealer and sells it to the client at a fixed price, paid weekly. Pesara pays the dealer directly.')}</Body>
+            {assetPlans.map((p) => (
+              <Row key={p.code} label={t('{n} weekly payments', { n: p.weeks })} value={t('{pct} markup', { pct: pct(p.markup_bps) })} />
+            ))}
+            <Row label={t('Deposit')} value={pct(assetPlans[0].deposit_bps)} />
+            <Body>{t('Who qualifies: 2 Duka Stock orders paid off with no weekly payment more than 7 days late, and 2 months with Pesara. She can keep restocking while she pays for the asset.')}</Body>
+            <Row label={t('First asset')} value={t('Up to {amount}', { amount: formatKsh(5000000) })} />
+            <Row label={t('After one is paid off')} value={t('Up to {amount}', { amount: formatKsh(15000000) })} />
+            <Row label={t('After two')} value={t('Up to {amount}', { amount: formatKsh(30000000) })} />
+            <Body muted>{t('The weekly payment can be at most one and a half times the biggest weekly payment she has already paid on time. Check the item makes her money: a fridge for cold drinks, a freezer for fish, solar to stay open after dark.')}</Body>
+            {(() => { const p = assetPlans[0]; const q = offerNumbers(4500000, p); return (
+              <>
+                <Heading>{t('Example: {amount} fridge, {n} weeks', { amount: formatKsh(4500000), n: p.weeks })}</Heading>
+                <Row label={t('Deposit ({pct})', { pct: pct(p.deposit_bps) })} value={formatKsh(q.deposit)} />
+                <Row label={t('Markup ({pct})', { pct: pct(p.markup_bps) })} value={formatKsh(q.markup)} />
+                <Row label={t('{n} weekly payments of about', { n: p.weeks })} value={formatKsh(q.weekly)} strong />
+              </>
+            ); })()}
+          </Card>
+        </>
+      )}
+
+      {boda && (
+        <>
+          <Heading>{t('Boda Finance')}</Heading>
+          <Card>
+            <Body>{t('An e-boda or petrol boda as one package: the bike, NTSA registration and plates, a GPS tracker and cover for the full 24 months. Pesara pays the dealer and the rider pays weekly. Riders can pay a little every day; it counts towards the week.')}</Body>
+            <Row label={t('{n} weekly payments', { n: boda.weeks })} value={t('{pct} markup', { pct: pct(boda.markup_bps) })} />
+            <Row label={t('Deposit')} value={pct(boda.deposit_bps)} />
+            <Row label={t('First boda')} value={t('Up to {amount}', { amount: formatKsh(28000000) })} />
+            <Body>{t('Who can take it: a rider with a chama guarantor, one boda at a time. Get the dealer quote for the full package before you send the request.')}</Body>
+            {(() => { const k = offerNumbers(26385000, boda); const b = offerNumbers(20560000, boda); return (
+              <>
+                <Row label={t('Kiri e-boda package {amount}', { amount: formatKsh(26385000) })} value={t('{weekly} a week', { weekly: formatKsh(k.weekly) })} strong />
+                <Row label={t('Petrol Bajaj package {amount}', { amount: formatKsh(20560000) })} value={t('{weekly} a week', { weekly: formatKsh(b.weekly) })} strong />
+                <Body muted>{t('That is about KSh 447 a day for the e-boda and KSh 348 a day for the Bajaj. A petrol boda burns about KSh 600 to 800 a day in fuel. Deposit and fee today: KSh 44,578 and KSh 35,840.')}</Body>
+              </>
+            ); })()}
+          </Card>
+        </>
+      )}
+
+      {school && (
+        <>
+          <Heading>{t('School Fees')}</Heading>
+          <Card>
+            <Body>{t('Pesara pays the school directly and the parent pays back weekly over the term at a fixed price. Ask for the fee structure or invoice, and the school paybill and admission number.')}</Body>
+            <Row label={t('{n} weekly payments', { n: school.weeks })} value={t('{pct} markup', { pct: pct(school.markup_bps) })} />
+            <Row label={t('Deposit')} value={pct(school.deposit_bps)} />
+            <Body>{t('New clients can take it, with a chama guarantor. The amount grows with her record:')}</Body>
+            <Row label={t('No order paid off yet')} value={t('Up to {amount}', { amount: formatKsh(1000000) })} />
+            <Row label={t('After one order paid off')} value={t('Up to {amount}', { amount: formatKsh(3000000) })} />
+            <Row label={t('After two')} value={t('Up to {amount}', { amount: formatKsh(5000000) })} />
+            {(() => { const q = offerNumbers(1500000, school); return (
+              <Body muted>{t('Example: a {amount} term. Deposit {dep}, then {n} weekly payments of about {weekly}.', { amount: formatKsh(1500000), dep: formatKsh(q.deposit), n: school.weeks, weekly: formatKsh(q.weekly) })}</Body>
+            ); })()}
+            <Body muted>{t('Busiest in January, May and September, when schools open.')}</Body>
           </Card>
         </>
       )}

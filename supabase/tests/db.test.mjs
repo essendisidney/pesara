@@ -171,8 +171,8 @@ await denied(null, `select * from waitlist`, 'public cannot read waitlist');
 
 
 // ---------- products and Qard Hassan
-(await as(wanjiku, `select code from financing_products where active order by sort`)).rows.map((r) => r.code).join() === 'duka_stock,qard'
-  ? pass('Duka Stock and Qard Hassan offered; Asset Finance off until its terms are set') : fail('products');
+(await as(wanjiku, `select code from financing_products where active order by sort`)).rows.map((r) => r.code).join() === 'duka_stock,asset,boda,school_fees,qard'
+  ? pass('Duka Stock, Asset Finance, Boda Finance, School Fees and Qard Hassan offered') : fail('products');
 const qg = JSON.stringify([
   { role: 'treasurer', full_name: 'Fatuma Ali', phone: '254722333444', relationship: 'Chama treasurer' },
   { role: 'household', full_name: 'John Kamau', phone: '254733444555', relationship: 'Husband' },
@@ -1007,8 +1007,8 @@ await service(`update express_settings set contracts_required_from = null`);
   await service(`update profiles set status='active', full_name='Rehema Duka', created_at=now()-interval '4 months' where id='${dm}'`);
   const dk = (await service(`insert into dukas (owner_id, name, business_type, county, town, years_operating, daily_sales_minor)
     values ('${dm}','Rehema Shop','Retail','Mombasa','Likoni',3,500000) returning id`)).rows[0].id;
-  const mk = async (status) => (await service(`insert into stock_requests (member_id, duka_id, product_code, plan_code, supplier_name, supplier_payment, items, requested_total_minor, status)
-    values ('${dm}','${dk}','duka_stock','duka_30','Bidco','Till 555555','${items}'::jsonb, 800000, '${status}') returning id`)).rows[0].id;
+  const mk = async (status, product = 'duka_stock', member = dm, duka = dk) => (await service(`insert into stock_requests (member_id, duka_id, product_code, plan_code, supplier_name, supplier_payment, items, requested_total_minor, status)
+    values ('${member}','${duka}','${product}',${product === 'duka_stock' ? "'duka_30'" : 'null'},'Bidco','Till 555555','${items}'::jsonb, 800000, '${status}') returning id`)).rows[0].id;
   const live = await mk('requested');
   await service(`update member_fees set status='paid' where member_id='${dm}' and status='due'`);
   const offer90 = (amt) => `select make_offer('${live}','duka_90',${amt},null,5000000,null)`;
@@ -1022,10 +1022,45 @@ await service(`update express_settings set contracts_required_from = null`);
   el.eligible && Number(el.cap_minor) === 3000000 && Number(el.max_weekly_minor) === 190400 ? pass('3-month: 3 clean orders qualify, first cap KSh 30,000, weekly proven KSh 1,904') : fail('duka90 eligibility ' + JSON.stringify(el));
   await denied(otieno, `select duka90_eligibility('${dm}')`, '3-month: another member cannot see the check', 'Staff only');
   await denied(admin, offer90(4000000), '3-month: above the cap refused', 'up to KSh 30,000');
-  await denied(admin, offer90(3000000), '3-month: weekly payment above what the client has paid refused', 'Lower the stock to about KSh 21,600');
+  await denied(admin, offer90(3000000), '3-month: weekly payment above what the client has paid refused', 'Lower the amount to about KSh 21,600');
   await as(admin, offer90(2000000));
   const o = (await service(`select status::text s, deposit_minor d, markup_minor m, instalment_count n, eligibility->'duka_90'->>'eligible' e from stock_requests where id='${live}'`)).rows[0];
   o.s === 'offered' && Number(o.d) === 300000 && Number(o.m) === 408000 && o.n === 12 && o.e === 'true' ? pass('3-month: KSh 20,000 offered at 24%, 12 weekly payments, check recorded') : fail('duka90 offer ' + JSON.stringify(o));
+
+  // Asset Finance: 2 paid-off orders qualify; first asset up to KSh 50,000; weekly up to 1.5x what was paid on time.
+  const ast = await mk('requested', 'asset');
+  const offerA = (amt, plan = 'asset_26') => `select make_offer('${ast}','${plan}',${amt},null,10000000,null)`;
+  await denied(admin, offerA(6000000), 'asset: first asset capped at KSh 50,000', 'Asset Finance for this client is up to KSh 50,000');
+  await as(admin, offerA(4500000));
+  const a = (await service(`select deposit_minor d, markup_minor m, instalment_count n from stock_requests where id='${ast}'`)).rows[0];
+  Number(a.d) === 900000 && Number(a.m) === 1080000 && a.n === 26 ? pass('asset: KSh 45,000 fridge, 20% deposit, 30% over 26 weeks (about KSh 1,800 a week)') : fail('asset offer ' + JSON.stringify(a));
+  const ae = (await one(admin, `select plan_eligibility('${dm}','asset_26') r`)).r;
+  !ae.eligible && ae.reasons[0].includes('open Asset Finance') ? pass('asset: one open asset order at a time, Duka Stock can run alongside') : fail('asset open ' + JSON.stringify(ae));
+
+  // School Fees: no history needed, but a new client starts at KSh 10,000.
+  const sm = await newUser('254733900002');
+  await service(`update profiles set status='active', full_name='Mwanaisha School Parent' where id='${sm}'`);
+  const sdk = (await service(`insert into dukas (owner_id, name, business_type, county, town, years_operating, daily_sales_minor)
+    values ('${sm}','Mama Shop','Retail','Mombasa','Bamburi',1,200000) returning id`)).rows[0].id;
+  const sch = await mk('requested', 'school_fees', sm, sdk);
+  await service(`update member_fees set status='paid' where member_id='${sm}' and status='due'`);
+  await denied(admin, `select make_offer('${sch}','school_12',1500000,null,1000000,null)`, 'school fees: new client capped at KSh 10,000', 'School Fees for this client is up to KSh 10,000');
+  await as(admin, `select make_offer('${sch}','school_12',1000000,null,1000000,null)`);
+  const sc = (await service(`select status::text s, deposit_minor d, markup_minor m, instalment_count n from stock_requests where id='${sch}'`)).rows[0];
+  sc.s === 'offered' && Number(sc.d) === 150000 && Number(sc.m) === 204000 && sc.n === 12 ? pass('school fees: KSh 10,000 term, 15% deposit, 24% over 12 weeks') : fail('school offer ' + JSON.stringify(sc));
+  await denied(admin, `select make_offer('${await mk('requested', 'school_fees', sm, sdk)}','duka_90',1000000,null,1000000,null)`, 'plans only work with their own product', 'not available for this product');
+  // Boda Finance: Kiri package KSh 263,850 over 104 weeks at 45%, 15% deposit, no savings multiple.
+  const bd = await mk('requested', 'boda', sm, sdk);
+  await service(`update stock_requests set status='cancelled' where member_id='${sm}' and product_code='school_fees'`);
+  await denied(admin, `select make_offer('${bd}','boda_104',30000000,null,null,null)`, 'boda: first boda capped at KSh 280,000', 'Boda Finance for this client is up to KSh 280,000');
+  await as(admin, `select make_offer('${bd}','boda_104',26385000,null,null,null)`);
+  const b = (await service(`select deposit_minor d, markup_minor m, instalment_count n, processing_fee_minor f from stock_requests where id='${bd}'`)).rows[0];
+  Number(b.d) === 3957800 && Number(b.m) === 10092200 && b.n === 104 && Number(b.f) === 500000
+    ? pass('boda: Kiri package KSh 263,850, deposit 39,578, markup 100,922, 104 weekly payments (~KSh 3,127)') : fail('boda offer ' + JSON.stringify(b));
+  await service(`set session_replication_role = replica`);
+  await service(`delete from stock_requests where member_id='${sm}'`);
+  await service(`set session_replication_role = origin`);
+
   await service(`update stock_instalments set paid_at = paid_at + interval '9 days' where seq = 2 and request_id in (select id from stock_requests where member_id='${dm}' and status='completed')`);
   const el2 = (await service(`select duka90_check('${dm}') r`)).rows[0].r;
   !el2.eligible && el2.reasons.includes('A weekly payment was more than 7 days late') ? pass('3-month: a payment over 7 days late removes it') : fail('duka90 late ' + JSON.stringify(el2));

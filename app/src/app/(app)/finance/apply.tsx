@@ -46,6 +46,7 @@ export default function Apply() {
 
   if (!product) return <ScrollScreen title={t('Finance')}><Loading /></ScrollScreen>;
   const qard = product.structure === 'qard';
+  const school = product.code === 'school_fees';
 
   const items = qard
     ? [{ name: purpose ?? '', qty: 1, unit_cost_minor: shillingsToMinor(amount) ?? 0 }]
@@ -113,7 +114,7 @@ export default function Apply() {
           {lines.map((l, i) => (
             <Card key={i}>
               <Field label={lines.length > 1 ? t('Item {n}', { n: i + 1 }) : t('Item')} value={l.name} onChangeText={(v) => update(i, { name: v })}
-                placeholder={product.code === 'asset' ? t('e.g. Display fridge 300L') : t('e.g. Unga 2kg bale')} />
+                placeholder={product.code === 'asset' ? t('e.g. Display fridge 300L') : product.code === 'school_fees' ? t('e.g. Term 1 fees, Grade 5') : product.code === 'boda' ? t('e.g. Kiri EV Nomad, with registration, tracker and 2 years of cover') : t('e.g. Unga 2kg bale')} />
               <View style={{ flexDirection: 'row', gap: 12 }}>
                 <View style={{ flex: 1 }}><Field label={t('Quantity')} value={l.qty} onChangeText={(v) => update(i, { qty: v })} keyboardType="number-pad" /></View>
                 <View style={{ flex: 1.4 }}><Field label={t('Price each (KSh)')} value={l.price} onChangeText={(v) => update(i, { price: v })} keyboardType="number-pad" /></View>
@@ -127,10 +128,12 @@ export default function Apply() {
           ))}
           {lines.length < 30 && <Button label={t('Add another item')} variant="ghost" icon="add" onPress={() => setLines((ls) => [...ls, { ...blank }])} />}
 
-          <Heading>{t('Who are you buying from?')}</Heading>
-          <Field label={t('Seller name')} value={supplierName} onChangeText={setSupplierName} placeholder={t('e.g. Bidco distributor, Kawangware')} />
-          <Field label={t('How we pay them')} value={supplierPayment} onChangeText={setSupplierPayment} placeholder="Till 123456 or Paybill 222222 acc 45"
-            hint={t('Pesara pays the seller directly. No cash comes to you.')} />
+          <Heading>{school ? t('Which school?') : t('Who are you buying from?')}</Heading>
+          <Field label={school ? t('School name') : t('Seller name')} value={supplierName} onChangeText={setSupplierName}
+            placeholder={school ? t('e.g. Bamburi Junior Academy') : product.code === 'asset' ? t('e.g. Hotpoint, Moi Avenue') : product.code === 'boda' ? t('e.g. Kiri EV, Mombasa') : t('e.g. Bidco distributor, Kawangware')} />
+          <Field label={school ? t('School paybill and the student’s admission number') : t('How we pay them')} value={supplierPayment} onChangeText={setSupplierPayment}
+            placeholder={school ? 'Paybill 222222 acc ADM 1234' : 'Till 123456 or Paybill 222222 acc 45'}
+            hint={school ? t('Pesara pays the school directly. No cash comes to you.') : t('Pesara pays the seller directly. No cash comes to you.')} />
           <Field label={t('Seller phone (optional)')} value={supplierPhone} onChangeText={setSupplierPhone} keyboardType="phone-pad" />
         </>
       )}

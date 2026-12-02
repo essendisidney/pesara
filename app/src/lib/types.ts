@@ -96,9 +96,11 @@ export type FinancingProduct = {
   flat_fee_minor: number | null;
 };
 
-export const PRODUCT_ICON: Record<string, 'storefront' | 'construct' | 'heart'> = {
+export const PRODUCT_ICON: Record<string, 'storefront' | 'construct' | 'heart' | 'school' | 'bicycle'> = {
   duka_stock: 'storefront',
+  boda: 'bicycle',
   asset: 'construct',
+  school_fees: 'school',
   qard: 'heart',
 };
 
