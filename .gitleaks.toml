@@ -1,0 +1,12 @@
+# Secret scan config (read automatically by gitleaks from the repo root).
+# Keeps every default rule. The only exception is Supabase *publishable* keys (sb_publishable_...),
+# which are designed to ship in browser and app code and are guarded by row-level security.
+# Supabase secret keys (sb_secret_...) and everything else still fail the scan.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Supabase publishable keys are public by design"
+regexTarget = "match"
+regexes = ['''sb_publishable_[A-Za-z0-9_-]+''']
