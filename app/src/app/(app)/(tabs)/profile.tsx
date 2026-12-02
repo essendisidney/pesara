@@ -107,6 +107,7 @@ export default function Profile() {
           {(profile?.role === 'officer' || profile?.role === 'admin' || profile?.role === 'operations') && (
             <ListItem icon="person-add-outline" title={t('Field officer')} subtitle={t('Register members and see their status')} onPress={() => router.push('/officer')} />
           )}
+          {profile?.role === 'member' && <ListItem icon="ribbon-outline" title={t('My Pesara record')} subtitle={t('Repayment history to share')} onPress={() => router.push('/my-record')} />}
           {(profile?.role === 'admin' || profile?.role === 'operations') && <ListItem icon="grid-outline" iconNode={<AdminMark size={44} />} title={profile?.role === 'operations' ? 'Operations' : 'Admin'} subtitle={t('Review members and requests')} onPress={() => router.push('/admin')} />}
           <ListItem icon="log-out-outline" tone="red" title={t('Sign out')} onPress={signOut} />
         </Card>

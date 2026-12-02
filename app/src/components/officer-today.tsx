@@ -6,6 +6,7 @@ import { useCallback, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 
 import { Chip, DarkButton, GoldButton, H, Hero, IconButton, Money, SoftCard, shillings } from '@/components/premium';
+import { OrderNotes } from '@/components/order-notes';
 import { OutboxBanner } from '@/components/outbox-banner';
 import { ErrorText } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
@@ -18,8 +19,19 @@ type Visit = {
   request_id: string; ref: string; member_name: string | null; member_phone: string; officer_name: string | null;
   next_due_date: string | null; days_late: number; amount_minor: number; late: boolean; promised_for: string | null;
 };
+type Loc = { member_id: string; phone: string; lat: number | null; lng: number | null };
 type Day = { today: string; collected_today_minor: number; to_collect_minor: number; late: number; due_today: number; visits: Visit[] };
 
+// Straight-line distance in km between two points (good enough to order a walking or boda route).
+const km = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
+  const r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+};
+const position = () => new Promise<{ lat: number; lng: number }>((ok, no) => {
+  if (typeof navigator === 'undefined' || !navigator.geolocation) return no(new Error('no gps'));
+  navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude }), no, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+});
 const addDays = (iso: string, n: number) => { const d = new Date(iso + 'T00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 const nextFriday = (iso: string) => { const d = new Date(iso + 'T00:00'); const k = (5 - d.getDay() + 7) % 7 || 7; d.setDate(d.getDate() + k); return d.toISOString().slice(0, 10); };
 
@@ -31,10 +43,20 @@ export function OfficerToday({ showOfficer = false }: { showOfficer?: boolean })
   const [error, setError] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [paperwork, setPaperwork] = useState(0);
+  const [more, setMore] = useState<string | null>(null);
+  const [locs, setLocs] = useState<Record<string, Loc>>({});
+  const [here, setHere] = useState<{ lat: number; lng: number } | null>(null);
+  const [nearest, setNearest] = useState(false);
+  const [locMsg, setLocMsg] = useState<string | null>(null);
 
   const load = useCallback(() => {
     supabase.rpc('officer_today').then(({ data }) => setDay((data as Day) ?? null));
     supabase.rpc('officer_paperwork').then(({ data }) => setPaperwork(Array.isArray(data) ? data.length : 0));
+    supabase.rpc('my_client_locations').then(({ data }) => {
+      const m: Record<string, Loc> = {};
+      for (const x of (data as Loc[] | null) ?? []) m[x.phone] = x;
+      setLocs(m);
+    });
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -46,10 +68,41 @@ export function OfficerToday({ showOfficer = false }: { showOfficer?: boolean })
     load();
   }
 
+  async function goNearest() {
+    setLocMsg(null);
+    if (nearest) return setNearest(false);
+    try { setHere(await position()); setNearest(true); }
+    catch { setLocMsg(t('Switch on location for this site to sort visits by distance.')); }
+  }
+  async function saveHere(v: Visit) {
+    setLocMsg(null);
+    const l = locs[v.member_phone];
+    if (!l) return setLocMsg(t('This client has no duka details yet.'));
+    try {
+      const p = await position();
+      const { error: e } = await supabase.rpc('save_duka_location', { p_member: l.member_id, p_lat: p.lat, p_lng: p.lng });
+      if (e) return setLocMsg(friendlyError(e));
+      setLocs({ ...locs, [v.member_phone]: { ...l, lat: p.lat, lng: p.lng } });
+      setLocMsg(t('Duka location saved.'));
+    } catch { setLocMsg(t('Switch on location for this site, stand at the duka and try again.')); }
+  }
+
   if (!day) return null;
   const total = day.collected_today_minor + day.to_collect_minor;
   const share = total > 0 ? day.collected_today_minor / total : 0;
-  const list = day.visits.filter((v) => filter === 'all' || (filter === 'late' ? v.late : !v.late));
+  const filtered = day.visits.filter((v) => filter === 'all' || (filter === 'late' ? v.late : !v.late));
+  const at = (v: Visit) => { const l = locs[v.member_phone]; return l && l.lat != null && l.lng != null ? { lat: Number(l.lat), lng: Number(l.lng) } : null; };
+  // Nearest first: from where the officer stands, always go to the closest client not yet visited.
+  const list = (() => {
+    if (!nearest || !here) return filtered;
+    const left = filtered.filter((v) => at(v)); const out: Visit[] = []; let cur = here;
+    while (left.length) {
+      let best = 0;
+      left.forEach((v, k) => { if (km(cur, at(v)!) < km(cur, at(left[best])!)) best = k; });
+      const [v] = left.splice(best, 1); out.push(v); cur = at(v)!;
+    }
+    return [...out, ...filtered.filter((v) => !at(v))];
+  })();
   const shown = showAll ? list : list.slice(0, 5);
   const fmt = (iso: string) => new Date(iso + 'T00:00').toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
 
@@ -93,7 +146,9 @@ export function OfficerToday({ showOfficer = false }: { showOfficer?: boolean })
             <Chip label={t('All')} count={day.visits.length} on={filter === 'all'} onPress={() => setFilter('all')} />
             <Chip label={t('Late')} count={day.late} danger on={filter === 'late'} onPress={() => setFilter('late')} />
             <Chip label={t('Today')} count={day.due_today} on={filter === 'today'} onPress={() => setFilter('today')} />
+            <Chip label={t('Nearest first')} on={nearest} onPress={goNearest} />
           </View>
+          {locMsg && <Text style={{ color: colors.muted, fontSize: 13 }}>{locMsg}</Text>}
           <SoftCard>
             {shown.map((v, i) => {
               const name = v.member_name ?? v.member_phone;
@@ -113,13 +168,23 @@ export function OfficerToday({ showOfficer = false }: { showOfficer?: boolean })
                         </View>
                       </View>
                       <Text style={{ fontSize: 12.5, color: v.late ? colors.danger : colors.muted }}>
-                        KSh {shillings(v.amount_minor)}{v.late ? ` · ${t('{n} days late', { n: v.days_late })}` : ''}{showOfficer && v.officer_name ? ` · ${v.officer_name}` : ''}
+                        KSh {shillings(v.amount_minor)}{v.late ? ` · ${t('{n} days late', { n: v.days_late })}` : ''}{showOfficer && v.officer_name ? ` · ${v.officer_name}` : ''}{here && at(v) ? ` · ${km(here, at(v)!).toFixed(1)} km` : ''}
                       </Text>
                     </View>
                     <IconButton icon="call-outline" label={t('Call {name}', { name })} onPress={() => Linking.openURL(`tel:+${v.member_phone}`)} />
                     {!showOfficer && <IconButton icon="cash-outline" label={t('Hand in a repayment from {name}', { name })} onPress={() => router.push('/officer/collect')} />}
                     <DarkButton label={t('Promise')} ghost onPress={() => setPromising(promising === v.request_id ? null : v.request_id)} />
+                    <IconButton icon="ellipsis-horizontal" label={t('More for {name}', { name })} onPress={() => setMore(more === v.request_id ? null : v.request_id)} />
                   </View>
+                  {more === v.request_id && (
+                    <View style={{ gap: 10, padding: 12, borderRadius: 14, backgroundColor: '#F4F7F3' }}>
+                      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                        {at(v) && <Chip label={t('Directions')} onPress={() => Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${at(v)!.lat},${at(v)!.lng}`)} />}
+                        <Chip label={at(v) ? t('Update duka location') : t('Save duka location here')} onPress={() => saveHere(v)} />
+                      </View>
+                      <OrderNotes requestId={v.request_id} />
+                    </View>
+                  )}
                   {promising === v.request_id && (
                     <View style={{ gap: 6 }}>
                       <Text style={{ fontSize: 13, color: colors.muted }}>{t('When will {name} pay?', { name: name.split(' ')[0] })}</Text>

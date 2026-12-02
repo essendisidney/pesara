@@ -926,6 +926,21 @@ await service(`update express_settings set contracts_required_from = null`);
   recv === 2 ? pass('journey 19: both repayments are on the order\'s payment history') : fail('journey payments ' + recv);
 }
 
+// ---------- field tools: duka location and order notes
+{
+  const ord = (await service(`select r.id, r.member_id from stock_requests r join profiles p on p.id = r.member_id where p.registered_by = '${mary}' and exists (select 1 from dukas d where d.owner_id = r.member_id) limit 1`)).rows[0];
+  await denied(mary, `select save_duka_location('${ord.member_id}', 51.5, -0.1)`, 'route: a location outside Kenya is refused', 'not in Kenya');
+  await as(mary, `select save_duka_location('${ord.member_id}', -4.043477, 39.668206)`);
+  const loc = (await one(mary, `select my_client_locations() r`)).r.find((x) => x.member_id === ord.member_id);
+  loc && Number(loc.lat) === -4.043477 ? pass('route: the officer saves a client\'s duka location and sees it for the day\'s route') : fail('route loc ' + JSON.stringify(loc));
+  await denied(bz, `select save_duka_location('${ord.member_id}', -4.04, 39.66)`, 'route: members cannot move someone else\'s duka', 'Not allowed');
+  await as(mary, `select add_order_note('${ord.id}', 'Anasema atalipa Ijumaa', null, null)`);
+  await denied(mary, `select add_order_note('${ord.id}', null, 'other-order/voice.webm', 12)`, 'notes: a recording must be in the order\'s folder', 'wrong folder');
+  await as(mary, `select add_order_note('${ord.id}', null, '${ord.id}/v1.webm', 14)`);
+  (await as(mary, `select count(*)::int n from order_notes where request_id = '${ord.id}'`)).rows[0].n === 2 ? pass('notes: officer adds a typed note and a voice note to an order') : fail('notes');
+  (await as(bz, `select count(*)::int n from order_notes`)).rows[0].n === 0 ? pass('notes: members cannot read staff notes') : fail('notes leak');
+}
+
 // ---------- wholesaler directory and price checker
 {
   const wl0 = (await one(mary, `select wholesaler_list() r`)).r;
@@ -946,6 +961,43 @@ await service(`update express_settings set contracts_required_from = null`);
   pb.length === 1 && Number(pb[0].avg_minor) === 650000 && Number(pb[0].low_minor) === 630000 && pb[0].low_where === 'Mwembe Tayari Stores' && pb[0].n === 3
     ? pass('prices: three sightings of a 50kg bag of sugar give an average of KSh 6,500, lowest KSh 6,300 at Mwembe Tayari') : fail('price board ' + JSON.stringify(pb));
   await denied(bz, `select log_price('Sugar', '50kg bag', 650000, null, null)`, 'prices: members cannot log prices', 'Staff only');
+}
+
+// ---------- Sadaqah, proof for audit, member record, morning brief
+{
+  const z = (await service(`select p.id, r.id req from profiles p join stock_requests r on r.member_id = p.id where p.phone = '254755000444' and r.status = 'completed' limit 1`)).rows[0];
+  const sc = (await one(mary, `select submit_collection('[{"mpesa_ref":"SADAQ00001","amount_minor":10000}]'::jsonb, '[{"member_id":"${z.id}","sadaqah_minor":10000}]'::jsonb) id`)).id;
+  await as(admin2, `select review_remittance('${sc}', true, null)`);
+  const held = (await service(`select coalesce(sum(l.credit_minor - l.debit_minor),0)::bigint v from journal_lines l join ledger_accounts a on a.id = l.account_id where a.code = '2700'`)).rows[0].v;
+  const ss = (await one(z.id, `select sadaqah_summary() r`)).r;
+  Number(held) === 10000 && Number(ss.given_minor) === 10000 && Number(ss.mine_minor) === 10000 && ss.payouts === null
+    ? pass('sadaqah: a KSh 100 round-up handed in by the officer is held in its own account; the member sees their giving and the total') : fail('sadaqah ' + JSON.stringify({ held, ss }));
+  await denied(admin2, `select record_sadaqah_payout('Madrasa fund', 20000, 'SADPAY0001', null)`, 'sadaqah: cannot pay out more than is held', 'held for Sadaqah');
+  await denied(mary, `select record_sadaqah_payout('Madrasa fund', 10000, 'SADPAY0001', null)`, 'sadaqah: only admins pay it out', 'Admins only');
+  await as(admin2, `select record_sadaqah_payout('Madrasa fund', 10000, 'SADPAY0001', 'December')`);
+  const held2 = (await service(`select coalesce(sum(l.credit_minor - l.debit_minor),0)::bigint v from journal_lines l join ledger_accounts a on a.id = l.account_id where a.code = '2700'`)).rows[0].v;
+  Number(held2) === 0 ? pass('sadaqah: paying it out to a named recipient empties the held account') : fail('sadaqah held after ' + held2);
+
+  const pr = (await one(admin2, `select order_proof('${z.req}') r`)).r;
+  pr.checks.receipt === true && pr.checks.schedule_adds_up === true && pr.checks.paid_out_to_wholesaler === true && pr.payments.length >= 2 && pr.supplier.payout_ref
+    ? pass('proof: one page shows the receipt, the wholesaler payout, the agreement status and every repayment') : fail('proof ' + JSON.stringify(pr.checks));
+  await denied(mary, `select order_proof('${z.req}')`, 'proof: officers cannot open the audit page', 'Admin or operations');
+
+  const rec = (await one(z.id, `select my_record() r`)).r;
+  rec.orders_completed >= 1 && rec.payments >= 4 && rec.on_time === rec.payments && rec.check_code.length === 8
+    ? pass(`record: the member's record shows ${rec.orders_completed} order(s) repaid, ${rec.on_time}/${rec.payments} payments on time, with a check code`) : fail('record ' + JSON.stringify(rec));
+  const ck = (await one(mary, `select check_member_record('${rec.member_no}', '${rec.check_code}', '${rec.as_of}') r`)).r;
+  const bad = (await one(mary, `select check_member_record('${rec.member_no}', 'AAAAAAAA', '${rec.as_of}') r`)).r;
+  ck.valid === true && bad.valid === false ? pass('record: staff can confirm a record someone shows them, and a made-up code fails') : fail('record check ' + JSON.stringify({ ck, bad }));
+
+  await service(`insert into owner_phones (phone) values ('254799000123') on conflict do nothing`);
+  const owners = (await service(`select count(*)::int n from owner_phones`)).rows[0].n;
+  const b1 = (await service(`select send_morning_brief() n`)).rows[0].n;
+  const b2 = (await service(`select send_morning_brief() n`)).rows[0].n;
+  const bm = (await service(`select message from sms_outbox where source_type = 'morning_brief' order by created_at desc limit 1`)).rows[0]?.message ?? '';
+  b1 === owners && b2 === 0 && /In yesterday/.test(bm) && /Waiting/.test(bm) && bm.length <= 320 ? pass(`brief: each owner gets one morning SMS a day (${bm.length} characters)`) : fail('brief ' + JSON.stringify({ b1, b2, bm }));
+  await denied(admin2, `select send_morning_brief()`, 'brief: cannot be triggered from the app', 'permission denied');
+  await service(`delete from owner_phones where phone = '254799000123'`);
 }
 
 const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coalesce(sum(credit_minor),0)::bigint c from journal_lines`)).rows[0];

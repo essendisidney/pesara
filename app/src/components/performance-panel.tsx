@@ -6,6 +6,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Stat } from '@/components/admin-panels';
 import { BusinessHealth } from '@/components/business-health';
 import { Leaderboard } from '@/components/leaderboard';
+import { SadaqahAdmin } from '@/components/sadaqah-admin';
 import { MonthlyPanel } from '@/components/monthly-panel';
 import { Body, Card, Heading, Loading, Pill, ProgressBar, Row, Segmented } from '@/components/ui';
 import { formatDate, formatKsh } from '@/lib/money';
@@ -73,6 +74,7 @@ export function PerformancePanel() {
     <>
       <Leaderboard />
       {r.finance && <BusinessHealth />}
+      {r.finance && <SadaqahAdmin />}
       <MonthlyPanel />
       <Heading>Week by week</Heading>
       <Segmented label="Weekly figures for the last" value={weeks} onChange={setWeeks}

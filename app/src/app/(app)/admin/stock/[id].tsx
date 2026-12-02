@@ -1,10 +1,11 @@
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { DownloadButton } from '@/components/download-button';
 import { downloadStatement } from '@/lib/pdf';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ContractsCard } from '@/components/contract-view';
 import { ReceiptsCard, WriteOffCard } from '@/components/order-extras';
+import { OrderNotes } from '@/components/order-notes';
 import { Body, Button, Card, ErrorText, Field, Heading, Loading, Pill, Row, ScrollScreen, Segmented, Table } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
 import { formatAmount, formatDate, formatKsh, shillingsToMinor } from '@/lib/money';
@@ -308,6 +309,8 @@ export default function AdminStock() {
       )}
       {['offered', 'accepted', 'supplier_paid', 'delivered'].includes(req.status) && <ContractsCard requestId={req.id} staff />}
       {['accepted', 'supplier_paid', 'delivered', 'completed', 'written_off'].includes(req.status) && <ReceiptsCard requestId={req.id} />}
+      <Card><Heading>Notes</Heading><OrderNotes requestId={req.id} /></Card>
+      {['supplier_paid', 'delivered', 'completed', 'written_off'].includes(req.status) && <Button label="Proof for audit" icon="shield-checkmark-outline" variant="ghost" onPress={() => router.push({ pathname: '/admin/proof/[id]', params: { id: req.id } })} />}
       {['supplier_paid', 'delivered'].includes(req.status) && (req.sale_price_minor ?? 0) - req.paid_minor > 0 && (
         <WriteOffCard requestId={req.id} owed={(req.sale_price_minor ?? 0) - req.paid_minor} onDone={load} />
       )}

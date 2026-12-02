@@ -47,9 +47,11 @@ export default function OfficerHome() {
       <Button label={t('Price calculator')} icon="calculator-outline" onPress={() => router.push('/calculator')} />
       <Button label={t('Repayments: due and late')} icon="calendar-outline" onPress={() => router.push('/officer/repayments')} />
       <Button label={t('Send collections to Pesara')} icon="cash-outline" onPress={() => router.push('/officer/collect')} />
+      <Button label={t('Wholesalers and prices')} icon="storefront-outline" onPress={() => router.push('/officer/market')} />
       <Button label={t('Paperwork: agreements and receipts')} icon="document-text-outline" onPress={() => router.push('/officer/paperwork')} />
       <Button label={t('Groups and chamas')} icon="people-outline" onPress={() => router.push('/officer/groups')} />
       <Button label={t('Log a complaint')} variant="ghost" icon="chatbubble-ellipses-outline" onPress={() => router.push('/officer/complaints')} />
+      <Button label={t('Check a member record')} variant="ghost" icon="checkmark-circle-outline" onPress={() => router.push('/officer/check-record')} />
       <Button label={t('Fee guide')} variant="ghost" icon="book-outline" onPress={() => router.push('/officer/fees')} />
       {rows && rows.length > 0 && (
         <Card>

@@ -19,9 +19,10 @@ const PASSBOOK = PASSBOOK_MINOR;
 
 type OpenOrder = { request_id: string; ref: string; owed_minor: number; checking_minor: number; late_minor: number; next_due_date: string | null; next_due_minor: number | null };
 type Person = { member_id: string | null; full_name: string | null; phone: string; starter_pack: string; has_passbook: boolean; savings_minor: number; maintenance_due_months: number; open_order: OpenOrder | null };
-type Pick = { registration: boolean; passbook: boolean; months: string; savings: string; repay: string };
+type Pick = { registration: boolean; passbook: boolean; months: string; savings: string; repay: string; sadaqah: string };
 type Payment = { ref: string; amount: string; paid_to: 'kcb' | 'gab' };
 const EMPTY_PAYMENT: Payment = { ref: '', amount: '', paid_to: 'kcb' };
+type Group = { id: string; name: string; treasurer_name: string | null; group_members: { member_id: string | null; phone: string | null }[] };
 type Remittance = { id: string; mpesa_ref: string; amount_minor: number; status: string; submitted_at: string; review_note: string | null };
 
 function Tick({ on, label, onPress, disabled }: { on: boolean; label: string; onPress: () => void; disabled?: boolean }) {
@@ -50,6 +51,8 @@ export default function Collect() {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [group, setGroup] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const [{ data: p }, { data: h }] = await Promise.all([
@@ -58,19 +61,39 @@ export default function Collect() {
     ]);
     setPeople((p as Person[]) ?? []);
     setHistory((h as Remittance[]) ?? []);
+    const { data: g } = await supabase.from('member_groups').select('id, name, treasurer_name, group_members(member_id, phone)').order('name');
+    setGroups((g as Group[]) ?? []);
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  const pick = (id: string) => picks[id] ?? { registration: false, passbook: false, months: '', savings: '', repay: '' };
+  const pick = (id: string) => picks[id] ?? { registration: false, passbook: false, months: '', savings: '', repay: '', sadaqah: '' };
   const setPick = (id: string, patch: Partial<Pick>) => setPicks((all) => ({ ...all, [id]: { ...pick(id), ...patch } }));
   const lineTotal = (id: string) => {
     const x = pick(id);
     const months = /^\d{1,2}$/.test(x.months.trim()) ? Number(x.months) : 0;
     const saved = shillingsToMinor(x.savings || '0') ?? 0;
     const repaid = shillingsToMinor(x.repay || '0') ?? 0;
-    return (x.registration ? REGISTRATION : 0) + (x.passbook ? PASSBOOK : 0) + months * MAINTENANCE_MINOR + (saved > 0 ? saved : 0) + (repaid > 0 ? repaid : 0);
+    const gift = shillingsToMinor(x.sadaqah || '0') ?? 0;
+    return (x.registration ? REGISTRATION : 0) + (x.passbook ? PASSBOOK : 0) + months * MAINTENANCE_MINOR + (saved > 0 ? saved : 0) + (repaid > 0 ? repaid : 0) + (gift > 0 ? gift : 0);
   };
   const total = (people ?? []).reduce((s, p) => s + lineTotal(keyOf(p)), 0);
+  const inGroup = (p: Person) => {
+    if (!group) return true;
+    const g = groups.find((x) => x.id === group);
+    return !!g?.group_members.some((m) => (m.member_id && m.member_id === p.member_id) || (m.phone && m.phone === p.phone));
+  };
+  const visible = (people ?? []).filter(inGroup);
+  // Chama day: put each member's weekly payment (or what is late) in their repayment box in one tap.
+  const fillDues = () => setPicks((all) => {
+    const next = { ...all };
+    for (const p of visible) {
+      const o = p.open_order;
+      if (!o || o.owed_minor <= 0) continue;
+      const due = Math.min(o.late_minor > 0 ? o.late_minor : (o.next_due_minor ?? 0), o.owed_minor);
+      if (due > 0) next[keyOf(p)] = { ...pick(keyOf(p)), repay: String(Math.round(due / 100)) };
+    }
+    return next;
+  });
   const sentMinor = payments.reduce((sum, x) => sum + (shillingsToMinor(x.amount || '0') ?? 0), 0);
 
   async function submit() {
@@ -83,7 +106,8 @@ export default function Collect() {
       const saved = shillingsToMinor(x.savings || '0') ?? 0;
       const repaid = shillingsToMinor(x.repay || '0') ?? 0;
       const repay = repaid > 0 && p.open_order ? { request_id: p.open_order.request_id, repayment_minor: repaid } : {};
-      return { ...who, registration: x.registration, passbook: x.passbook, maintenance_months: months, savings_minor: saved > 0 ? saved : 0, ...repay };
+      const gift = shillingsToMinor(x.sadaqah || '0') ?? 0;
+      return { ...who, registration: x.registration, passbook: x.passbook, maintenance_months: months, savings_minor: saved > 0 ? saved : 0, sadaqah_minor: gift > 0 ? gift : 0, ...repay };
     });
     if (lines.length === 0) return setError(t('Enter what each member paid.'));
     const pays = payments.map((x) => ({ mpesa_ref: x.ref.replace(/\s/g, '').toUpperCase(), amount_minor: shillingsToMinor(x.amount || '0') ?? 0, paid_to: x.paid_to }));
@@ -108,7 +132,25 @@ export default function Collect() {
       <OutboxBanner />
       <Body muted>{t('Send the money you collected to Pesara (Paybill {p}, Account {a}), ideally in one M-Pesa payment. Then tick what each member paid and enter the M-Pesa code. If the money went in several payments, add each one.', { p: pay.paybill, a: pay.account })}</Body>
       {people.length === 0 && <Body muted>{t('Register members first with Register a member. Only people you registered appear here.')}</Body>}
-      {people.map((p) => {
+      {groups.length > 0 && (
+        <View style={{ gap: 8 }}>
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            <Pressable onPress={() => setGroup(null)} style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99, backgroundColor: group ? colors.fill : colors.green }}>
+              <Text style={{ color: group ? colors.ink : '#fff', fontWeight: '700' }}>{t('Everyone')}</Text>
+            </Pressable>
+            {groups.map((g) => (
+              <Pressable key={g.id} onPress={() => setGroup(g.id)} style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99, backgroundColor: group === g.id ? colors.green : colors.fill }}>
+                <Text style={{ color: group === g.id ? '#fff' : colors.ink, fontWeight: '700' }}>{g.name}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {group && (
+            <Button label={t('Fill each member\'s weekly payment')} variant="ghost" icon="flash-outline" onPress={fillDues} />
+          )}
+          {group && <Body muted>{t('The treasurer can send the whole group\'s money in one M-Pesa payment. Enter that one code below.')}</Body>}
+        </View>
+      )}
+      {visible.map((p) => {
         const k = keyOf(p);
         const x = pick(k);
         const regDone = ['paid', 'waived', 'checking'].includes(p.starter_pack);
@@ -138,6 +180,8 @@ export default function Collect() {
               onPress={() => setPick(k, { passbook: !x.passbook })} />
             <Field label={`${t('Maintenance: months paid (KSh 200 each)')}${p.maintenance_due_months > 0 ? ` · ${t('{n} due', { n: p.maintenance_due_months })}` : ''}`} value={x.months}
               onChangeText={(v) => setPick(k, { months: v })} keyboardType="number-pad" placeholder={p.maintenance_due_months > 0 ? String(p.maintenance_due_months) : t('e.g. 1')} />
+            <Field label={t('Sadaqah round-up (KSh, optional)')} value={x.sadaqah} onChangeText={(v) => setPick(k, { sadaqah: v })} keyboardType="number-pad"
+              placeholder={(() => { const r = lineTotal(k) - (shillingsToMinor(x.sadaqah || '0') ?? 0); const up = Math.ceil(r / 50000) * 50000 - r; return r > 0 && up > 0 ? t('{n} rounds up to {total}', { n: Math.round(up / 100), total: formatKsh(r + up) }) : t('e.g. 50'); })()} />
             <Field label={`${t('Savings (KSh)')}${p.savings_minor > 0 ? ` · ${t('{amount} saved so far', { amount: formatKsh(p.savings_minor) })}` : ''}`} value={x.savings}
               onChangeText={(v) => setPick(k, { savings: v })} keyboardType="number-pad" placeholder={t('e.g. 500')} />
           </Card>
