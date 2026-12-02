@@ -22,7 +22,7 @@ export function KycGaps({ showOfficer = false }: { showOfficer?: boolean }) {
   useEffect(() => { load(); }, [load]);
   if (!rows || rows.length === 0) return null;
   return (
-    <Card style={{ backgroundColor: colors.yellowSoft }}>
+    <Card style={{ borderLeftWidth: 3, borderLeftColor: colors.brass }}>
       <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink }}>{t('Clients missing ID ({n})', { n: rows.length })}</Text>
       <Body muted>{t('These clients are approved but we have no ID number, photos or consent on file. Finish them with the client present, or ask them to open the app.')}</Body>
       {rows.map((r) => (

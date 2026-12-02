@@ -395,6 +395,8 @@ ar.collections_confirmed === 1 && ar.already_had === 1 ? pass('all payments matc
 const ops = await newUser('254781465923');
 (await service(`select role::text r, status::text s from profiles where id='${ops}'`)).rows[0].r === 'operations' ? pass('operations number opens as Head of Operations') : fail('ops role');
 (await one(ops, `select admin_overview() v`)).v.members > 0 ? pass('operations sees the overview') : fail('ops overview');
+{ const ov = (await one(ops, `select admin_overview() v`)).v;
+  ov.kcb_minor === undefined && ov.markup_minor === undefined && ov.stock_outstanding_minor !== undefined ? pass('operations overview leaves out the bank balance and income') : fail('ops overview shows money'); }
 (await as(ops, `select * from admin_officers()`)).rows.length > 0 ? pass('operations sees field officer activity') : fail('ops officers');
 (await one(ops, `select add_field_officer('254700000555') r`)).r === 'preapproved' ? pass('operations can add field officers') : fail('ops add officer');
 (await as(ops, `select count(*)::int n from profiles`)).rows[0].n > 5 ? pass('operations can see members') : fail('ops profiles');
@@ -528,7 +530,7 @@ const xinc = (await service(`select coalesce(sum(l.credit_minor - l.debit_minor)
 Number(xinc) === 60000 ? pass('express: KSh 600 booked as registration income') : fail('express reg income ' + xinc);
 const f2 = (await one(mary, `select officer_find_member('0711700001') m`)).m;
 f2.express.hold?.includes('open') && f2.order?.next_due?.amount_minor === 357000 ? pass('express: one open order at a time; officer sees the next KSh 3,570') : fail('express open ' + JSON.stringify(f2));
-await service(`update stock_instalments set due_date = current_date - 3 where request_id='${xo}' and seq=1`);
+await service(`update stock_instalments set due_date = (now() at time zone 'Africa/Nairobi')::date - 3 where request_id='${xo}' and seq=1`);
 (await one(ex, `select member_hold_reason('${ex}') h`)).h?.includes('overdue') ? pass('freeze: overdue weekly payment blocks new orders') : fail('freeze overdue');
 await service(`update express_settings set maintenance_freeze_from = '2000-01-01'`);
 const late = await newUser('254711700002');
@@ -581,11 +583,11 @@ const bg = (await service(`select role, full_name from request_guarantors where 
 bg?.role === 'personal' && bg.full_name === 'Hassan Juma' ? pass('no chama: order uses the personal guarantor') : fail('bz guarantor ' + JSON.stringify(bg));
 
 // ---------- reminders, watchlist, supplier paid from staff funds
-const rq = (await one(admin2, `select queue_repayment_reminders(current_date) r`)).r;
+const rq = (await one(admin2, `select queue_repayment_reminders((now() at time zone 'Africa/Nairobi')::date) r`)).r;
 const lateSms = (await service(`select message from sms_outbox where source_type='repayment_reminder' and source_id like '${xo}:%'`)).rows;
 lateSms.length === 1 && lateSms[0].message.includes('still unpaid') && lateSms[0].message.includes('no extra charge') ? pass('reminders: a late member gets a reminder with no charge') : fail('late sms ' + JSON.stringify(lateSms) + JSON.stringify(rq));
 (await service(`select count(*)::int n from sms_outbox where source_type='officer_digest'`)).rows[0].n >= 1 ? pass('reminders: the officer gets a daily summary') : fail('digest');
-await as(admin2, `select queue_repayment_reminders(current_date)`);
+await as(admin2, `select queue_repayment_reminders((now() at time zone 'Africa/Nairobi')::date)`);
 (await service(`select count(*)::int n from sms_outbox where source_type='repayment_reminder' and source_id like '${xo}:%'`)).rows[0].n === 1 ? pass('reminders: never sent twice in a day') : fail('dup');
 const mq = (await one(admin2, `select queue_repayment_reminders(date_trunc('month', current_date)::date) r`)).r;
 (mq.maintenance > 0 || (await service(`select count(*)::int n from sms_outbox where source_type='maintenance_reminder'`)).rows[0].n > 0) ? pass('reminders: maintenance reminder on the 1st') : fail('maint reminder ' + JSON.stringify(mq));
@@ -1161,8 +1163,8 @@ const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coales
 // ---------- staff guides
 {
   (await as(bz, `select count(*)::int n from staff_guides`)).rows[0].n === 0 ? pass('guides: members cannot read staff guides') : fail('guides member');
-  (await as(admin, `select count(*)::int n from staff_guides`)).rows[0].n === 3 ? pass('guides: admins read all guides') : fail('guides admin');
-  (await as(mary, `select string_agg(slug, ',') s from staff_guides`)).rows[0].s === 'field-officer' ? pass('guides: officers see the field officer guide but not the access matrix') : fail('guides officer');
+  (await as(admin, `select count(*)::int n from staff_guides`)).rows[0].n === 6 ? pass('guides: admins read all guides') : fail('guides admin');
+  (await as(mary, `select string_agg(slug, ',' order by slug) s from staff_guides`)).rows[0].s === 'field-officer,fo-step-by-step' ? pass('guides: officers see the field officer guide but not the access matrix') : fail('guides officer');
 }
 
 // ---------- business health

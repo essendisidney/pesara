@@ -51,6 +51,8 @@ export const colors: { readonly [K in ColorName]: string } = Platform.OS === 'we
   : palettes.light;
 
 export const fonts = {
+  // Figures (money, counts, ratios) in an editorial serif: the private-banking look of the admin.
+  figure: 'Newsreader_500Medium',
   display: 'BricolageGrotesque_700Bold',
   displayMedium: 'BricolageGrotesque_600SemiBold',
   // Older names kept so every screen picks up the new type without edits.

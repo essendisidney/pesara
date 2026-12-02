@@ -48,16 +48,13 @@ The number on a tab is how many items wait for you.
 ## 5. Start the day on Today
 
 1. Open **Admin**. You start on **Today**.
-2. Under **Needs you**, each line is a job. Tap one to go straight to it:
-   - **Approve new clients**
-   - **Pay out orders**
-   - **Confirm payments**
-   - **Other stock orders waiting for a decision**
-   - **New members to review**
-   - **Officer collections to confirm**
-   - **Payments members reported, to check**
+2. Under **Needs you**, each line is a job with its own button. You only see the ones that have work waiting:
+   - **Approve new clients**: tap **Review**
+   - **Pay out orders**: tap **Pay out**
+   - **Confirm payments** (from members and officer collections): tap **Match**
+   - **New members to review**: tap **Review**
 3. **Repayments** shows who is late, or **Nobody late**.
-4. Scroll to the **Scorecard**. You see every light, including the money ones: cash, income and self-sufficiency. Red means act today.
+4. Scroll to the **Scorecard**. You see every section, including the money ones: cash, income and self-sufficiency. Sections that are all on target stay folded; tap one to open it. Red means act today.
 
 ## 6. Approve a new client's order
 

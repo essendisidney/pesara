@@ -3,11 +3,16 @@
 // Every figure shows the benchmark it is judged against and a light: on target, watch, act.
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Text, View, useWindowDimensions } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 
+import { Figure } from '@/components/lux';
 import { ErrorText, Heading } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
-import { formatDate, formatKsh } from '@/lib/money';
+import { formatDate, formatKsh as ksh } from '@/lib/money';
+
+// Board figures in whole shillings: cents add noise at this level.
+const formatKsh = (minor: number | null | undefined) => ksh(Math.round(Number(minor ?? 0) / 100) * 100);
 import { highIsGood, lowIsGood, ratio, type Light } from '@/lib/scorecard';
 import { supabase } from '@/lib/supabase';
 import { colors, fonts } from '@/theme';
@@ -91,13 +96,40 @@ function Tile({ kpi, width }: { kpi: Kpi; width: string }) {
   const l = LIGHT[kpi.light ?? 'none'];
   return (
     <View style={{ width: width as `${number}%`, backgroundColor: colors.card, borderRadius: 18, padding: 14, gap: 4, borderWidth: 1, borderColor: colors.line }}>
-      <Text style={{ fontSize: 12, color: colors.muted, fontWeight: '600' }} numberOfLines={2}>{kpi.label}</Text>
-      <Text style={{ fontSize: 22, fontFamily: fonts.display, color: colors.ink, fontVariant: ['tabular-nums'] }} numberOfLines={1} adjustsFontSizeToFit>{kpi.value}</Text>
-      {kpi.bench ? <Text style={{ fontSize: 11.5, color: colors.muted }}>{kpi.bench}</Text> : null}
+      <Text style={{ fontSize: 12, color: colors.muted, fontWeight: '600', letterSpacing: 0.1 }} numberOfLines={2}>{kpi.label}</Text>
+      <Figure value={kpi.value} size={27} />
+      {kpi.bench ? <Text style={{ fontSize: 11.5, color: colors.muted, lineHeight: 16 }}>{kpi.bench}</Text> : null}
       {kpi.light && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }} accessibilityLabel={`Status: ${l.word}`}>
-          <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: l.dot }} />
+          <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: l.dot }} />
           <Text style={{ fontSize: 11.5, fontWeight: '700', color: kpi.light === 'bad' ? colors.danger : kpi.light === 'good' ? colors.good : colors.muted }}>{l.word}</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** One section: its title and a one-line verdict. Sections that are all on target stay folded, so the
+ *  page opens on what needs attention; tap any section to see its figures. */
+function Section({ sec, width }: { sec: ReturnType<typeof buildSections>[number]; width: string }) {
+  const bad = sec.kpis.filter((k) => k.light === 'bad').length;
+  const warn = sec.kpis.filter((k) => k.light === 'warn').length;
+  const [open, setOpen] = useState(bad > 0 || warn > 0);
+  const verdict = bad ? `${bad} to act on` : warn ? `${warn} to watch` : sec.kpis.every((k) => !k.light || k.light === 'none') ? 'No data yet' : 'All on target';
+  const dot = bad ? colors.danger : warn ? '#D9A21B' : verdict === 'No data yet' ? colors.line : colors.good;
+  return (
+    <View style={{ gap: 10 }}>
+      <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line }}>
+        <Text style={{ flex: 1, fontFamily: fonts.display, fontSize: 15.5, color: colors.ink }}>{sec.title}</Text>
+        <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: dot }} />
+        <Text style={{ fontSize: 12.5, fontWeight: '600', color: bad ? colors.danger : colors.muted }}>{verdict}</Text>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={colors.muted} />
+      </Pressable>
+      {open && sec.note ? <Text style={{ fontSize: 12, color: colors.muted, marginTop: -4 }}>{sec.note}</Text> : null}
+      {open && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          {sec.kpis.map((k) => <Tile key={k.label} kpi={k} width={width} />)}
         </View>
       )}
     </View>
@@ -118,17 +150,9 @@ export function ScorecardPanel() {
   const sections = buildSections(s);
   const flags = sections.flatMap((x) => x.kpis).filter((k) => k.light === 'bad').length;
   return (
-    <>
+    <View style={{ gap: 4 }}>
       <Heading>{`Scorecard · ${formatDate(s.as_of)}${flags ? ` · ${flags} to act on` : ''}`}</Heading>
-      {sections.map((sec) => (
-        <View key={sec.title} style={{ gap: 8 }}>
-          <Text style={{ fontFamily: fonts.display, fontSize: 15, color: colors.ink }}>{sec.title}</Text>
-          {sec.note ? <Text style={{ fontSize: 12, color: colors.muted, marginTop: -4 }}>{sec.note}</Text> : null}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            {sec.kpis.map((k) => <Tile key={k.label} kpi={k} width={w} />)}
-          </View>
-        </View>
-      ))}
-    </>
+      {sections.map((sec) => <Section key={sec.title} sec={sec} width={w} />)}
+    </View>
   );
 }

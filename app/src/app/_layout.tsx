@@ -1,5 +1,6 @@
 import { BricolageGrotesque_600SemiBold } from '@expo-google-fonts/bricolage-grotesque/600SemiBold';
 import { BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesque/700Bold';
+import { Newsreader_500Medium } from '@expo-google-fonts/newsreader/500Medium';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -21,7 +22,7 @@ SplashScreen.preventAutoHideAsync();
 function RootNavigator() {
   const { ready, session } = useAuth();
   const lock = useLock();
-  const [fontsLoaded, fontError] = useFonts({ BricolageGrotesque_600SemiBold, BricolageGrotesque_700Bold });
+  const [fontsLoaded, fontError] = useFonts({ BricolageGrotesque_600SemiBold, BricolageGrotesque_700Bold, Newsreader_500Medium });
   // Never hold the app back for the serif font: after a moment, show it with the fallback font.
   const [fontWait, setFontWait] = useState(true);
   useEffect(() => { const id = setTimeout(() => setFontWait(false), 700); return () => clearTimeout(id); }, []);

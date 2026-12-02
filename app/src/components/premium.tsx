@@ -17,6 +17,7 @@ export function Hero({ children, style }: { children: ReactNode; style?: ViewSty
   return (
     <View style={[s.hero, style]}>
       <View pointerEvents="none" style={s.ring} />
+      <View pointerEvents="none" style={s.ring2} />
       {children}
     </View>
   );
@@ -28,8 +29,8 @@ export function Money({ minor, size = 40, color = H.cream, ksh = H.soft, weight 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
       <Text style={{ fontFamily: fonts.displayMedium, fontSize: Math.max(12, Math.round(size * 0.36)), color: ksh }}>KSh</Text>
-      <Text style={{ fontFamily: fonts.display, fontSize: size, color, letterSpacing: -size / 32, fontVariant: ['tabular-nums'],
-        fontWeight: weight === 'heavy' ? '800' : '700' }}>{shillings(minor)}</Text>
+      <Text style={{ fontFamily: fonts.figure, fontSize: size * 1.08, color, letterSpacing: -size / 40, fontVariant: ['lining-nums', 'tabular-nums'],
+        fontWeight: weight === 'heavy' ? '500' : '500' }}>{shillings(minor)}</Text>
     </View>
   );
 }
@@ -160,7 +161,8 @@ const s = StyleSheet.create({
     backgroundColor: H.bg, borderRadius: 26, padding: 20, gap: 14, overflow: 'hidden', borderWidth: 1, borderColor: H.brass,
     shadowColor: '#0A322E', shadowOpacity: 0.28, shadowRadius: 26, shadowOffset: { width: 0, height: 16 }, elevation: 8,
   },
-  ring: { position: 'absolute', right: -46, top: -46, width: 150, height: 150, borderRadius: 75, borderWidth: 22, borderColor: 'rgba(255,181,48,0.16)' },
+  ring: { position: 'absolute', right: -70, top: -70, width: 190, height: 190, borderRadius: 95, borderWidth: 1, borderColor: 'rgba(210,178,124,0.38)' },
+  ring2: { position: 'absolute', right: -40, top: -40, width: 130, height: 130, borderRadius: 65, borderWidth: 1, borderColor: 'rgba(210,178,124,0.22)' },
   gold: {
     height: 54, borderRadius: 16, backgroundColor: H.gold, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 20,
     borderBottomWidth: 2, borderBottomColor: 'rgba(0,0,0,0.12)',

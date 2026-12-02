@@ -10,7 +10,9 @@ import { formatDate, formatKsh } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
 import { downloadReport } from '@/lib/export';
 import { supabase } from '@/lib/supabase';
-import { colors, fonts, shadow } from '@/theme';
+import { colors, fonts } from '@/theme';
+import { BRASS, BRASS_SOFT, Figure } from '@/components/lux';
+import { H } from '@/components/premium';
 
 type Overview = {
   members: number; members_active: number; members_review: number; members_unfinished: number; members_this_week: number;
@@ -23,55 +25,55 @@ type Overview = {
   enquiries: number; enquiries_this_week: number;
 };
 
-const TYPE_LABEL: Record<string, string> = { duka: 'Duka owners', rider: 'Riders', trader: 'Traders', chama: 'Chama members', 'not set': 'Not set yet' };
 
 export function Stat({ label, value, note, icon, dark }: { label: string; value: string; note?: string; icon?: IconName; dark?: boolean }) {
-  const fg = dark ? '#fff' : colors.ink;
+  // Quiet cards with a hairline edge; "dark" is the emerald card with a brass edge for the lead figures.
   return (
-    <View style={{ flexBasis: '46%', flexGrow: 1, backgroundColor: dark ? colors.green : colors.card, borderRadius: 22, padding: 16, gap: 6, ...shadow }}>
-      {icon && (
-        <View style={{ width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center',
-          backgroundColor: dark ? 'rgba(255,181,48,0.16)' : colors.greenSoft }}>
-          <Ionicons name={icon} size={18} color={dark ? colors.yellow : colors.green} />
-        </View>
-      )}
-      <Text style={{ fontSize: 12, color: dark ? 'rgba(255,255,255,0.7)' : colors.muted, fontWeight: '600', letterSpacing: 0.2 }}>{label}</Text>
-      <Text style={{ fontSize: 24, fontFamily: fonts.display, color: fg, letterSpacing: -0.6, fontVariant: ['tabular-nums'] }} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
-      {note ? <Text style={{ fontSize: 12, color: dark ? 'rgba(255,255,255,0.65)' : colors.muted }}>{note}</Text> : null}
+    <View style={{ flexBasis: '46%', flexGrow: 1, backgroundColor: dark ? H.bg : colors.card, borderRadius: 20, padding: 16, gap: 6,
+      borderWidth: 1, borderColor: dark ? BRASS : colors.line }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {icon && <Ionicons name={icon} size={15} color={dark ? '#D2B27C' : colors.brass} />}
+        <Text style={{ flex: 1, fontSize: 12, color: dark ? H.soft : colors.muted, fontWeight: '600', letterSpacing: 0.2 }} numberOfLines={2}>{label}</Text>
+      </View>
+      <Figure value={value} size={30} color={dark ? H.cream : colors.ink} />
+      {note ? <Text style={{ fontSize: 12, color: dark ? H.soft : colors.muted }}>{note}</Text> : null}
     </View>
   );
 }
 
-/** The top of Admin: who is signed in, what needs doing, one tap to each queue. */
+/** The top of Admin: the date, who is signed in, and one tap to each queue. */
 export function AdminHero({ name, role, counts, onOpen }: {
   name: string; role: string;
   counts: { key: string; label: string; value: number; icon: IconName }[];
   onOpen: (key: string) => void;
 }) {
-  const h = new Date().getHours();
+  const now = new Date();
+  const h = now.getHours();
   const greet = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  const date = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   return (
-    <LinearGradient colors={['#11504A', '#0C3D38', '#072B27']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-      style={{ borderRadius: 28, padding: 20, gap: 16, overflow: 'hidden' }}>
-      <View pointerEvents="none" style={{ position: 'absolute', right: -60, top: -70, width: 200, height: 200, borderRadius: 100, borderWidth: 30, borderColor: 'rgba(255,181,48,0.14)' }} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Mark size={44} />
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13 }}>{greet}</Text>
-          <Text style={{ color: '#fff', fontSize: 22, fontFamily: fonts.display, letterSpacing: -0.5 }} numberOfLines={1}>{name}</Text>
+    <LinearGradient colors={['#0F4038', '#0A322E', '#061F1C']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+      style={{ borderRadius: 26, padding: 20, gap: 18, overflow: 'hidden', borderWidth: 1, borderColor: BRASS }}>
+      <View pointerEvents="none" style={{ position: 'absolute', right: -70, top: -70, width: 190, height: 190, borderRadius: 95, borderWidth: 1, borderColor: 'rgba(210,178,124,0.38)' }} />
+      <View pointerEvents="none" style={{ position: 'absolute', right: -40, top: -40, width: 130, height: 130, borderRadius: 65, borderWidth: 1, borderColor: 'rgba(210,178,124,0.22)' }} />
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ color: H.soft, fontSize: 12.5, letterSpacing: 0.3 }}>{date}</Text>
+          <Text style={{ color: H.cream, fontSize: 23, fontFamily: fonts.figure, letterSpacing: -0.2 }} numberOfLines={2}>{`${greet}, ${name.split(' ')[0]}`}</Text>
         </View>
-        <View style={{ backgroundColor: 'rgba(255,181,48,0.18)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}>
-          <Text style={{ color: colors.yellow, fontWeight: '700', fontSize: 12, letterSpacing: 0.3 }}>{role}</Text>
+        <View style={{ borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, borderWidth: 1, borderColor: BRASS }}>
+          <Text style={{ color: '#D2B27C', fontWeight: '700', fontSize: 11.5, letterSpacing: 0.6 }}>{role}</Text>
         </View>
       </View>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        {counts.map((c) => (
-          <Pressable key={c.key} onPress={() => onOpen(c.key)} accessibilityRole="button"
-            style={({ pressed }) => [{ flex: 1, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 18, padding: 12, gap: 4,
-              borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' }, pressed && { transform: [{ scale: 0.96 }] }]}>
-            <Ionicons name={c.icon} size={18} color={c.value > 0 ? colors.yellow : 'rgba(255,255,255,0.6)'} />
-            <Text style={{ color: '#fff', fontSize: 22, fontFamily: fonts.display, fontVariant: ['tabular-nums'] }}>{c.value}</Text>
-            <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 11, fontWeight: '600' }} numberOfLines={1}>{c.label}</Text>
+      <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: BRASS_SOFT, paddingTop: 14 }}>
+        {counts.map((c, i) => (
+          <Pressable key={c.key} onPress={() => onOpen(c.key)} accessibilityRole="button" accessibilityLabel={`${c.label}: ${c.value}`}
+            style={({ pressed }) => [{ flex: 1, gap: 2, paddingLeft: i ? 14 : 0, borderLeftWidth: i ? 1 : 0, borderLeftColor: BRASS_SOFT }, pressed && { opacity: 0.7 }]}>
+            <Text style={{ color: c.value > 0 ? H.gold : H.cream, fontSize: 30, fontFamily: fonts.figure, fontVariant: ['lining-nums', 'tabular-nums'] }}>{c.value}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              {c.value > 0 && <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: H.gold }} />}
+              <Text style={{ color: H.soft, fontSize: 12, fontWeight: '600' }} numberOfLines={1}>{c.label}</Text>
+            </View>
           </Pressable>
         ))}
       </View>
@@ -79,28 +81,26 @@ export function AdminHero({ name, role, counts, onOpen }: {
   );
 }
 
-/** Horizontal tabs with counts, in a soft track. */
+/** Tabs as quiet text with a brass underline under the one you are on. */
 export function AdminTabs<T extends string>({ tabs, value, onChange }: {
   tabs: { value: T; label: string; count?: number }[]; value: T; onChange: (v: T) => void;
 }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, padding: 5, backgroundColor: colors.fill, borderRadius: 999 }}>
-      {tabs.map((t) => {
-        const on = t.value === value;
-        return (
-          <Pressable key={t.value} onPress={() => onChange(t.value)} accessibilityRole="tab" accessibilityState={{ selected: on }}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999,
-              backgroundColor: on ? colors.card : 'transparent', ...(on ? shadow : {}) }}>
-            <Text style={{ fontWeight: '700', fontSize: 14, color: on ? colors.ink : colors.muted }}>{t.label}</Text>
-            {!!t.count && (
-              <View style={{ minWidth: 20, paddingHorizontal: 6, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.yellow : colors.line }}>
-                <Text style={{ fontSize: 11, fontWeight: '800', color: colors.ink }}>{t.count}</Text>
-              </View>
-            )}
-          </Pressable>
-        );
-      })}
-    </ScrollView>
+    <View style={{ borderBottomWidth: 1, borderBottomColor: colors.line }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 22, paddingHorizontal: 2 }}>
+        {tabs.map((t) => {
+          const on = t.value === value;
+          return (
+            <Pressable key={t.value} onPress={() => onChange(t.value)} accessibilityRole="tab" accessibilityState={{ selected: on }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 10, paddingBottom: 11,
+                borderBottomWidth: 2, borderBottomColor: on ? colors.brass : 'transparent', marginBottom: -1 }}>
+              <Text style={{ fontWeight: on ? '700' : '600', fontSize: 14.5, color: on ? colors.ink : colors.muted }}>{t.label}</Text>
+              {!!t.count && <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.brass, fontVariant: ['tabular-nums'] }}>{t.count}</Text>}
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -137,8 +137,8 @@ export function TeamPanel() {
     <>
       <Heading>Team at a glance</Heading>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        <Stat dark icon="people" label="Members" value={String(t.members)} note={`${t.on_app} on the app · ${t.not_on_app} not yet`} />
-        <Stat dark icon="walk" label="Field officers" value={String(t.officers)} note={`${t.officers_signed_up} signed in to the app`} />
+        <Stat icon="people" label="Members" value={String(t.members)} note={`${t.on_app} on the app · ${t.not_on_app} not yet`} />
+        <Stat icon="walk" label="Field officers" value={String(t.officers)} note={`${t.officers_signed_up} signed in to the app`} />
         <Stat icon="checkmark-circle" label="Paid registration" value={String(t.reg_paid)} note={`${t.approved} approved on the app`} />
         <Stat icon="cube" label="Repaying an order" value={String(t.open_orders)} />
       </View>
@@ -165,17 +165,6 @@ export function OverviewPanel({ finance = true }: { finance?: boolean }) {
   const income = Number(o.registration_minor) + Number(o.books_minor) + Number(o.maintenance_minor ?? 0) + Number(o.processing_minor) + Number(o.markup_minor);
   return (
     <>
-      <Heading>Members</Heading>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        <Stat icon="people" label="Members" value={String(o.members)} note={`${o.members_this_week} this week`} />
-        <Stat icon="checkmark-circle" label="Approved" value={String(o.members_active)} note={`${o.members_review} waiting for review`} />
-        <Stat icon="create" label="Details not finished" value={String(o.members_unfinished)} />
-        <Stat icon="walk" label="Field officers" value={String(o.officers)} />
-      </View>
-      <Card>
-        {Object.entries(o.by_type).map(([t, n]) => <Row key={t} label={TYPE_LABEL[t] ?? t} value={String(n)} />)}
-      </Card>
-
       {finance && (<>
       <Heading>Money</Heading>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>

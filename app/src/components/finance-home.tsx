@@ -83,35 +83,6 @@ function FinanceToday({ counts, onOpen }: { counts: Counts; onOpen: (t: Dest) =>
   );
 }
 
-function NeedsYou({ counts, onOpen }: { counts: Counts; onOpen: (t: Dest) => void }) {
-  const all: { n: number; label: string; to: Dest }[] = [
-    { n: counts.orders, label: 'Other stock orders waiting for a decision', to: 'stock' },
-    { n: counts.remits, label: 'Officer collections to confirm', to: 'payments' },
-    { n: counts.claims, label: 'Payments members reported, to check', to: 'payments' },
-    { n: counts.withdrawals, label: 'Savings withdrawals to pay', to: 'payments' },
-    { n: counts.members, label: 'New members to review', to: 'members' },
-  ];
-  const rows = all.filter((r) => r.n > 0);
-  return (
-    <>
-      <Heading>Needs you</Heading>
-      <Card>
-        {rows.length === 0 && <Body muted>Nothing waiting outside the new clients below.</Body>}
-        {rows.map((r) => (
-          <Pressable key={r.label} accessibilityRole="button" onPress={() => onOpen(r.to)}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
-            <View style={{ minWidth: 30, height: 30, borderRadius: 15, backgroundColor: colors.yellowSoft, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 }}>
-              <Text style={{ fontWeight: '800', color: colors.warnText }}>{r.n}</Text>
-            </View>
-            <Text style={{ flex: 1, color: colors.ink, fontWeight: '600' }}>{r.label}</Text>
-            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-          </Pressable>
-        ))}
-      </Card>
-    </>
-  );
-}
-
 type Due = { ref: string; name: string | null; phone: string; officer: string | null; officer_phone: string | null; amount_minor: number };
 type Late = Omit<Due, 'amount_minor'> & { overdue_minor: number; days_late: number; owed_minor: number };
 type Board = { today: string; due_today: Due[]; due_tomorrow: Due[]; late: Late[] };

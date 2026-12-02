@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 
+import { QuickAction } from '@/components/lux';
 import { AdminHero, AdminTabs, EnquiriesPanel, FacilitationPanel, OfficersPanel, OverviewPanel, TeamPanel, DownloadReport } from '@/components/admin-panels';
 import { AdminDesk } from '@/components/admin-desk';
 import { ComplaintsPanel } from '@/components/complaints';
@@ -68,7 +69,6 @@ export default function Admin() {
   const on = (t: Exclude<Tab, 'more'>) => tab === t || (finance && tab === 'more' && more === t);
   const [members, setMembers] = useState<Member[]>([]);
   const [orders, setOrders] = useState<(StockRequest & { express?: boolean; profiles: { full_name: string | null } | null; member_fees?: { kind: string; status: string }[] })[]>([]);
-  const [waitlist, setWaitlist] = useState<number | null>(null);
   const [claims, setClaims] = useState<Claim[]>([]);
   const [rejectNote, setRejectNote] = useState<Record<string, string>>({});
   const [claimBusy, setClaimBusy] = useState<string | null>(null);
@@ -177,7 +177,6 @@ export default function Admin() {
       .order('submitted_at').then(({ data }) => setMembers((data as Member[]) ?? [])),
     supabase.from('stock_requests').select('*, profiles!stock_requests_member_id_fkey(full_name), member_fees(kind, status)').in('status', STOCK_QUEUE)
       .order('created_at').then(({ data }) => setOrders((data as never) ?? [])),
-    supabase.from('waitlist').select('id', { count: 'exact', head: true }).then(({ count }) => setWaitlist(count ?? 0)),
     supabase.from('payment_settings').select('paybill, account_no').single().then(({ data }) => {
       const ps = data as { paybill: string; account_no: string | null } | null;
       if (ps) { setPaybill(ps.paybill); setAccountNo(ps.account_no ?? ''); }
@@ -232,7 +231,7 @@ export default function Admin() {
         onChange={setTab}
         tabs={adminTabs}
       />}
-      {tab === 'overview' && <Button label="New client and order" icon="person-add-outline" onPress={() => router.push('/officer/new-client')} />}
+      {tab === 'overview' && <QuickAction label="New client and order" icon="person-add-outline" onPress={() => router.push('/officer/new-client')} />}
       {tab === 'overview' && finance && (
         <FinanceHome onOpen={(t) => setTab(t)}
           counts={{ orders: orders.filter((o) => o.status === 'requested' && !(o as { eligibility?: { source?: string } }).eligibility?.source).length,
@@ -262,7 +261,6 @@ export default function Admin() {
       {on('security') && <SecurityPanel />}
       {tab === 'staff' && <StaffPanel />}
       {tab === 'investors' && finance && <InvestorsAdmin />}
-      {waitlist != null && waitlist > 0 && tab === 'overview' && <Body muted>{waitlist} people joined the old website waitlist.</Body>}
 
       {tab === 'members' && (
       <Card>
@@ -291,7 +289,7 @@ export default function Admin() {
           {!finance && <Body muted>Collections waiting for finance to confirm against the bank. Operations can follow up with officers but cannot confirm money.</Body>}
           {finance && <Card>
             <Heading>Paste bank SMS</Heading>
-            <Body muted>{`Paste KCB, GAB or M-Pesa messages, as many as you like. Collections and payments whose codes and amounts all match are confirmed automatically. From ${formatKsh(dualMin)}, a second admin must also approve.`}</Body>
+            <Body muted>{`Paste KCB or M-Pesa messages, as many as you like. Collections and payments whose codes and amounts all match are confirmed automatically. From ${formatKsh(dualMin)}, a second admin must also approve.`}</Body>
             <Field label="Messages" value={smsText} onChangeText={setSmsText} multiline numberOfLines={5}
               placeholder="Ksh 2000.00 received in a/c PESARA LIMITED … M-PESA Ref UKU754JAHB …" />
             {parsed.map((r) => <Row key={r.mpesa_ref} label={`${r.mpesa_ref} · ${r.account === 'gab' ? 'old GAB account' : 'KCB'}`} value={formatKsh(r.amount_minor)} />)}

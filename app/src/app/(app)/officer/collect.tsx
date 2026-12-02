@@ -195,8 +195,7 @@ export default function Collect() {
               <Field label={payments.length > 1 ? t('Payment {n}: M-Pesa code', { n: i + 1 }) : t('M-Pesa code')} value={x.ref} onChangeText={(v) => setPayment(i, { ref: v })}
                 autoCapitalize="characters" placeholder={t('e.g. UKU754JAHB')} maxLength={12} />
               <Field label={t('Amount (KSh)')} value={x.amount} onChangeText={(v) => setPayment(i, { amount: v })} keyboardType="number-pad" />
-              <Segmented<'kcb' | 'gab'> label={t('Paid to')} value={x.paid_to} onChange={(v) => setPayment(i, { paid_to: v })}
-                options={[{ value: 'kcb', label: t('Pesara KCB') }, { value: 'gab', label: t('Old GAB account') }]} />
+              {/* Every collection now goes to the KCB Paybill; the old GAB account is closed to new money. */}
               {payments.length > 1 && (
                 <Button label={t('Remove this payment')} variant="ghost" onPress={() => setPayments((all) => all.filter((_, j) => j !== i))} />
               )}

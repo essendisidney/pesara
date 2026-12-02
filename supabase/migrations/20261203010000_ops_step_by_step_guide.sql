@@ -43,7 +43,7 @@ Below them is a row of tabs. Swipe it left and right:
 ## 5. Morning check on the Scorecard (10 minutes)
 
 1. Open **Operations**. You start on **Overview**.
-2. Scroll to **Scorecard** (it shows today's date and how many things need action). Each figure has a light: green is on target, amber is watch, red is act now.
+2. Scroll to **Scorecard** (it shows today's date and how many things need action). Each figure has a light: green is on target, amber is watch, red is act now. Sections that are all on target stay folded; tap a section to open it.
 3. Read these sections in order:
    - **Portfolio quality**: PAR 1, PAR 7, PAR 30 and **Overdue now**. Any amber or red means members are late.
    - **Collections, last 30 days**: **Collection rate** and **Paid on or before the day**.
@@ -51,7 +51,7 @@ Below them is a row of tabs. Swipe it left and right:
    - **Productivity**: paying members per officer.
    - **Controls**: **Paid out, agreement not signed**, **Paid out, no wholesaler receipt**, **Members with ID, selfie or consent missing**. These should all be 0.
 4. Write down every red light and which officer it belongs to. That is your list for the day.
-5. Further down, **Team at a glance** and **Members** show how many members are on the app and how many have not finished their details.
+5. Further down, **Team at a glance** shows members and each officer's numbers, and **Needs attention** lists what is waiting.
 
 Money figures (cash, income, bank) are for finance and are not shown to you.
 

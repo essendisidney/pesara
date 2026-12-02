@@ -107,7 +107,7 @@ Finance checks the order, pays the wholesaler and the member signs the agreement
 Members pay from their own phone to **Paybill 522533, account 8170860**. If you take cash for registration, Passbook or monthly fees, pay it into the same Paybill the same day.
 
 1. Tap **Send collections to Pesara**.
-2. Under the M-Pesa payment, type the **M-Pesa code** (10 letters and numbers, e.g. UKU754JAHB) and the **Amount (KSh)**. **Paid to** is **Pesara KCB**.
+2. Under the M-Pesa payment, type the **M-Pesa code** (10 letters and numbers, e.g. UKU754JAHB) and the **Amount (KSh)**.
 3. Paid in more than one M-Pesa? Tap **Add another M-Pesa payment**.
 4. For each member in the list, tick or fill in what they paid:
    - **Registration KSh 600**
