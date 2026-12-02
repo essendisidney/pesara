@@ -25,7 +25,7 @@ export function InvestorsAdmin() {
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   // add investor
-  const [name, setName] = useState(''); const [phone, setPhone] = useState(''); const [share, setShare] = useState('70'); const [ref, setRef] = useState('');
+  const [name, setName] = useState(''); const [phone, setPhone] = useState(''); const [share, setShare] = useState('30'); const [ref, setRef] = useState('');
   // money
   const [kind, setKind] = useState<Kind>('capital_in'); const [amt, setAmt] = useState(''); const [mref, setMref] = useState(''); const [date, setDate] = useState(today());
 
@@ -119,7 +119,7 @@ export function InvestorsAdmin() {
         <Text style={{ fontWeight: '700', color: colors.ink }}>Add an investor</Text>
         <Field label="Full name or company" value={name} onChangeText={setName} />
         <Field label="Phone they will sign in with" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="0712 345 678" />
-        <Field label="Investor's share of profit (%)" value={share} onChangeText={setShare} keyboardType="numeric" hint="Pesara keeps the rest as the manager (mudarib). 70 is the usual start." />
+        <Field label="Investor's share of profit (%)" value={share} onChangeText={setShare} keyboardType="numeric" hint="Pesara keeps the rest as the manager (mudarib). The standard is 30. Minimum first investment: KSh 50,000 staff, KSh 100,000 others; top-ups in KSh 50,000 steps; 6-month term." />
         <Field label="Agreement reference" value={ref} onChangeText={setRef} placeholder="MUD-001" />
         <Button label="Add investor" variant="ghost" icon="person-add-outline" onPress={addInvestor} />
       </Card>

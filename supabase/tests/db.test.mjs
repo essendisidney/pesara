@@ -1309,9 +1309,16 @@ const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coales
 
   const lastMonth = (await service(`select to_char(date_trunc('month', now() at time zone 'Africa/Nairobi') - interval '1 month', 'YYYY-MM-DD') d`)).rows[0].d;
   await one(admin2, `select record_investor_money('${inv}', 'capital_in', 50000000, 'INVCAP0001', '${lastMonth}') id`);
-  await denied(admin2, `select record_investor_money('${inv}', 'capital_out', 60000000, 'INVOUT0001', current_date)`, 'investors: cannot return more than their capital', 'more than');
+  await denied(admin2, `select record_investor_money('${inv}', 'capital_out', 60000000, 'INVOUT0001', current_date)`, 'investors: no capital out before the term ends', 'term ends');
+  await denied(admin2, `select record_investor_money('${inv}', 'capital_in', 2000000, 'INVCAP0005', current_date)`, 'investors: top-ups go in KSh 50,000 steps', 'steps of KSh 50,000');
+  {
+    const small = (await one(admin2, `select save_investor(null, 'Small Saver', '254733000444', 30, 'MUD-002') id`)).id;
+    await denied(admin2, `select record_investor_money('${small}', 'capital_in', 5000000, 'INVCAP0007', current_date)`, 'investors: non-staff start at KSh 100,000', 'at least KSh 100,000');
+    await service(`update investors set status = 'closed' where id = '${small}'`);
+  }
+  await denied(admin2, `select record_investor_money('${inv}', 'capital_in', 200000000, 'INVCAP0006', current_date)`, 'investors: the pool cap holds', 'above its cap');
   await denied(admin2, `select record_investor_money('${inv}', 'profit_paid', 100000, 'INVPRF0001', current_date)`, 'investors: cannot pay profit not yet earned', 'owed');
-  await denied(admin2, `select record_investor_money('${inv}', 'capital_in', 100000, 'INVCAP0001', current_date)`, 'investors: a reference is used once', 'duplicate');
+  await denied(admin2, `select record_investor_money('${inv}', 'capital_in', 5000000, 'INVCAP0001', current_date)`, 'investors: a reference is used once', 'duplicate');
   await denied(ip, `select record_investor_money('${inv}', 'capital_in', 100000, 'INVCAP0009', current_date)`, 'investors: an investor cannot record money', 'Only admins');
 
   const v = (await one(ip, `select investor_view() r`)).r;
