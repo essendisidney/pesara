@@ -1057,6 +1057,21 @@ await service(`update express_settings set contracts_required_from = null`);
   const b = (await service(`select deposit_minor d, markup_minor m, instalment_count n, processing_fee_minor f from stock_requests where id='${bd}'`)).rows[0];
   Number(b.d) === 3957800 && Number(b.m) === 10092200 && b.n === 104 && Number(b.f) === 500000
     ? pass('boda: Kiri package KSh 263,850, deposit 39,578, markup 100,922, 104 weekly payments (~KSh 3,127)') : fail('boda offer ' + JSON.stringify(b));
+  const bc = (await service(`select render_contract('${bd}','murabaha') b, render_contract('${bd}','guarantee','Asha Ali','254711000001','chama') g`)).rows[0];
+  bc.b.startsWith('PESARA BODA FINANCE') && bc.b.includes('Paybill 522533, Account 8170860') && !bc.b.includes('{{') && bc.b.includes('logbook')
+    ? pass('agreements: a boda gets the boda agreement with the live Paybill') : fail('boda contract ' + bc.b.slice(0, 200));
+  bc.g.includes('price of the Boda Finance') && !bc.g.includes('{{') ? pass('agreements: the guarantee names the product') : fail('guarantee ' + bc.g.slice(0, 300));
+  const dc = (await service(`select render_contract(id,'murabaha') b from stock_requests where product_code='duka_stock' and sale_price_minor is not null limit 1`)).rows[0];
+  dc.b.startsWith('PESARA DUKA STOCK') && dc.b.includes('Paybill 522533') && !dc.b.includes('522522') ? pass('agreements: Duka Stock keeps its own agreement, now with the right Paybill') : fail('duka contract');
+  // Officers send a School Fees request for a client
+  await service(`update stock_requests set status='cancelled' where member_id='${sm}'`);
+  const orq = (await one(mary, `select officer_request_for_member('${sm}','school_fees','Bamburi Junior Academy','Paybill 222222 acc ADM 1234',
+    '[{"name":"Term 1 fees, Grade 5","qty":1,"unit_cost_minor":1500000}]'::jsonb,
+    '[{"role":"chama","full_name":"Asha Ali","phone":"254711000002"}]'::jsonb, null) id`)).id;
+  const oq = (await service(`select product_code p, status::text s, entered_by e from stock_requests where id='${orq}'`)).rows[0];
+  oq.p === 'school_fees' && oq.s === 'requested' && oq.e === mary ? pass('officers: a School Fees request sent for a client goes to finance') : fail('officer request ' + JSON.stringify(oq));
+  await denied(sm, `select officer_request_for_member('${sm}','boda','Kiri','Till 1','[{"name":"Bike","qty":1,"unit_cost_minor":20000000}]'::jsonb,'[]'::jsonb,null)`, 'officers: members cannot use the officer request', 'Field officers only');
+  await denied(mary, `select officer_request_for_member('${sm}','duka_stock','Bidco','Till 1','[{"name":"Unga","qty":1,"unit_cost_minor":500000}]'::jsonb,'[]'::jsonb,null)`, 'officers: Duka Stock goes through Express, not this form', 'Choose Asset Finance');
   await service(`set session_replication_role = replica`);
   await service(`delete from stock_requests where member_id='${sm}'`);
   await service(`set session_replication_role = origin`);

@@ -44,6 +44,7 @@ export default function OfficerHome() {
       <KycGaps />
       <Button label={t('Register a member only')} variant="ghost" icon="person-outline" onPress={() => router.push('/officer/quick')} />
       <Button label={t('Duka Stock Express')} icon="cart-outline" onPress={() => router.push('/officer/express')} />
+      <Button label={t('Asset, boda or school fees')} icon="bicycle-outline" onPress={() => router.push('/officer/product-request')} />
       <Button label={t('Price calculator')} icon="calculator-outline" onPress={() => router.push('/calculator')} />
       <Button label={t('Repayments: due and late')} icon="calendar-outline" onPress={() => router.push('/officer/repayments')} />
       <Button label={t('Send collections to Pesara')} icon="cash-outline" onPress={() => router.push('/officer/collect')} />

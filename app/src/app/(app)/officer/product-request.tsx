@@ -1,0 +1,122 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { Body, Button, Card, ErrorText, Field, Heading, Row, ScrollScreen, Segmented } from '@/components/ui';
+import { friendlyError } from '@/lib/errors';
+import { useT } from '@/lib/i18n';
+import { formatKsh, shillingsToMinor } from '@/lib/money';
+import { formatKenyanPhone, normalizeKenyanPhone } from '@/lib/phone';
+import { supabase } from '@/lib/supabase';
+import { colors } from '@/theme';
+
+type Product = 'asset' | 'boda' | 'school_fees';
+type Found = { member_id: string; full_name: string | null; phone: string; status: string; is_self: boolean;
+  chama: { chama_name: string; treasurer_name: string; treasurer_phone: string } | null };
+type Item = { name: string; qty: string; price: string };
+const EMPTY: Item = { name: '', qty: '1', price: '' };
+
+// Officers send Asset Finance, Boda Finance and School Fees requests for a client. Finance makes the offer;
+// the database checks who qualifies and for how much (plan rules).
+export default function ProductRequest() {
+  const t = useT();
+  const [phone, setPhone] = useState('');
+  const [found, setFound] = useState<Found | null>(null);
+  const [product, setProduct] = useState<Product>('asset');
+  const [items, setItems] = useState<Item[]>([{ ...EMPTY }]);
+  const [seller, setSeller] = useState('');
+  const [pay, setPay] = useState('');
+  const [gName, setGName] = useState('');
+  const [gPhone, setGPhone] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+
+  const school = product === 'school_fees';
+  const lineTotal = (x: Item) => (shillingsToMinor(x.price || '0') ?? 0) * (/^\d{1,4}$/.test(x.qty) ? Number(x.qty) : 0);
+  const total = items.reduce((s, x) => s + lineTotal(x), 0);
+  const setItem = (i: number, patch: Partial<Item>) => setItems((all) => all.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+
+  async function find() {
+    setError(null); setDone(null);
+    const n = normalizeKenyanPhone(phone);
+    if (!n) return setError(t('Enter the member’s phone number, e.g. 0712 345 678.'));
+    setBusy(true);
+    const { data, error: e } = await supabase.rpc('officer_find_member', { p_phone: n });
+    setBusy(false);
+    if (e) return setError(friendlyError(e));
+    const f = data as Found | null;
+    if (!f) return setError(t('No member with that number. Register them first.'));
+    setFound(f);
+    setGName(f.chama?.treasurer_name ?? ''); setGPhone(f.chama ? formatKenyanPhone(f.chama.treasurer_phone) : '');
+  }
+
+  async function send() {
+    if (!found) return;
+    setError(null);
+    const list = items.filter((x) => x.name.trim() || x.price.trim());
+    if (list.length === 0 || list.some((x) => x.name.trim().length < 2 || lineTotal(x) <= 0)) {
+      return setError(t('Each item needs a name, a quantity and a price.'));
+    }
+    const gp = normalizeKenyanPhone(gPhone);
+    if (gName.trim().length < 3 || !gp) return setError(t('Add the chama guarantor’s full name and phone number.'));
+    setBusy(true);
+    const { error: e } = await supabase.rpc('officer_request_for_member', {
+      p_member: found.member_id, p_product: product, p_supplier_name: seller, p_supplier_payment: pay,
+      p_items: list.map((x) => ({ name: x.name.trim(), qty: Number(x.qty), unit_cost_minor: shillingsToMinor(x.price) })),
+      p_guarantors: [{ role: 'chama', full_name: gName.trim(), phone: gp }], p_note: note,
+    });
+    setBusy(false);
+    if (e) return setError(friendlyError(e));
+    setDone(t('Sent to finance. They will check the client and send the offer by SMS.'));
+    setItems([{ ...EMPTY }]); setSeller(''); setPay(''); setNote('');
+  }
+
+  return (
+    <ScrollScreen title={t('Asset, boda or school fees')}>
+      <Body muted>{t('Send a request for a client. Finance checks whether they qualify, makes the offer and the client accepts it in the app or by SMS.')}</Body>
+      <Card>
+        <Field label={t('Member’s phone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="0712 345 678" />
+        <Button label={t('Find member')} onPress={find} loading={busy && !found} />
+      </Card>
+
+      {found && (
+        <Card>
+          <Row label={t('Member')} value={found.full_name ?? formatKenyanPhone(found.phone)} strong />
+          <Segmented<Product> label={t('What do they need?')} value={product} onChange={setProduct}
+            options={[{ value: 'asset', label: t('Asset') }, { value: 'boda', label: t('Boda') }, { value: 'school_fees', label: t('School fees') }]} />
+          <Heading>{school ? t('Fees to pay') : t('What to buy')}</Heading>
+          {items.map((x, i) => (
+            <View key={i} style={{ gap: 8, paddingTop: i ? 10 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>
+              <Field label={t('Item {n}', { n: i + 1 })} value={x.name} onChangeText={(v) => setItem(i, { name: v })}
+                placeholder={product === 'boda' ? t('e.g. Kiri EV Nomad, with registration, tracker and 2 years of cover')
+                  : school ? t('e.g. Term 1 fees, Grade 5') : t('e.g. Display fridge 300L')} />
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flex: 1 }}><Field label={t('Quantity')} value={x.qty} onChangeText={(v) => setItem(i, { qty: v })} keyboardType="number-pad" /></View>
+                <View style={{ flex: 2 }}><Field label={t('Price each (KSh)')} value={x.price} onChangeText={(v) => setItem(i, { price: v })} keyboardType="number-pad" /></View>
+              </View>
+              {items.length > 1 && <Button label={t('Remove item')} variant="ghost" onPress={() => setItems((all) => all.filter((_, j) => j !== i))} />}
+            </View>
+          ))}
+          <Button label={t('Add item')} variant="ghost" icon="add" onPress={() => setItems((all) => [...all, { ...EMPTY }])} />
+          {total > 0 && <Row label={t('Total')} value={formatKsh(total)} strong />}
+          <Field label={school ? t('School name') : t('Dealer')} value={seller} onChangeText={setSeller}
+            placeholder={school ? t('e.g. Bamburi Junior Academy') : product === 'boda' ? t('e.g. Kiri EV, Mombasa') : t('e.g. Hotpoint, Moi Avenue')} />
+          <Field label={school ? t('School paybill and the student’s admission number') : t('How Pesara pays them')} value={pay} onChangeText={setPay}
+            placeholder={school ? 'Paybill 222222 acc ADM 1234' : t('Till 123456, or Paybill and account, or phone')} />
+          <Field label={t('Chama guarantor: full name')} value={gName} onChangeText={setGName} />
+          <Field label={t('Chama guarantor: phone')} value={gPhone} onChangeText={setGPhone} keyboardType="phone-pad" />
+          <Field label={t('Note for finance (optional)')} value={note} onChangeText={setNote} />
+          <Body muted>{product === 'boda'
+            ? t('Get the dealer’s quote for the full package: bike, registration and plates, tracker and cover for 24 months.')
+            : school ? t('Attach nothing here; keep a photo of the fee structure or invoice for finance.')
+            : t('Asset Finance is for members with 2 Duka Stock orders paid off on time. Finance checks this before the offer.')}</Body>
+          {error && <ErrorText>{error}</ErrorText>}
+          {done && <Body>{done}</Body>}
+          <Button label={t('Send to finance')} variant="accent" onPress={send} loading={busy} disabled={total <= 0} />
+        </Card>
+      )}
+      {!found && error && <ErrorText>{error}</ErrorText>}
+    </ScrollScreen>
+  );
+}
