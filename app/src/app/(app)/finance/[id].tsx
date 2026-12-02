@@ -1,3 +1,5 @@
+import { Ionicons } from '@expo/vector-icons';
+import { BRASS } from '@/components/lux';
 import { ContractsCard } from '@/components/contract-view';
 import { DownloadButton } from '@/components/download-button';
 import { downloadStatement } from '@/lib/pdf';
@@ -41,14 +43,17 @@ export default function FinanceDetail() {
   const [busy, setBusy] = useState<string | null>(null);
   const [upfront, setUpfront] = useState<MemberFee | null>(null);
   const [guarantors, setGuarantors] = useState<Guarantor[]>([]);
+  const [refund, setRefund] = useState<{ deposit_minor: number; fee_minor: number; reference: string | null; created_at: string } | null>(null);
 
   const load = useCallback(async () => {
-    const [{ data: r }, { data: i }, { data: f }, { data: g }] = await Promise.all([
+    const [{ data: r }, { data: i }, { data: f }, { data: g }, { data: x }] = await Promise.all([
       supabase.from('stock_requests').select('*').eq('id', id).single(),
       supabase.from('stock_instalments').select('*').eq('request_id', id).order('seq'),
       supabase.from('member_fees').select('*').eq('request_id', id).maybeSingle(),
       supabase.from('request_guarantors').select('role, full_name, phone, relationship').eq('request_id', id),
+      supabase.from('order_refunds').select('deposit_minor, fee_minor, reference, created_at').eq('request_id', id).maybeSingle(),
     ]);
+    setRefund(x as typeof refund);
     const request = r as StockRequest;
     setReq(request);
     setInst((i as Instalment[]) ?? []);
@@ -110,7 +115,19 @@ export default function FinanceDetail() {
         )}
         {closed && <Pill label={t(STATUS_LABEL[req.status])} tone="bad" />}
         {req.status === 'rejected' && req.admin_note && <Body>{req.admin_note}</Body>}
+        {refund && refund.deposit_minor + refund.fee_minor > 0 && (
+          <Body>{t('We sent {amount} back to you on {date}, ref {ref}.', { amount: formatKsh(refund.deposit_minor + refund.fee_minor), date: formatDate(refund.created_at), ref: refund.reference ?? '' })}</Body>
+        )}
+        {req.status === 'requested' && <Body muted>{t('Pesara is checking your request with the wholesaler. You will get an SMS with the price, usually within a working day.')}</Body>}
       </Card>
+
+      {req.status === 'completed' && (
+        <Card style={{ borderWidth: 1, borderColor: BRASS, alignItems: 'center', paddingVertical: 24 }}>
+          <Ionicons name="ribbon-outline" size={30} color={colors.brass} />
+          <Text style={{ fontFamily: fonts.figure, fontSize: 26, color: colors.ink, textAlign: 'center' }}>{t('Fully paid. Hongera!')}</Text>
+          <Body muted>{t('You paid {amount} for this order. It now counts on your Pesara record, and you can order again.', { amount: formatKsh(req.paid_minor) })}</Body>
+        </Card>
+      )}
 
       {req.status === 'offered' && (
         <Card style={{ borderWidth: 2, borderColor: colors.yellow }}>

@@ -3,6 +3,7 @@ import { DownloadButton } from '@/components/download-button';
 import { downloadStatement } from '@/lib/pdf';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { CancelRefundCard } from '@/components/cancel-refund';
 import { ContractsCard } from '@/components/contract-view';
 import { ReceiptsCard, WriteOffCard } from '@/components/order-extras';
 import { OrderNotes } from '@/components/order-notes';
@@ -296,6 +297,11 @@ export default function AdminStock() {
       )}
       {req.status === 'accepted' && upfrontDue && (
         <Body muted>Waiting for the member to pay the upfront amount before paying out.</Body>
+      )}
+
+      {['requested', 'offered', 'accepted'].includes(req.status) && (
+        <CancelRefundCard requestId={id} depositMinor={req.deposit_minor ?? 0} feeMinor={req.processing_fee_minor ?? 0}
+          upfrontPaid={upfront?.status === 'paid'} onDone={load} />
       )}
 
       {req.status === 'supplier_paid' && (

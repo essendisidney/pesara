@@ -139,6 +139,11 @@ await as(admin, `select record_stock_payment('${reqId}',1428000,'CASH-0002','cas
 const done = await one(wanjiku, `select status, profit_recognised_minor from stock_requests where id='${reqId}'`);
 done.status === 'completed' && done.profit_recognised_minor === 204000 ? pass('order completes; KSh 2,040 markup earned') : fail(JSON.stringify(done));
 
+{ // Receipts: every order payment gets an SMS with what is left, and a thank-you when it is paid off.
+  const rc = (await service(`select message from sms_outbox where source_type='order_receipt' and source_id like '${reqId}:%' order by id`)).rows.map((r) => r.message);
+  rc.length === 2 && rc[0].includes('4,760') && rc[0].includes('left') && rc[0].includes('Next:') && rc[1].includes('fully paid')
+    ? pass('receipts: each order payment gets an SMS; the last one says the order is fully paid') : fail('receipts ' + JSON.stringify(rc));
+}
 // Ledger must balance and match the story.
 const bal = (await service(`select a.code, sum(l.debit_minor - l.credit_minor)::bigint bal from journal_lines l join ledger_accounts a on a.id=l.account_id group by a.code order by a.code`)).rows;
 const b = Object.fromEntries(bal.map((r) => [r.code, Number(r.bal)]));
@@ -162,6 +167,26 @@ o14.m === 170000 && o14.s === 1870000 && o14.n === 2 ? pass('14-day plan: markup
 await service(`update stock_requests set offer_expires_at = now() - interval '1 minute' where id='${r2}'`);
 await as(wanjiku, `select respond_to_stock_offer('${r2}', true)`);
 (await one(wanjiku, `select status from stock_requests where id='${r2}'`)).status === 'expired' ? pass('expired offer cannot be accepted') : fail('expiry');
+
+// Cancel and refund: an accepted order whose deposit is paid falls through before payout.
+{
+  const r3 = (await one(wanjiku, `select create_financing_request('duka_stock','Bidco Distributor','0711000000','Till 555555','${items}'::jsonb,'${chamaG}'::jsonb,null) id`)).id;
+  await as(admin, `select make_offer('${r3}','duka_30',2000000,null,400000,null)`);
+  await as(wanjiku, `select respond_to_stock_offer('${r3}', true)`);
+  const up3 = await one(admin, `select id, amount_minor from member_fees where request_id='${r3}'`);
+  await service(`select record_fee_payment('${up3.id}',${up3.amount_minor},'QRF1AB2CD3','mpesa')`);
+  await denied(wanjiku, `select cancel_order_refund('${r3}','member',null,'QRF9ZZ9ZZ9','kcb',null)`, 'members cannot refund themselves', 'Only finance');
+  await denied(admin, `select cancel_order_refund('${r3}','member',null,'',null,null)`, 'refund needs its M-Pesa code', 'Enter the M-Pesa');
+  const before = Number((await service(`select coalesce(sum(l.debit_minor - l.credit_minor),0)::bigint b from journal_lines l join ledger_accounts a on a.id=l.account_id where a.code='2200'`)).rows[0].b);
+  const res = (await one(admin, `select cancel_order_refund('${r3}','member',null,'QRF9ZZ9ZZ9','kcb','Changed her mind') r`)).r;
+  const after = Number((await service(`select coalesce(sum(l.debit_minor - l.credit_minor),0)::bigint b from journal_lines l join ledger_accounts a on a.id=l.account_id where a.code='2200'`)).rows[0].b);
+  res.deposit_minor === 300000 && res.fee_minor === 0 && after - before === 300000
+    ? pass('refund: member changed her mind, deposit 3,000 back, processing fee kept, deposit no longer held') : fail('refund ' + JSON.stringify(res) + ' ' + (after - before));
+  (await one(wanjiku, `select status from stock_requests where id='${r3}'`)).status === 'cancelled' ? pass('refund: the order is cancelled') : fail('refund status');
+  const sms = (await service(`select message from sms_outbox where source_type='order_refund' and source_id='${r3}'`)).rows[0]?.message ?? '';
+  sms.includes('3,000') && sms.includes('QRF9ZZ9ZZ9') && sms.includes('processing fee') ? pass('refund: the member gets an SMS with the amount and code') : fail('refund sms ' + sms);
+  await denied(admin, `select cancel_order_refund('${r3}','pesara',null,'QRF9ZZ9ZZ8','kcb',null)`, 'an order is refunded only once', 'not been paid out');
+}
 
 // Waitlist
 await as(null, `insert into waitlist (full_name, phone, interest) values ('Amina Test', '254711000000', 'duka')`);
@@ -213,8 +238,8 @@ nums.find((r) => r.phone === '254722210711').member_no === 'PSR000001' && nums.f
 (await service(`select member_no from profiles where id='${otieno}'`)).rows[0].member_no === null ? pass('unapproved member has no number yet') : fail('premature number');
 (await as(wanjiku, `select code from ledger_accounts`)).rows.map((r) => r.code).join() === '1200-PSR000002' ? pass('member sees only their own account in the books') : fail('account visibility');
 const act = (await as(wanjiku, `select kind from member_activity`)).rows.map((r) => r.kind);
-act.filter((k) => k === 'fee').length === 2 && act.filter((k) => k === 'payment').length === 2 && act.filter((k) => k === 'financed').length === 2
-  ? pass('statement shows payouts, payments, Starter Pack and upfront payment') : fail('activity ' + act.join(','));
+act.filter((k) => k === 'fee').length === 3 && act.filter((k) => k === 'payment').length === 2 && act.filter((k) => k === 'financed').length === 2 && act.filter((k) => k === 'refund').length === 1
+  ? pass('statement shows payouts, payments, Starter Pack, upfront payments and the refund') : fail('activity ' + act.join(','));
 (await as(otieno, `select * from member_activity`)).rows.length === 0 ? pass("member cannot see someone else's statement") : fail('activity leak');
 
 // ---------- field officers
@@ -478,7 +503,7 @@ paidN === 2 ? pass('KSh 400 maintenance pays 2 months (extra months are paid ahe
 const mb = (await service(`select a.code, sum(l.credit_minor - l.debit_minor)::bigint b from journal_lines l join ledger_accounts a on a.id=l.account_id join journal_entries e on e.id=l.entry_id where e.source_id='${mc3}' group by a.code`)).rows;
 mb.find((x) => x.code === '4130')?.b == 40000 ? pass('maintenance booked to its own income line') : fail('maint books ' + JSON.stringify(mb));
 const msms = (await service(`select message from sms_outbox where source_id='${mc3}'`)).rows.map((x) => x.message).join(' | ');
-msms.includes('maintenance KSh 400') ? pass('SMS receipt names the maintenance payment') : fail('maint sms ' + msms);
+msms.includes('monthly fee KSh 400') ? pass('SMS receipt names the monthly fee') : fail('maint sms ' + msms);
 
 // ---------- owner override (Sidney confirms alone, and it is logged)
 await service(`insert into owner_phones values ('254722210711')`);

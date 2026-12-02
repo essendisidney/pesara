@@ -89,6 +89,17 @@ The app stops an offer above what the member qualifies for, and checks the 3-mon
 5. When the stock reaches the shop, tap **Mark stock delivered**.
 6. **Proof for audit** shows everything kept for this order: offer, agreement, payments and receipts.
 
+## 8a. Cancel an order and refund the deposit
+
+Use this when an order falls through before the wholesaler is paid.
+
+1. Open the order and tap **Cancel this order**.
+2. Under **Who cancelled it?** choose **Pesara** or **The member**.
+3. The app shows what goes back: the deposit always; the processing fee when Pesara cancelled (you can change this under **Refund the processing fee too?**). Registration is never refunded here.
+4. Send the amount under **Send to the member** from KCB to the member's M-Pesa.
+5. Type the **Refund M-Pesa or bank code**, choose **Paid from**, and tap **Cancel and record … refund**.
+6. The member gets an SMS with the amount and the code, and the refund shows in her Activity.
+
 ## 9. Record a weekly payment
 
 1. Open the order. Under **Record a payment**, type the **Amount (KSh)**, choose the **Method** and type the **Receipt / reference** (the M-Pesa code).

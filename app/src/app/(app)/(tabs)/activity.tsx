@@ -4,7 +4,7 @@ import { StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PullScrollView } from '@/components/refresh';
-import { Card, Empty, ListItem, Title } from '@/components/ui';
+import { Card, Empty, ListItem, Title, type IconName } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { formatKsh } from '@/lib/money';
 import { supabase } from '@/lib/supabase';
@@ -13,11 +13,11 @@ import { useT } from '@/lib/i18n';
 import { dateLocale } from '@/lib/lang-state';
 
 type Entry = {
-  request_id: string;
+  request_id: string | null;
   ref: string;
-  product_code: string;
+  product_code: string | null;
   at: string;
-  kind: 'financed' | 'payment';
+  kind: 'financed' | 'payment' | 'fee' | 'savings' | 'refund';
   counterparty: string;
   amount_minor: number;
 };
@@ -29,6 +29,23 @@ function dayLabel(iso: string, t: (s: string) => string) {
   if (d.toDateString() === today.toDateString()) return t('Today');
   if (d.toDateString() === yesterday.toDateString()) return t('Yesterday');
   return d.toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+
+const how = (c: string, t: ReturnType<typeof useT>) => c.replace(/^mpesa /, 'M-Pesa ').replace(/^cash /, t('Cash') + ' ').replace(/^bank /, t('Bank') + ' ').replace(/^collection /, t('Via your officer') + ' ');
+const FEE: Record<string, string> = { registration: 'Registration', upfront: 'Deposit and fee', passbook: 'Passbook', group_book: 'Group Book', maintenance: 'Monthly fee' };
+
+/** Each line says what happened in the member's own terms: what she paid, what Pesara paid for her, what came back. */
+function describe(e: Entry, t: ReturnType<typeof useT>): { icon: IconName; tone: 'green' | 'yellow' | 'red'; title: string; subtitle: string; right: string } {
+  const amt = formatKsh(e.amount_minor);
+  switch (e.kind) {
+    case 'payment': return { icon: 'arrow-up-circle-outline', tone: 'green', title: t('Payment'), subtitle: `${e.ref} · ${how(e.counterparty, t)}`, right: `− ${amt}` };
+    case 'financed': return { icon: 'cube-outline', tone: 'yellow', title: t('Stock bought'), subtitle: t('{ref} · paid to {name} · your price', { ref: e.ref, name: e.counterparty }), right: amt };
+    case 'fee': return { icon: 'receipt-outline', tone: 'green', title: t(FEE[e.counterparty] ?? 'Fee'), subtitle: e.ref, right: `− ${amt}` };
+    case 'savings': return { icon: 'wallet-outline', tone: 'green', title: t('Saved'), subtitle: e.counterparty ?? '', right: amt };
+    case 'refund': return { icon: 'arrow-down-circle-outline', tone: 'yellow', title: t('Refund'), subtitle: `${e.ref} · ${e.counterparty}`, right: `+ ${amt}` };
+    default: return { icon: 'ellipse-outline', tone: 'yellow', title: e.kind, subtitle: e.ref, right: amt };
+  }
 }
 
 export default function Activity() {
@@ -67,13 +84,9 @@ export default function Activity() {
             {g.items.map((e, i) => (
               <ListItem
                 key={`${e.request_id}-${e.kind}-${i}`}
-                icon={e.kind === 'payment' ? 'arrow-up-circle-outline' : 'arrow-down-circle-outline'}
-                tone={e.kind === 'payment' ? 'green' : 'yellow'}
-                title={e.kind === 'payment' ? t('Payment') : t('Payout')}
-                subtitle={e.kind === 'payment' ? e.counterparty.replace(/^mpesa /, 'M-Pesa ').replace(/^cash /, t('Cash') + ' ').replace(/^bank /, t('Bank') + ' ') : t('To {name}', { name: e.counterparty })}
-                right={`${e.kind === 'payment' ? '−' : '+'} ${formatKsh(e.amount_minor)}`}
+                {...describe(e, t)}
                 rightSub={new Date(e.at).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })}
-                onPress={() => router.push({ pathname: '/finance/[id]', params: { id: e.request_id } })}
+                onPress={e.request_id ? () => router.push({ pathname: '/finance/[id]', params: { id: e.request_id } }) : undefined}
               />
             ))}
           </Card>

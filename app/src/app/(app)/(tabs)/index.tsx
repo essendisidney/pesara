@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { SafetyCard } from '@/components/safety-card';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -220,6 +221,7 @@ export default function Home() {
                 />
               </Card>
             )}
+            <SafetyCard />
           </>
         )}
       </PullScrollView>
