@@ -820,7 +820,61 @@ await service(`update express_settings set contracts_required_from = null`);
   (await as(emp, `select count(*)::int n from payslips`)).rows[0].n === 0 ? pass('payroll: draft payslips are hidden from staff') : fail('draft hidden');
   await one(admin2, `select approve_payroll('${run}') r`);
   (await as(emp, `select count(*)::int n from payslips`)).rows[0].n === 1 ? pass('payroll: approved payslip shows in the employee app') : fail('slip visible');
-  const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coalesce(sum(credit_minor),0)::bigint c from journal_lines`)).rows[0];
+  
+// ---------- field officer journey, start to finish: enter client, approval, upfront, payout, weekly
+// repayments handed in through collections, order fully paid
+{
+  const PH = '254755000444';
+  const nc = (await one(mary, `select officer_new_client('Zawadi Achieng Otieno', '${PH}', 'Mitumba', 'Kongowea', 600000, 'duka_30', 'Journey test') r`)).r;
+  const req = nc.request_id;
+  req ? pass('journey 1: officer enters a new client and a KSh 6,000 order') : fail('journey new client ' + JSON.stringify(nc));
+  const zid = (await service(`select id from profiles where phone = '${PH}'`)).rows[0].id;
+  (await as(mary, `select * from my_registrations()`)).rows.some((x) => x.member_id === zid) ? pass('journey 2: the client is on the officer\'s list') : fail('journey list');
+  await as(admin2, `select approve_client_order('${req}')`);
+  const up = (await service(`select id, amount_minor from member_fees where request_id = '${req}' and kind = 'upfront'`)).rows[0];
+  up && Number(up.amount_minor) > 0 ? pass(`journey 3: finance approves; upfront of KSh ${up.amount_minor / 100} is due`) : fail('journey upfront ' + JSON.stringify(up));
+  await denied(admin2, `select mark_supplier_paid_from('${req}', 'JRNPAY0001', 'kcb', 0)`, 'journey 4: no payout before the upfront is paid', 'upfront');
+  await as(admin2, `select record_fee_payment('${up.id}', ${up.amount_minor}, 'JRNUPF0001', 'mpesa')`);
+  await as(admin2, `select mark_supplier_paid_from('${req}', 'JRNPAY0001', 'kcb', 0)`);
+  const o1 = (await service(`select status::text st, sale_price_minor sp, paid_minor pd from stock_requests where id = '${req}'`)).rows[0];
+  o1.st === 'supplier_paid' ? pass(`journey 5: upfront paid, wholesaler paid out; client owes KSh ${o1.sp / 100}`) : fail('journey payout ' + JSON.stringify(o1));
+
+  const row = (await as(mary, `select * from my_registrations()`)).rows.find((x) => x.member_id === zid);
+  const oo = row?.open_order;
+  oo && Number(oo.owed_minor) === Number(o1.sp) && Number(oo.next_due_minor) > 0 && oo.next_due_date ? pass(`journey 6: officer sees the open order, KSh ${oo.owed_minor / 100} left, next KSh ${oo.next_due_minor / 100} due ${oo.next_due_date}`) : fail('journey open order ' + JSON.stringify(row));
+  const td = (await one(mary, `select officer_today() r`)).r;
+  td && 'to_collect_minor' in td ? pass('journey 7: officer\'s Today screen loads with the client on the book') : fail('journey today ' + JSON.stringify(td));
+  await as(mary, `select record_promise('${req}', current_date + 2, ${oo.next_due_minor}, 'Will pay Friday')`);
+  pass('journey 8: officer records a promise to pay');
+
+  const wk = Number(oo.next_due_minor);
+  await denied(mary, `select submit_collection('[{"mpesa_ref":"JRNREP0002","amount_minor":${Number(o1.sp) + 100}}]'::jsonb, '[{"member_id":"${zid}","request_id":"${req}","repayment_minor":${Number(o1.sp) + 100}}]'::jsonb)`, 'journey 9: cannot hand in more than the client owes', 'left to pay');
+  await denied(mary, `select submit_collection('[{"mpesa_ref":"JRNREP0003","amount_minor":${wk}}]'::jsonb, '[{"member_id":"${zid}","repayment_minor":${wk}}]'::jsonb)`, 'journey 10: a repayment must name the order', 'Choose the order');
+  const c1 = (await one(mary, `select submit_collection('[{"mpesa_ref":"JRNREP0001","amount_minor":${wk}}]'::jsonb, '[{"member_id":"${zid}","request_id":"${req}","repayment_minor":${wk}}]'::jsonb) id`)).id;
+  const row2 = (await as(mary, `select * from my_registrations()`)).rows.find((x) => x.member_id === zid).open_order;
+  Number(row2.checking_minor) === wk && Number(row2.owed_minor) === Number(o1.sp) - wk ? pass('journey 11: officer hands in the first week; it shows as being checked') : fail('journey pending ' + JSON.stringify(row2));
+  await denied(mary, `select submit_collection('[{"mpesa_ref":"JRNREP0004","amount_minor":${Number(o1.sp)}}]'::jsonb, '[{"member_id":"${zid}","request_id":"${req}","repayment_minor":${Number(o1.sp)}}]'::jsonb)`, 'journey 12: money waiting to be checked counts against what is owed', 'left to pay');
+  await denied(mary, `select review_remittance('${c1}', true, null)`, 'journey 13: officers cannot confirm their own collection', 'Only admins');
+  await as(admin2, `select review_remittance('${c1}', true, null)`);
+  const o2 = (await service(`select paid_minor pd, status::text st, (select paid_minor from stock_instalments where request_id = '${req}' and seq = 1) i1,
+      (select amount_minor from stock_instalments where request_id = '${req}' and seq = 1) a1 from stock_requests where id = '${req}'`)).rows[0];
+  Number(o2.pd) === wk && Number(o2.i1) === Number(o2.a1) && o2.st === 'supplier_paid' ? pass('journey 14: finance confirms; week 1 is marked paid on the order') : fail('journey confirm ' + JSON.stringify(o2));
+  Number((await one(mary, `select officer_today() r`)).r.collected_today_minor) >= wk ? pass('journey 15: the officer\'s "collected today" goes up') : fail('journey collected today');
+
+  await denied(admin2, `select record_stock_payment('${req}', 100, 'JRNREP0001', 'mpesa')`, 'journey 15b: finance cannot record the same M-Pesa code again', 'already handed in');
+  const rest = Number(o1.sp) - wk;
+  const c2 = (await one(mary, `select submit_collection('[{"mpesa_ref":"JRNREP0005","amount_minor":${rest + 60000}}]'::jsonb, '[{"member_id":"${zid}","request_id":"${req}","repayment_minor":${rest},"registration":true}]'::jsonb) id`)).id;
+  await as(admin2, `select review_remittance('${c2}', true, null)`);
+  const o3 = (await service(`select status::text st, paid_minor pd, profit_recognised_minor pr, markup_minor mk from stock_requests where id = '${req}'`)).rows[0];
+  o3.st === 'completed' && Number(o3.pd) === Number(o1.sp) && Number(o3.pr) === Number(o3.mk) ? pass('journey 16: the rest plus registration in one collection; order completed and all the markup earned') : fail('journey complete ' + JSON.stringify(o3));
+  !(await as(mary, `select * from my_registrations()`)).rows.find((x) => x.member_id === zid).open_order ? pass('journey 17: the order leaves the officer\'s collect list') : fail('journey still open');
+  const clr = (await service(`select coalesce(sum(l.debit_minor - l.credit_minor),0)::bigint v from journal_lines l join ledger_accounts a on a.id=l.account_id where a.code='1290'`)).rows[0].v;
+  Number(clr) === 0 ? pass('journey 18: field collections clearing account is back to zero') : fail('journey clearing ' + clr);
+  const recv = (await service(`select count(*)::int n from stock_payments where request_id = '${req}' and method = 'collection'`)).rows[0].n;
+  recv === 2 ? pass('journey 19: both repayments are on the order\'s payment history') : fail('journey payments ' + recv);
+}
+
+const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coalesce(sum(credit_minor),0)::bigint c from journal_lines`)).rows[0];
   tb.d === tb.c ? pass('payroll: books still balance after approval') : fail('payroll tb');
   await one(admin2, `select mark_payroll_paid('${run}', 'staff', 'UL1PAYROLL1') r`);
   (await service(`select status from payroll_runs where id = $1`, [run])).rows[0].status === 'paid' ? pass('payroll: marked paid') : fail('paid');

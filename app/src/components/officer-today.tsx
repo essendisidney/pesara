@@ -100,6 +100,7 @@ export function OfficerToday({ showOfficer = false }: { showOfficer?: boolean })
                       </Text>
                     </View>
                     <IconButton icon="call-outline" label={t('Call {name}', { name })} onPress={() => Linking.openURL(`tel:+${v.member_phone}`)} />
+                    {!showOfficer && <IconButton icon="cash-outline" label={t('Hand in a repayment from {name}', { name })} onPress={() => router.push('/officer/collect')} />}
                     <DarkButton label={t('Promise')} ghost onPress={() => setPromising(promising === v.request_id ? null : v.request_id)} />
                   </View>
                   {promising === v.request_id && (

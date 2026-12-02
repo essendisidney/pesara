@@ -15,8 +15,9 @@ import { usePayTo } from '@/lib/pay-to';
 const REGISTRATION = REGISTRATION_MINOR;
 const PASSBOOK = PASSBOOK_MINOR;
 
-type Person = { member_id: string | null; full_name: string | null; phone: string; starter_pack: string; has_passbook: boolean; savings_minor: number; maintenance_due_months: number };
-type Pick = { registration: boolean; passbook: boolean; months: string; savings: string };
+type OpenOrder = { request_id: string; ref: string; owed_minor: number; checking_minor: number; late_minor: number; next_due_date: string | null; next_due_minor: number | null };
+type Person = { member_id: string | null; full_name: string | null; phone: string; starter_pack: string; has_passbook: boolean; savings_minor: number; maintenance_due_months: number; open_order: OpenOrder | null };
+type Pick = { registration: boolean; passbook: boolean; months: string; savings: string; repay: string };
 type Payment = { ref: string; amount: string; paid_to: 'kcb' | 'gab' };
 const EMPTY_PAYMENT: Payment = { ref: '', amount: '', paid_to: 'kcb' };
 type Remittance = { id: string; mpesa_ref: string; amount_minor: number; status: string; submitted_at: string; review_note: string | null };
@@ -58,13 +59,14 @@ export default function Collect() {
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  const pick = (id: string) => picks[id] ?? { registration: false, passbook: false, months: '', savings: '' };
+  const pick = (id: string) => picks[id] ?? { registration: false, passbook: false, months: '', savings: '', repay: '' };
   const setPick = (id: string, patch: Partial<Pick>) => setPicks((all) => ({ ...all, [id]: { ...pick(id), ...patch } }));
   const lineTotal = (id: string) => {
     const x = pick(id);
     const months = /^\d{1,2}$/.test(x.months.trim()) ? Number(x.months) : 0;
     const saved = shillingsToMinor(x.savings || '0') ?? 0;
-    return (x.registration ? REGISTRATION : 0) + (x.passbook ? PASSBOOK : 0) + months * MAINTENANCE_MINOR + (saved > 0 ? saved : 0);
+    const repaid = shillingsToMinor(x.repay || '0') ?? 0;
+    return (x.registration ? REGISTRATION : 0) + (x.passbook ? PASSBOOK : 0) + months * MAINTENANCE_MINOR + (saved > 0 ? saved : 0) + (repaid > 0 ? repaid : 0);
   };
   const total = (people ?? []).reduce((s, p) => s + lineTotal(keyOf(p)), 0);
   const sentMinor = payments.reduce((sum, x) => sum + (shillingsToMinor(x.amount || '0') ?? 0), 0);
@@ -77,9 +79,11 @@ export default function Collect() {
       const who = p.member_id ? { member_id: p.member_id } : { phone: p.phone };
       const months = /^\d{1,2}$/.test(x.months.trim()) ? Number(x.months) : 0;
       const saved = shillingsToMinor(x.savings || '0') ?? 0;
-      return { ...who, registration: x.registration, passbook: x.passbook, maintenance_months: months, savings_minor: saved > 0 ? saved : 0 };
+      const repaid = shillingsToMinor(x.repay || '0') ?? 0;
+      const repay = repaid > 0 && p.open_order ? { request_id: p.open_order.request_id, repayment_minor: repaid } : {};
+      return { ...who, registration: x.registration, passbook: x.passbook, maintenance_months: months, savings_minor: saved > 0 ? saved : 0, ...repay };
     });
-    if (lines.length === 0) return setError(t('Tick what each member paid.'));
+    if (lines.length === 0) return setError(t('Enter what each member paid.'));
     const pays = payments.map((x) => ({ mpesa_ref: x.ref.replace(/\s/g, '').toUpperCase(), amount_minor: shillingsToMinor(x.amount || '0') ?? 0, paid_to: x.paid_to }));
     if (pays.some((x) => !/^[A-Z0-9]{10}$/.test(x.mpesa_ref))) return setError(t('Each M-Pesa code has 10 letters and numbers, e.g. UKU754JAHB.'));
     if (pays.some((x) => x.amount_minor <= 0)) return setError(t('Enter the amount of each M-Pesa payment.'));
@@ -109,6 +113,20 @@ export default function Collect() {
               <Text style={{ fontWeight: '800', color: colors.ink }}>{p.full_name ?? formatKenyanPhone(p.phone)}</Text>
               {lineTotal(k) > 0 && <Text style={{ fontWeight: '800', color: colors.green }}>{formatKsh(lineTotal(k))}</Text>}
             </View>
+            {p.open_order && (
+              <View style={{ gap: 8, padding: 12, borderRadius: 14, backgroundColor: p.open_order.late_minor > 0 ? colors.dangerSoft : colors.greenSoft }}>
+                <Text style={{ fontWeight: '800', color: colors.ink }}>{t('Order {ref}: {amount} left to pay', { ref: p.open_order.ref, amount: formatKsh(p.open_order.owed_minor) })}</Text>
+                {p.open_order.late_minor > 0 && <Text style={{ color: colors.danger, fontWeight: '700' }}>{t('{amount} is late', { amount: formatKsh(p.open_order.late_minor) })}</Text>}
+                {p.open_order.next_due_date && p.open_order.next_due_minor != null && (
+                  <Text style={{ color: colors.muted }}>{t('Next: {amount} due {date}', { amount: formatKsh(p.open_order.next_due_minor), date: formatDate(p.open_order.next_due_date) })}</Text>
+                )}
+                {p.open_order.checking_minor > 0 && <Text style={{ color: colors.muted }}>{t('{amount} handed in, waiting to be checked', { amount: formatKsh(p.open_order.checking_minor) })}</Text>}
+                {p.open_order.owed_minor > 0 && (
+                  <Field label={t('Repayment collected (KSh)')} value={x.repay} onChangeText={(v) => setPick(k, { repay: v })} keyboardType="number-pad"
+                    placeholder={String(Math.round(Math.min(p.open_order.late_minor > 0 ? p.open_order.late_minor : (p.open_order.next_due_minor ?? 0), p.open_order.owed_minor) / 100))} />
+                )}
+              </View>
+            )}
             <Tick on={x.registration} label={p.starter_pack === 'checking' ? t('Registration (being checked)') : regDone ? t('Registration (already paid)') : t('Registration KSh 600')} disabled={regDone}
               onPress={() => setPick(k, { registration: !x.registration })} />
             <Tick on={x.passbook} label={p.has_passbook ? t('Passbook (already has one)') : t('Passbook KSh 100')} disabled={p.has_passbook}

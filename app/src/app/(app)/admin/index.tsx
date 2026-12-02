@@ -74,7 +74,7 @@ export default function Admin() {
   const [claimError, setClaimError] = useState<string | null>(null);
   type Remit = { id: string; mpesa_ref: string; amount_minor: number; submitted_at: string; officer_phone: string | null; entered_by: string | null; first_approved_by: string | null;
     officer: { full_name: string | null; phone: string } | null;
-    remittance_lines: { item: string; amount_minor: number; member_name: string | null; member_phone: string | null; profiles: { full_name: string | null; phone: string } | null }[];
+    remittance_lines: { item: string; amount_minor: number; member_name: string | null; member_phone: string | null; profiles: { full_name: string | null; phone: string } | null; stock_requests: { ref: string } | null }[];
     remittance_payments: { mpesa_ref: string; amount_minor: number; paid_to: string }[] };
   const [remits, setRemits] = useState<Remit[]>([]);
   const [paybill, setPaybill] = useState('');
@@ -105,7 +105,7 @@ export default function Admin() {
 
   const loadRemits = useCallback(() => {
     supabase.from('remittances')
-      .select('id, mpesa_ref, amount_minor, submitted_at, officer_phone, entered_by, first_approved_by, officer:profiles!remittances_officer_id_fkey(full_name, phone), remittance_lines(item, amount_minor, member_name, member_phone, profiles(full_name, phone)), remittance_payments(mpesa_ref, amount_minor, paid_to)')
+      .select('id, mpesa_ref, amount_minor, submitted_at, officer_phone, entered_by, first_approved_by, officer:profiles!remittances_officer_id_fkey(full_name, phone), remittance_lines(item, amount_minor, member_name, member_phone, profiles(full_name, phone), stock_requests(ref)), remittance_payments(mpesa_ref, amount_minor, paid_to)')
       .eq('status', 'pending').order('submitted_at')
       .then(({ data }) => setRemits((data as never) ?? []));
   }, []);
@@ -306,7 +306,7 @@ export default function Admin() {
                 <Row key={p.mpesa_ref} label={`${p.mpesa_ref} · ${p.paid_to === 'gab' ? 'old GAB account' : 'KCB'}`} value={formatKsh(p.amount_minor)} />
               ))}
               {r.remittance_lines.map((l, i) => (
-                <Row key={i} label={`${l.profiles?.full_name ?? l.member_name ?? (l.profiles ? formatKenyanPhone(l.profiles.phone) : 'Member')}${!l.profiles ? ' (not on the app yet)' : ''} · ${({ registration: 'Registration', passbook: 'Passbook', savings: 'Savings', maintenance: 'Maintenance' } as Record<string, string>)[l.item]}`}
+                <Row key={i} label={`${l.profiles?.full_name ?? l.member_name ?? (l.profiles ? formatKenyanPhone(l.profiles.phone) : 'Member')}${!l.profiles ? ' (not on the app yet)' : ''} · ${l.item === 'repayment' ? `Repayment ${l.stock_requests?.ref ?? ''}` : ({ registration: 'Registration', passbook: 'Passbook', savings: 'Savings', maintenance: 'Maintenance' } as Record<string, string>)[l.item]}`}
                   value={formatKsh(l.amount_minor)} />
               ))}
               {r.first_approved_by && <Pill label={r.first_approved_by === me ? 'You approved this. A second admin must confirm it' : 'Approved once. Needs your second approval'} tone="warn" />}
