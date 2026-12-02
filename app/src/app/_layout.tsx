@@ -5,7 +5,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { PrivacyShield } from '@/components/privacy';
 import { Mark } from '@/components/ui';
@@ -14,6 +14,7 @@ import { AppearanceProvider, useAppearance } from '@/lib/appearance';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { LanguageProvider } from '@/lib/i18n';
 import { LockProvider, useLock } from '@/lib/lock';
+import { resetAppCache } from '@/lib/reset-app';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -28,6 +29,13 @@ function RootNavigator() {
 
   useEffect(() => {
     if (loaded) SplashScreen.hideAsync();
+  }, [loaded]);
+  // If opening takes over 10 seconds, offer a way out instead of leaving the member on the logo.
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    if (loaded) return;
+    const id = setTimeout(() => setStuck(true), 10000);
+    return () => clearTimeout(id);
   }, [loaded]);
 
   // Step 2: the app's own opening screen (identical to the page shell) stays on top until everything is
@@ -55,7 +63,7 @@ function RootNavigator() {
   const launch = !launchGone && (
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: fade }]}><Launch /></Animated.View>
   );
-  if (!loaded) return <Launch />;
+  if (!loaded) return <Launch stuck={stuck} />;
   const signedIn = !!session;
 
   return (
@@ -87,11 +95,25 @@ function RootNavigator() {
   );
 }
 
-function Launch() {
+function Launch({ stuck = false }: { stuck?: boolean }) {
   return (
     <View style={{ flex: 1, backgroundColor: '#0C3D38', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
       <Mark size={72} />
       <Text style={{ color: '#D2B27C', fontWeight: '600', letterSpacing: 5, fontSize: 13 }}>PESARA</Text>
+      {stuck && (
+        <View style={{ marginTop: 28, alignItems: 'center', gap: 12, paddingHorizontal: 32 }}>
+          <Text style={{ color: '#E6EFEB', fontSize: 14, textAlign: 'center' }}>Pesara is taking longer than usual to open. Check your connection, then try again.</Text>
+          <Pressable accessibilityRole="button" onPress={() => (Platform.OS === 'web' ? window.location.reload() : undefined)}
+            style={{ backgroundColor: '#FFB530', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 28 }}>
+            <Text style={{ color: '#0C3D38', fontWeight: '700', fontSize: 15 }}>Try again</Text>
+          </Pressable>
+          {Platform.OS === 'web' && (
+            <Pressable accessibilityRole="button" onPress={() => resetAppCache()} style={{ paddingVertical: 8 }}>
+              <Text style={{ color: '#D2B27C', fontSize: 13, textDecorationLine: 'underline' }}>Still stuck? Refresh the app on this phone</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
     </View>
   );
 }

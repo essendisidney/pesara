@@ -7,6 +7,19 @@ import { supabase } from './supabase';
 // The last profile seen on this device, so the app can open at once and refresh it in the background.
 const PROFILE_KEY = 'pesara.profile.v1';
 
+// The session Supabase saved in this browser, read straight from storage without the network.
+function savedSession(): Session | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const ref = new URL(process.env.EXPO_PUBLIC_SUPABASE_URL ?? '').hostname.split('.')[0];
+    const raw = localStorage.getItem(`sb-${ref}-auth-token`);
+    const s = raw ? (JSON.parse(raw) as Session) : null;
+    return s?.user?.id ? s : null;
+  } catch {
+    return null;
+  }
+}
+
 export type Role = 'member' | 'officer' | 'admin' | 'operations' | 'investor';
 export type MemberStatus = 'pending_kyc' | 'under_review' | 'active' | 'suspended' | 'rejected';
 
@@ -63,18 +76,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // Open straight away with the session and the profile this device saw last time; fetch the fresh
     // profile in the background instead of making the member wait for the network.
-    supabase.auth.getSession().then(async ({ data }) => {
-      setSession(data.session);
-      if (data.session) {
+    // getSession() refreshes an expired token over the network first. On a weak connection that can
+    // take a long time, so after 4 seconds open with the session saved on this phone and let the
+    // refresh finish in the background.
+    let opened = false;
+    const open = async (s: Session | null) => {
+      setSession(s);
+      if (s) {
         try {
           const cached = await getItemAsync(PROFILE_KEY);
           const p = cached ? (JSON.parse(cached) as Profile) : null;
-          if (p && p.id === data.session.user.id) setProfile(p);
+          if (p && p.id === s.user.id) setProfile(p);
         } catch { /* ignore a bad cache */ }
       }
+      opened = true;
       setReady(true);
-      loadProfile(data.session);
-    });
+    };
+    const slow = setTimeout(() => { if (!opened) open(savedSession()); }, 4000);
+    supabase.auth.getSession()
+      .then(async ({ data }) => {
+        clearTimeout(slow);
+        if (!opened) await open(data.session); else setSession(data.session);
+        loadProfile(data.session);
+      })
+      .catch(() => { clearTimeout(slow); if (!opened) open(savedSession()); });
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       if (event === 'INITIAL_SESSION') return;
       setSession(s);

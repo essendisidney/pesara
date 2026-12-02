@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { AppState, Platform } from 'react-native';
 
 import { useAuth } from './auth';
+import { within } from './reset-app';
 import { checkPin, clearPin, hasPin, savePin } from './pin';
 import { enrollWebFingerprint, forgetWebFingerprint, verifyWebFingerprint, webFingerprintEnrolled, webFingerprintSupported } from './webauthn';
 
@@ -40,9 +41,10 @@ export function LockProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      setPinSet(await hasPin());
+      // Never let a slow or failing check keep the app on its opening screen.
+      setPinSet(await within(hasPin(), 5000, false));
       if (web) {
-        setWebSupported(await webFingerprintSupported());
+        setWebSupported(await within(webFingerprintSupported(), 2000, false));
       } else {
         try {
           setBiometricAvailable((await LocalAuthentication.hasHardwareAsync()) && (await LocalAuthentication.isEnrolledAsync()));
