@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 
+import { RewardsCard } from '@/components/rewards-card';
 import { GoldButton, H, Hero, Money, PayTrack, SoftCard, StatusPill, TaskRow, Tile, shillings } from '@/components/premium';
 import type { Summary } from '@/lib/financing';
 import { useT } from '@/lib/i18n';
@@ -81,6 +82,8 @@ export function MemberHome({ summary, requests, instalments, savingsMinor, today
           ? <Tile icon="call-outline" label={t('Call {name}', { name: officerName })} onPress={() => Linking.openURL(`tel:+${officer.phone}`)} />
           : <Tile icon="calculator-outline" label={t('Prices')} onPress={() => router.push('/calculator')} />}
       </View>
+
+      <RewardsCard requests={requests} />
 
       {(last || savingsMinor > 0) && (
         <SoftCard>

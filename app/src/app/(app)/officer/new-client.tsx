@@ -7,6 +7,7 @@ import { Text, View } from 'react-native';
 import { Body, Button, Card, ErrorText, Field, Heading, Row, ScrollScreen, Segmented } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
 import { callOrQueue } from '@/lib/outbox';
+import { supabase } from '@/lib/supabase';
 import { EXPRESS_PLANS, expressQuote, processingFee, type ExpressPlan } from '@/lib/express';
 import { useT } from '@/lib/i18n';
 import { usePayTo } from '@/lib/pay-to';
@@ -26,9 +27,10 @@ export default function NewClient() {
   const [town, setTown] = useState('');
   const [plan, setPlan] = useState<ExpressPlan>('duka_30');
   const [note, setNote] = useState('');
+  const [referrer, setReferrer] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ ref: string; name: string; registration_unpaid: boolean; queued?: boolean } | null>(null);
+  const [done, setDone] = useState<{ ref: string; name: string; registration_unpaid: boolean; queued?: boolean; refNote?: string } | null>(null);
 
   const cost = shillingsToMinor(amount || '0') ?? 0;
   const q = cost >= 100000 ? expressQuote(cost, plan) : null;
@@ -47,7 +49,13 @@ export default function NewClient() {
     if (res.queued) return setDone({ ref: t('saved on this phone'), name: name.trim(), registration_unpaid: true, queued: true });
     if (res.error) return setError(friendlyError(res.error));
     const r = res.data as { ref: string; registration_unpaid: boolean };
-    setDone({ ref: r.ref, name: name.trim(), registration_unpaid: r.registration_unpaid });
+    let refNote: string | undefined;
+    if (normalizeKenyanPhone(referrer)) {
+      const { data: m } = await supabase.from('profiles').select('id').eq('phone', p).maybeSingle();
+      const { error: re } = m ? await supabase.rpc('set_referrer', { p_member: (m as { id: string }).id, p_referrer_phone: normalizeKenyanPhone(referrer) }) : { error: null };
+      if (re) refNote = t('Referrer not saved: {why}', { why: friendlyError(re) ?? '' });
+    }
+    setDone({ ref: r.ref, name: name.trim(), registration_unpaid: r.registration_unpaid, refNote });
   }
 
   if (done) {
@@ -58,6 +66,7 @@ export default function NewClient() {
           <Body>{done.queued ? t('No signal, so it is saved on this phone. It goes to finance by itself as soon as you have signal; you will see it on the Field officer page until then.') : t('Sent to finance for approval. When it is approved, the client gets an SMS with the price, the weekly payments and a link to sign the agreement.')}</Body>
           {q && <Row label={t('Client pays now')} value={formatKsh(q.deposit + fee + (done.registration_unpaid ? REGISTRATION : 0))} strong />}
           <Body muted>{t('Paybill {p}, Account {a}.', { p: pay.paybill, a: pay.account })}</Body>
+          {done.refNote && <ErrorText>{done.refNote}</ErrorText>}
         </Card>
         <Button label={t('Enter another client')} icon="person-add-outline" onPress={() => { setDone(null); setName(''); setPhone(''); setBusiness(''); setAmount(''); setTown(''); setNote(''); }} />
         <Button label={t('Back to field officer')} variant="ghost" onPress={() => router.back()} />
@@ -77,6 +86,7 @@ export default function NewClient() {
         <Field label={t('Location')} value={town} onChangeText={setTown} placeholder="Bilal" />
         <Segmented<ExpressPlan> label={t('Plan')} value={plan} onChange={setPlan}
           options={(Object.keys(EXPRESS_PLANS) as ExpressPlan[]).map((k) => ({ value: k, label: t(EXPRESS_PLANS[k].label) }))} />
+        <Field label={t('Referred by another member? Their phone (optional)')} value={referrer} onChangeText={setReferrer} keyboardType="phone-pad" placeholder="0712 345 678" />
         <Field label={t('Note for finance (optional)')} value={note} onChangeText={setNote} />
       </Card>
 

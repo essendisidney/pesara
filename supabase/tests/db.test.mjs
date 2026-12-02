@@ -830,6 +830,11 @@ await service(`update express_settings set contracts_required_from = null`);
   req ? pass('journey 1: officer enters a new client and a KSh 6,000 order') : fail('journey new client ' + JSON.stringify(nc));
   const zid = (await service(`select id from profiles where phone = '${PH}'`)).rows[0].id;
   (await as(mary, `select * from my_registrations()`)).rows.some((x) => x.member_id === zid) ? pass('journey 2: the client is on the officer\'s list') : fail('journey list');
+  const bzPhone = (await service(`select phone from profiles where id='${bz}'`)).rows[0].phone;
+  await denied(mary, `select set_referrer('${zid}', '254700999999')`, 'rewards: referrer must be a Pesara member', 'not a Pesara member');
+  await as(mary, `select set_referrer('${zid}', '${bzPhone}')`);
+  await denied(mary, `select set_referrer('${zid}', '${bzPhone}')`, 'rewards: a referrer is set once', 'already has a referrer');
+  await denied(bz, `select set_referrer('${zid}', '${bzPhone}')`, 'rewards: members cannot set referrers', 'Field officers only');
   await as(admin2, `select approve_client_order('${req}')`);
   const up = (await service(`select id, amount_minor from member_fees where request_id = '${req}' and kind = 'upfront'`)).rows[0];
   up && Number(up.amount_minor) > 0 ? pass(`journey 3: finance approves; upfront of KSh ${up.amount_minor / 100} is due`) : fail('journey upfront ' + JSON.stringify(up));
@@ -880,6 +885,35 @@ await service(`update express_settings set contracts_required_from = null`);
   await as(admin2, `select review_remittance('${c2}', true, null)`);
   const o3 = (await service(`select status::text st, paid_minor pd, profit_recognised_minor pr, markup_minor mk from stock_requests where id = '${req}'`)).rows[0];
   o3.st === 'completed' && Number(o3.pd) === Number(o1.sp) && Number(o3.pr) === Number(o3.mk) ? pass('journey 16: the rest plus registration in one collection; order completed and all the markup earned') : fail('journey complete ' + JSON.stringify(o3));
+  const rc = (await service(`select kind, percent_bps from fee_credits where member_id = '${bz}' and kind = 'referral'`)).rows;
+  rc.length === 1 && rc[0].percent_bps === 10000 ? pass('rewards: when the referred client repays their first order, the referrer earns a free processing fee') : fail('referral credit ' + JSON.stringify(rc));
+  const st = (await service(`select member_streak('${zid}') n`)).rows[0].n;
+  st === 4 ? pass('rewards: 4 weekly payments on time make a streak of 4 (no reward yet)') : fail('streak ' + st);
+  (await service(`select count(*)::int n from fee_credits where member_id = '${zid}'`)).rows[0].n === 0 ? pass('rewards: no streak reward before 8 in a row') : fail('early streak reward');
+  await service(`insert into stock_instalments (request_id, seq, due_date, amount_minor, paid_minor) select '${req}', s, current_date + s * 7, 100, 100 from generate_series(5, 8) s`);
+  await service(`update stock_instalments set paid_at = now() where request_id = '${req}' and seq between 5 and 8`);
+  const sc = (await service(`select kind, percent_bps from fee_credits where member_id = '${zid}'`)).rows;
+  sc.length === 1 && sc[0].kind === 'streak' && sc[0].percent_bps === 5000 ? pass('rewards: 8 on time in a row earns half off the next processing fee (one reward even when several weeks are paid at once)') : fail('streak credit ' + JSON.stringify(sc));
+  const mr = (await one(zid, `select my_rewards() r`)).r;
+  await service(`delete from stock_instalments where request_id = '${req}' and seq between 5 and 8`);
+  mr.streak === 8 && mr.credits.length === 1 && mr.to_next === 8 ? pass('rewards: the member sees their streak and the reward waiting') : fail('my rewards ' + JSON.stringify(mr));
+  const nc2 = (await one(mary, `select officer_new_client('Zawadi Achieng Otieno', '${PH}', 'Mitumba', 'Kongowea', 600000, 'duka_30', 'Second order') r`)).r;
+  await as(admin2, `select approve_client_order('${nc2.request_id}')`);
+  const f2 = (await service(`select processing_fee_minor f from stock_requests where id = '${nc2.request_id}'`)).rows[0].f;
+  const full = (await service(`select processing_fee_for('duka_stock', 510000) f`)).rows[0].f;
+  Number(f2) === Number(full) / 2 ? pass(`rewards: the next order's processing fee is halved automatically (KSh ${full / 100} → ${f2 / 100})`) : fail('credit applied ' + f2 + ' vs ' + full);
+  (await service(`select count(*)::int n from fee_credits where member_id = '${zid}' and used_request = '${nc2.request_id}'`)).rows[0].n === 1 ? pass('rewards: the credit is marked used on that order') : fail('credit used');
+  await service(`update stock_requests set status = 'cancelled' where id = '${nc2.request_id}'`);
+  (await service(`select count(*)::int n from fee_credits where member_id = '${zid}' and used_request is null`)).rows[0].n === 1 ? pass('rewards: a cancelled order gives the credit back') : fail('credit released');
+  await denied(bz, `select repeat_order('${req}')`, 'restock: someone else cannot repeat a member\'s order', 'Not allowed');
+  const ro = (await one(zid, `select repeat_order('${req}') id`)).id;
+  const rr = (await service(`select status::text st, supplier_name sn, requested_total_minor t, member_note n, (select count(*)::int from request_guarantors where request_id = '${ro}') g from stock_requests where id = '${ro}'`)).rows[0];
+  const orig = (await service(`select supplier_name sn, coalesce(requested_total_minor, cost_minor) t, (select count(*)::int from request_guarantors where request_id = '${req}') g from stock_requests where id = '${req}'`)).rows[0];
+  rr.st === 'requested' && rr.sn === orig.sn && Number(rr.t) === Number(orig.t) && rr.g === orig.g && /Same again/.test(rr.n)
+    ? pass('restock: a paid-up member repeats the order in one tap (same wholesaler, amount and guarantors), waiting for the offer') : fail('restock ' + JSON.stringify({ rr, orig }));
+  await denied(zid, `select repeat_order('${req}')`, 'restock: only one new order waiting at a time', 'already a new order');
+  (await service(`select count(*)::int n from sms_outbox where source_type = 'restock_request' and source_id = '${ro}'`)).rows[0].n === 1 ? pass('restock: the officer gets an SMS to follow up') : fail('restock sms');
+  await service(`update stock_requests set status = 'cancelled' where id = '${ro}'`);
   const lb = (await one(mary, `select officer_leaderboard(null) r`)).r;
   const meRow = lb.officers.find((x) => x.is_me);
   meRow && Number(meRow.collected_minor) >= Number(o1.sp) && meRow.orders >= 1 && lb.officers[0].collected_minor >= meRow.collected_minor
@@ -890,6 +924,28 @@ await service(`update express_settings set contracts_required_from = null`);
   Number(clr) === 0 ? pass('journey 18: field collections clearing account is back to zero') : fail('journey clearing ' + clr);
   const recv = (await service(`select count(*)::int n from stock_payments where request_id = '${req}' and method = 'collection'`)).rows[0].n;
   recv === 2 ? pass('journey 19: both repayments are on the order\'s payment history') : fail('journey payments ' + recv);
+}
+
+// ---------- wholesaler directory and price checker
+{
+  const wl0 = (await one(mary, `select wholesaler_list() r`)).r;
+  wl0.unlisted.length > 0 ? pass(`wholesalers: suppliers already paid on orders show up to be listed (${wl0.unlisted.length})`) : fail('unlisted ' + JSON.stringify(wl0));
+  const first = wl0.unlisted[0];
+  await as(mary, `select save_wholesaler(null, '${first.name.replace(/'/g, "''")}', '0711222333', 'Kongowea', 'Mombasa', 'Till 123456', 'Gives 2% on bulk', true)`);
+  const wl1 = (await one(mary, `select wholesaler_list() r`)).r;
+  const w = wl1.listed.find((x) => x.name === first.name);
+  w && w.orders === first.orders && Number(w.paid_minor) === Number(first.paid_minor) && !wl1.unlisted.some((x) => x.name === first.name)
+    ? pass('wholesalers: once listed, the wholesaler shows its orders and the money paid through it') : fail('listed ' + JSON.stringify(wl1));
+  await denied(bz, `select save_wholesaler(null, 'Fake Ltd', null, null, null, null, null, true)`, 'wholesalers: members cannot add wholesalers', 'Staff only');
+  (await one(bz, `select wholesaler_list() r`)).r === null ? pass('wholesalers: members cannot see the directory') : fail('wl member');
+  await as(mary, `select log_price('sugar', '50kg bag', 650000, 'Kongowea Traders', 'Mombasa')`);
+  await as(mary, `select log_price('Sugar', '50kg bag', 630000, 'Mwembe Tayari Stores', 'Mombasa')`);
+  await as(mary, `select log_price('Sugar', '50KG BAG', 670000, null, 'Likoni')`);
+  await denied(mary, `select log_price('Sugar', '50kg bag', 650050, null, null)`, 'prices: whole shillings only', 'whole shillings');
+  const pb = (await one(mary, `select price_board('sug') r`)).r;
+  pb.length === 1 && Number(pb[0].avg_minor) === 650000 && Number(pb[0].low_minor) === 630000 && pb[0].low_where === 'Mwembe Tayari Stores' && pb[0].n === 3
+    ? pass('prices: three sightings of a 50kg bag of sugar give an average of KSh 6,500, lowest KSh 6,300 at Mwembe Tayari') : fail('price board ' + JSON.stringify(pb));
+  await denied(bz, `select log_price('Sugar', '50kg bag', 650000, null, null)`, 'prices: members cannot log prices', 'Staff only');
 }
 
 const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coalesce(sum(credit_minor),0)::bigint c from journal_lines`)).rows[0];
