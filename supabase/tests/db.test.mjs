@@ -145,9 +145,9 @@ const b = Object.fromEntries(bal.map((r) => [r.code, Number(r.bal)]));
 console.log('   balances (KSh):', Object.entries(b).map(([k, v]) => `${k}=${v / 100}`).join(' '));
 const total = Object.values(b).reduce((s, v) => s + v, 0);
 const memberCode = (await one(wanjiku, `select code from ledger_accounts where owner_id='${wanjiku}'`)).code;
-total === 0 && b[memberCode] === 0 && b['2200'] === 0 && b['2100'] === 0 && b['1100'] === -2000000
+total === 0 && b[memberCode] === 0 && b['2200'] === 0 && b['2100'] === 0 && b['1100'] === -2000000 + 60000 + 450000 + 476000
   && b['4000'] === -204000 && b['4100'] === -150000 && b['4110'] === -60000 && !b['4120']
-  && b['1000'] === 60000 + 450000 + 476000 && b['1300'] === 1428000
+  && !b['1000'] && b['1300'] === 1428000
   ? pass('books: wholesaler paid 20,000; deposit used; markup 2,040 + fee 1,500 + registration 600 earned')
   : fail('ledger');
 (await as(wanjiku, `select * from journal_entries`)).rows.length === 0 ? pass('members cannot read the ledger') : fail('ledger leak');
