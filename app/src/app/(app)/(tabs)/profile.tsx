@@ -106,7 +106,7 @@ export default function Profile() {
           {(profile?.role === 'officer' || profile?.role === 'admin' || profile?.role === 'operations') && (
             <ListItem icon="person-add-outline" title={t('Field officer')} subtitle={t('Register members and see their status')} onPress={() => router.push('/officer')} />
           )}
-          {(profile?.role === 'admin' || profile?.role === 'operations') && <ListItem icon="shield-checkmark-outline" title={profile?.role === 'operations' ? 'Operations' : 'Admin'} subtitle={t('Review members and requests')} onPress={() => router.push('/admin')} />}
+          {(profile?.role === 'admin' || profile?.role === 'operations') && <ListItem icon="grid-outline" title={profile?.role === 'operations' ? 'Operations' : 'Admin'} subtitle={t('Review members and requests')} onPress={() => router.push('/admin')} />}
           <ListItem icon="log-out-outline" tone="red" title={t('Sign out')} onPress={signOut} />
         </Card>
       </ScrollView>

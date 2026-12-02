@@ -83,7 +83,7 @@ export default function Home() {
           </View>
           {(profile?.role === 'admin' || profile?.role === 'operations') && (
             <Pressable onPress={() => router.push('/admin')} style={styles.adminBtn} accessibilityLabel={t('Open admin')}>
-              <Ionicons name="shield-checkmark" size={20} color={colors.green} />
+              <Ionicons name="grid" size={19} color={colors.yellow} />
             </Pressable>
           )}
         </View>
@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 2 },
   hello: { fontSize: 24, fontFamily: fonts.display, color: colors.ink, letterSpacing: -0.6 },
   sub: { fontSize: 14, color: colors.muted },
-  adminBtn: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', ...shadow },
+  adminBtn: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center', ...shadow },
   quickRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
   quick: { alignItems: 'center', gap: 8, flex: 1 },
   quickTile: { width: '100%', aspectRatio: 1.15, maxHeight: 72, borderRadius: 20, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', ...shadow },
