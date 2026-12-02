@@ -460,7 +460,7 @@ pass('staff member requests KSh 50,000 of stock without a chama guarantor');
 await denied(admin2, `select make_offer('${sreq}','duka_30_staff',5000000,null,null,null)`, 'an admin cannot make an offer on their own request', 'another admin must');
 await as(admin, `select make_offer('${sreq}','duka_30_staff',5000000,null,null,'Staff pilot')`);
 const so = (await service(`select deposit_minor d, markup_minor m, sale_price_minor s, instalment_count n, processing_fee_minor f from stock_requests where id='${sreq}'`)).rows[0];
-Number(so.d) === 0 && Number(so.m) === 600000 && Number(so.s) === 5600000 && so.n === 4 && Number(so.f) === 0 ? pass('staff offer: no deposit, markup KSh 6,000, price KSh 56,000 in 4 weekly payments, no processing fee for staff') : fail('staff offer ' + JSON.stringify(so));
+Number(so.d) === 0 && Number(so.m) === 600000 && Number(so.s) === 5600000 && so.n === 4 && Number(so.f) > 0 ? pass('staff offer: no deposit, markup KSh 6,000, price KSh 56,000 in 4 weekly payments, staff pay the processing fee') : fail('staff offer ' + JSON.stringify(so));
 
 // ---------- monthly maintenance fee (KSh 200, staff exempt)
 const wm = (await service(`select count(*)::int n, min(period)::text p from member_fees where member_id='${wanjiku}' and kind='maintenance'`)).rows[0];
