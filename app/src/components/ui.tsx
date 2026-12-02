@@ -298,6 +298,7 @@ export function IconCircle({ name, tone = 'green', size = 44 }: { name: IconName
 
 export function ListItem({
   icon,
+  iconNode,
   tone,
   title,
   subtitle,
@@ -306,6 +307,7 @@ export function ListItem({
   onPress,
 }: {
   icon: IconName;
+  iconNode?: React.ReactNode;
   tone?: 'green' | 'yellow' | 'red';
   title: string;
   subtitle?: string;
@@ -315,7 +317,7 @@ export function ListItem({
 }) {
   const content = (
     <View style={styles.listItem}>
-      <IconCircle name={icon} tone={tone} />
+      {iconNode ?? <IconCircle name={icon} tone={tone} />}
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.listTitle} numberOfLines={1}>{title}</Text>
         {subtitle && <Text style={styles.listSub} numberOfLines={1}>{subtitle}</Text>}

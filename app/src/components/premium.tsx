@@ -182,3 +182,19 @@ const s = StyleSheet.create({
   dark: { height: 40, paddingHorizontal: 13, borderRadius: 13, backgroundColor: H.bg, alignItems: 'center', justifyContent: 'center' },
   chip: { height: 38, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
 });
+
+/** Pesara's admin mark: a gold eight-point star (two crossed squares) with a gold centre, on deep emerald. */
+export function AdminMark({ size = 44 }: { size?: number }) {
+  const sq = Math.round(size * 0.4);
+  const line = Math.max(1.5, size * 0.045);
+  const square = (rotate: string): ViewStyle => ({
+    position: 'absolute', width: sq, height: sq, borderWidth: line, borderColor: H.gold, borderRadius: size * 0.04, transform: [{ rotate }],
+  });
+  return (
+    <View style={{ width: size, height: size, borderRadius: size * 0.32, backgroundColor: H.bg, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: H.brass }}>
+      <View style={square('0deg')} />
+      <View style={square('45deg')} />
+      <View style={{ width: size * 0.13, height: size * 0.13, borderRadius: size, backgroundColor: H.gold }} />
+    </View>
+  );
+}

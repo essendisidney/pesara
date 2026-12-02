@@ -16,6 +16,7 @@ import { isOpen, useFinancing } from '@/lib/financing';
 import { formatKsh, todayIso } from '@/lib/money';
 import { supabase } from '@/lib/supabase';
 import { PRODUCT_ICON, STATUS_LABEL, type MemberFee } from '@/lib/types';
+import { AdminMark } from '@/components/premium';
 import { colors, fonts, shadow, space } from '@/theme';
 import { useT } from '@/lib/i18n';
 import { usePayTo } from '@/lib/pay-to';
@@ -82,8 +83,8 @@ export default function Home() {
             <Text style={styles.sub}>{active ? new Date().toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' }) : t('Let’s get you set up')}</Text>
           </View>
           {(profile?.role === 'admin' || profile?.role === 'operations') && (
-            <Pressable onPress={() => router.push('/admin')} style={styles.adminBtn} accessibilityLabel={t('Open admin')}>
-              <Ionicons name="grid" size={19} color={colors.yellow} />
+            <Pressable onPress={() => router.push('/admin')} accessibilityLabel={t('Open admin')} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
+              <AdminMark size={44} />
             </Pressable>
           )}
         </View>
