@@ -25,6 +25,9 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        // Switching tabs cross-fades quickly instead of cutting.
+        animation: 'fade',
+        transitionSpec: { animation: 'timing', config: { duration: 160 } },
         tabBarActiveTintColor: colors.green,
         tabBarInactiveTintColor: '#98A6A0',
         // A floating bar with soft corners, lifted off the bottom edge.

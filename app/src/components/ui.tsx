@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -22,10 +23,17 @@ import { tr } from '@/lib/i18n';
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
 // ---------------------------------------------------------------- layout
+// In the browser a new screen would otherwise appear in one hard cut. Its content settles in instead:
+// a quick fade with a slight rise, run by the browser itself (no JavaScript per frame). Only the content
+// moves; the screen's background is there from the first frame, so nothing flashes behind it.
+const calm = Platform.OS === 'web' && typeof window !== 'undefined'
+  && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const enter = calm ? webStyles().enter : null;
+
 export function Screen({ children, dark }: { children: ReactNode; dark?: boolean }) {
   return (
     <SafeAreaView style={[styles.screen, dark && { backgroundColor: colors.greenDeep }]}>
-      <View style={styles.body}>{children}</View>
+      <View style={[styles.body, !dark && enter]}>{children}</View>
     </SafeAreaView>
   );
 }
@@ -35,6 +43,7 @@ export function ScrollScreen({ children, title, back = true, onRefresh }: {
 }) {
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+      <View style={[{ flex: 1 }, enter]}>
       {(title || back) && (
         <View style={styles.header}>
           {back && (
@@ -48,6 +57,7 @@ export function ScrollScreen({ children, title, back = true, onRefresh }: {
       <PullScrollView contentContainerStyle={styles.scroll} onRefresh={onRefresh}>
         {children}
       </PullScrollView>
+      </View>
     </SafeAreaView>
   );
 }
@@ -425,3 +435,16 @@ const styles = StyleSheet.create({
   track: { height: 8, borderRadius: 4, backgroundColor: colors.greenSoft, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 4, backgroundColor: colors.yellow },
 });
+
+// Browser-only styles (react-native-web turns animationKeyframes into a CSS animation). 'backwards'
+// leaves no transform behind once it ends, so sheets and pop-ups inside the screen are not affected.
+function webStyles() {
+  return StyleSheet.create({
+    enter: {
+      animationKeyframes: { '0%': { opacity: 0, transform: 'translateY(8px)' }, '100%': { opacity: 1, transform: 'translateY(0px)' } },
+      animationDuration: '220ms',
+      animationTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+      animationFillMode: 'backwards',
+    } as unknown as ViewStyle,
+  });
+}
