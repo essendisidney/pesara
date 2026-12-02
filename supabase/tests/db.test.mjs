@@ -1000,6 +1000,43 @@ await service(`update express_settings set contracts_required_from = null`);
   await service(`delete from owner_phones where phone = '254799000123'`);
 }
 
+
+// ---------- 3-month Duka Stock (duka_90): earned through a clean record
+{
+  const dm = await newUser('254733900001');
+  await service(`update profiles set status='active', full_name='Rehema Duka', created_at=now()-interval '4 months' where id='${dm}'`);
+  const dk = (await service(`insert into dukas (owner_id, name, business_type, county, town, years_operating, daily_sales_minor)
+    values ('${dm}','Rehema Shop','Retail','Mombasa','Likoni',3,500000) returning id`)).rows[0].id;
+  const mk = async (status) => (await service(`insert into stock_requests (member_id, duka_id, product_code, plan_code, supplier_name, supplier_payment, items, requested_total_minor, status)
+    values ('${dm}','${dk}','duka_stock','duka_30','Bidco','Till 555555','${items}'::jsonb, 800000, '${status}') returning id`)).rows[0].id;
+  const live = await mk('requested');
+  await service(`update member_fees set status='paid' where member_id='${dm}' and status='due'`);
+  const offer90 = (amt) => `select make_offer('${live}','duka_90',${amt},null,5000000,null)`;
+  await denied(admin, offer90(2000000), '3-month: a client with no paid-off orders cannot get it', 'Needs 3 Duka Stock orders');
+  for (let k = 0; k < 3; k++) {
+    const done = await mk('completed');
+    await service(`insert into stock_instalments (request_id, seq, due_date, amount_minor, paid_minor, paid_at)
+      select '${done}', g, current_date - 100 + g * 7, 190400, 190400, (current_date - 100 + g * 7)::timestamp + interval '10 hours' from generate_series(1,4) g`);
+  }
+  const el = (await one(dm, `select duka90_eligibility('${dm}') r`)).r;
+  el.eligible && Number(el.cap_minor) === 3000000 && Number(el.max_weekly_minor) === 190400 ? pass('3-month: 3 clean orders qualify, first cap KSh 30,000, weekly proven KSh 1,904') : fail('duka90 eligibility ' + JSON.stringify(el));
+  await denied(otieno, `select duka90_eligibility('${dm}')`, '3-month: another member cannot see the check', 'Staff only');
+  await denied(admin, offer90(4000000), '3-month: above the cap refused', 'up to KSh 30,000');
+  await denied(admin, offer90(3000000), '3-month: weekly payment above what the client has paid refused', 'Lower the stock to about KSh 21,600');
+  await as(admin, offer90(2000000));
+  const o = (await service(`select status::text s, deposit_minor d, markup_minor m, instalment_count n, eligibility->'duka_90'->>'eligible' e from stock_requests where id='${live}'`)).rows[0];
+  o.s === 'offered' && Number(o.d) === 300000 && Number(o.m) === 408000 && o.n === 12 && o.e === 'true' ? pass('3-month: KSh 20,000 offered at 24%, 12 weekly payments, check recorded') : fail('duka90 offer ' + JSON.stringify(o));
+  await service(`update stock_instalments set paid_at = paid_at + interval '9 days' where seq = 2 and request_id in (select id from stock_requests where member_id='${dm}' and status='completed')`);
+  const el2 = (await service(`select duka90_check('${dm}') r`)).rows[0].r;
+  !el2.eligible && el2.reasons.includes('A weekly payment was more than 7 days late') ? pass('3-month: a payment over 7 days late removes it') : fail('duka90 late ' + JSON.stringify(el2));
+  // The history above is made up; remove it so the books checks only see real orders.
+  await service(`set session_replication_role = replica`);
+  await service(`delete from stock_instalments where request_id in (select id from stock_requests where member_id='${dm}')`);
+  await service(`delete from member_fees where member_id='${dm}' and request_id is not null`);
+  await service(`delete from stock_requests where member_id='${dm}'`);
+  await service(`set session_replication_role = origin`);
+}
+
 const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coalesce(sum(credit_minor),0)::bigint c from journal_lines`)).rows[0];
   tb.d === tb.c ? pass('payroll: books still balance after approval') : fail('payroll tb');
   await one(admin2, `select mark_payroll_paid('${run}', 'staff', 'UL1PAYROLL1') r`);

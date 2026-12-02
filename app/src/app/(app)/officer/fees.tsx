@@ -12,7 +12,7 @@ import { supabase } from '@/lib/supabase';
 type Band = { min_minor: number; max_minor: number; fee_minor: number };
 type Plan = {
   code: string; name: string; weeks: number; markup_bps: number; deposit_bps: number;
-  product: { name: string; flat_fee_minor: number | null } | null;
+  product: { name: string; flat_fee_minor: number | null; max_minor: number } | null;
 };
 
 const EXAMPLE_STOCK = 2000000; // KSh 20,000 of stock
@@ -39,12 +39,13 @@ export default function FeeGuide() {
     supabase.from('fee_bands').select('min_minor, max_minor, fee_minor').order('min_minor')
       .then(({ data }) => setBands((data as Band[]) ?? []));
     supabase.from('financing_plans')
-      .select('code, name, weeks, markup_bps, deposit_bps, product:financing_products(name, flat_fee_minor)')
+      .select('code, name, weeks, markup_bps, deposit_bps, product:financing_products(name, flat_fee_minor, max_minor)')
       .eq('active', true).order('sort')
       .then(({ data }) => setPlans((data as unknown as Plan[]) ?? []));
   }, []);
 
   const murabaha = plans?.filter((p) => p.markup_bps > 0) ?? [];
+  const threeMonth = murabaha.find((p) => p.code === 'duka_90');
   const qard = plans?.filter((p) => p.markup_bps === 0) ?? [];
   const example = murabaha[0];
   const ex = example ? offerNumbers(EXAMPLE_STOCK, example) : null;
@@ -67,10 +68,36 @@ export default function FeeGuide() {
       <Card>
         <Body>{t('Pesara buys the stock from the wholesaler and sells it to the member at a fixed price, paid weekly. The price is set on day one and never goes up, even if they pay late. There are no penalties.')}</Body>
         {!plans ? <Loading /> : murabaha.map((p) => (
-          <Row key={p.code} label={t('{days} days · {n} weekly payments', { days: p.weeks * 7, n: p.weeks })} value={t('{pct} markup', { pct: pct(p.markup_bps) })} />
+          <Row key={p.code} label={p.weeks >= 12 ? t('3 months · {n} weekly payments', { n: p.weeks }) : t('{days} days · {n} weekly payments', { days: p.weeks * 7, n: p.weeks })} value={t('{pct} markup', { pct: pct(p.markup_bps) })} />
         ))}
         {example && <Body muted>{t('The member pays a {pct} deposit first. The markup is on the amount Pesara pays after the deposit.', { pct: pct(example.deposit_bps) })}</Body>}
       </Card>
+
+      {threeMonth && (
+        <>
+          <Heading>{t('3-month Duka Stock')}</Heading>
+          <Card>
+            <Body>{t('Earned, not chosen. Offer it only when the client has paid off 3 Duka Stock orders with no weekly payment more than 7 days late, has been with Pesara for 3 months, has no other open order, and you have visited the business recently.')}</Body>
+            <Row label={t('First 3-month order')} value={t('Up to {amount}', { amount: formatKsh(3000000) })} />
+            <Row label={t('After one is paid off')} value={t('Up to {amount}', { amount: formatKsh(6000000) })} />
+            <Row label={t('After two')} value={t('Up to {amount}', { amount: formatKsh(10000000) })} />
+            <Body>{t('The weekly payment can never be more than the biggest weekly payment she has already paid on time. The app checks this for you and shows the 3-month choice only when she qualifies.')}</Body>
+            <Body muted>{t('Best for seasonal bulk stock (Ramadhan, school opening, Christmas) or shelving, a fridge or a solar kit. Not for weekly restocking: she would need new stock before this is paid off.')}</Body>
+          </Card>
+          <Heading>{t('Example: {amount} of stock, 3 months', { amount: formatKsh(2000000) })}</Heading>
+          <Card>
+            {(() => { const q = offerNumbers(2000000, threeMonth); return (
+              <>
+                <Row label={t('Deposit ({pct})', { pct: pct(threeMonth.deposit_bps) })} value={formatKsh(q.deposit)} />
+                <Row label={t('Pesara pays the rest')} value={formatKsh(q.financed)} />
+                <Row label={t('Markup ({pct})', { pct: pct(threeMonth.markup_bps) })} value={formatKsh(q.markup)} />
+                <Row label={t('{n} weekly payments of about', { n: threeMonth.weeks })} value={formatKsh(q.weekly)} strong />
+                <Body muted>{t('A client who paid KSh 1,904 a week on an KSh 8,000 order gets two and a half times the stock for a lower weekly payment.')}</Body>
+              </>
+            ); })()}
+          </Card>
+        </>
+      )}
 
       <Heading>{t('3. Processing fee')}</Heading>
       <Card>
@@ -91,7 +118,7 @@ export default function FeeGuide() {
                 {p.product?.flat_fee_minor ? <Row label={t('One flat fee, any amount')} value={formatKsh(p.product.flat_fee_minor)} /> : null}
               </View>
             ))}
-            <Body muted>{t('Only for members who have saved for 3 months. Up to 5 times their savings.')}</Body>
+            <Body muted>{t('Only for members who have saved for 3 months. Up to 5 times their savings, and never more than {max}.', { max: formatKsh(qard[0]?.product?.max_minor ?? 2000000) })}</Body>
           </Card>
         </>
       )}

@@ -8,7 +8,7 @@ import { Body, Button, Card, ErrorText, Field, Heading, Row, ScrollScreen, Segme
 import { friendlyError } from '@/lib/errors';
 import { callOrQueue } from '@/lib/outbox';
 import { supabase } from '@/lib/supabase';
-import { EXPRESS_PLANS, expressQuote, processingFee, type ExpressPlan } from '@/lib/express';
+import { EXPRESS_PLANS, OPEN_PLANS, expressQuote, processingFee, type ExpressPlan } from '@/lib/express';
 import { useT } from '@/lib/i18n';
 import { usePayTo } from '@/lib/pay-to';
 import { formatKsh, shillingsToMinor } from '@/lib/money';
@@ -85,7 +85,7 @@ export default function NewClient() {
         <Field label={t('Stock amount (KSh)')} value={amount} onChangeText={setAmount} keyboardType="numeric" placeholder="5,000" />
         <Field label={t('Location')} value={town} onChangeText={setTown} placeholder="Bilal" />
         <Segmented<ExpressPlan> label={t('Plan')} value={plan} onChange={setPlan}
-          options={(Object.keys(EXPRESS_PLANS) as ExpressPlan[]).map((k) => ({ value: k, label: t(EXPRESS_PLANS[k].label) }))} />
+          options={OPEN_PLANS.map((k) => ({ value: k, label: t(EXPRESS_PLANS[k].label) }))} />
         <Field label={t('Referred by another member? Their phone (optional)')} value={referrer} onChangeText={setReferrer} keyboardType="phone-pad" placeholder="0712 345 678" />
         <Field label={t('Note for finance (optional)')} value={note} onChangeText={setNote} />
       </Card>

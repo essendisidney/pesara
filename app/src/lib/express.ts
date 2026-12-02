@@ -3,8 +3,21 @@
 export const EXPRESS_PLANS = {
   duka_14: { weeks: 2, markupBps: 1000, label: '14 days · 2 payments' },
   duka_30: { weeks: 4, markupBps: 1200, label: '30 days · 4 payments' },
+  duka_90: { weeks: 12, markupBps: 2400, label: '3 months · 12 payments' },
 } as const;
 export type ExpressPlan = keyof typeof EXPRESS_PLANS;
+// Plans every client can choose. duka_90 is earned (see duka90_check in the database).
+export const OPEN_PLANS: ExpressPlan[] = ['duka_14', 'duka_30'];
+
+// Result of duka90_eligibility: whether a client may take a 3-month order, and how much.
+export type Duka90 = {
+  eligible: boolean; reasons: string[]; completed_orders: number; completed_3_month: number;
+  cap_minor: number; max_weekly_minor: number; book_open_minor: number; book_3_month_minor: number;
+};
+/** Largest stock value whose 3-month weekly payment fits what the client has already paid on time. */
+export function duka90Fit(maxWeeklyMinor: number) {
+  return Math.floor((maxWeeklyMinor * 12) / (0.85 * 1.24) / 10000) * 10000;
+}
 export const DEPOSIT_BPS = 1500;
 
 const roundShilling = (minor: number) => Math.round(minor / 100) * 100;

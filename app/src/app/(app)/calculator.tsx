@@ -14,7 +14,7 @@ import { dateLocale } from '@/lib/lang-state';
 
 const REGISTRATION = 60000;
 const QUICK = [5000, 10000, 15000, 20000, 30000, 50000];
-const PLAN_TEXT: Record<ExpressPlan, { title: string; sub: string }> = {
+const PLAN_TEXT: Record<'duka_14' | 'duka_30', { title: string; sub: string }> = {
   duka_30: { title: '1 month', sub: '4 weekly · 12%' },
   duka_14: { title: '2 weeks', sub: '2 weekly · 10%' },
 };
@@ -130,7 +130,7 @@ export default function Calculator() {
       </Card>
 
       <View style={s.planRow}>
-        {(['duka_30', 'duka_14'] as ExpressPlan[]).map((p) => {
+        {(['duka_30', 'duka_14'] as ('duka_14' | 'duka_30')[]).map((p) => {
           const on = plan === p;
           const preview = p === plan ? q : other;
           return (

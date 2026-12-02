@@ -5,7 +5,7 @@ import { Text, View } from 'react-native';
 import { Body, Button, Card, ErrorText, Field, Heading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
 import { ContractsCard } from '@/components/contract-view';
-import { EXPRESS_PLANS, expressQuote, type ExpressPlan } from '@/lib/express';
+import { EXPRESS_PLANS, OPEN_PLANS, duka90Fit, expressQuote, type Duka90, type ExpressPlan } from '@/lib/express';
 import { formatDate, formatKsh, shillingsToMinor } from '@/lib/money';
 import { formatKenyanPhone, normalizeKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
@@ -65,6 +65,7 @@ export default function Express() {
   const [pgPhone, setPgPhone] = useState('');
   const [pgRel, setPgRel] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
+  const [d90, setD90] = useState<Duka90 | null>(null);
 
   const setItem = (i: number, patch: Partial<Item>) => setItems((all) => all.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const itemTotal = (x: Item) => (shillingsToMinor(x.price || '0') ?? 0) * (/^\d{1,4}$/.test(x.qty) ? Number(x.qty) : 0);
@@ -82,7 +83,9 @@ export default function Express() {
     const f = data as Found | null;
     setFound(f);
     setNotFound(!f);
+    setD90(null); setPlan('duka_30');
     if (f) {
+      supabase.rpc('duka90_eligibility', { p_member: f.member_id }).then(({ data }) => setD90((data as Duka90) ?? null));
       setSupplier(f.duka?.main_supplier ?? '');
       setGName(f.guarantor?.full_name ?? '');
       setGPhone(f.guarantor ? formatKenyanPhone(f.guarantor.phone) : '');
@@ -276,7 +279,15 @@ export default function Express() {
           ))}
           <Button label={t('Add item')} variant="ghost" icon="add" onPress={() => setItems((all) => [...all, { ...EMPTY_ITEM }])} />
           <Segmented<ExpressPlan> label={t('Pay back over')} value={plan} onChange={setPlan}
-            options={(Object.keys(EXPRESS_PLANS) as ExpressPlan[]).map((k) => ({ value: k, label: t(EXPRESS_PLANS[k].label) }))} />
+            options={[...OPEN_PLANS, ...(d90?.eligible ? ['duka_90' as ExpressPlan] : [])].map((k) => ({ value: k, label: t(EXPRESS_PLANS[k].label) }))} />
+          {d90?.eligible && plan !== 'duka_90' && (
+            <Body muted>{t('This client has earned 3-month Duka Stock: up to {cap}, weekly payment no more than {weekly}. Best for seasonal bulk stock or equipment, not weekly restocking.', { cap: formatKsh(d90.cap_minor), weekly: formatKsh(d90.max_weekly_minor) })}</Body>
+          )}
+          {plan === 'duka_90' && d90 && quote && (quote.weekly[0] > d90.max_weekly_minor || total > d90.cap_minor) && (
+            <ErrorText>{total > d90.cap_minor
+              ? t('3-month orders for this client are up to {cap}.', { cap: formatKsh(d90.cap_minor) })
+              : t('Weekly payment is above the {weekly} she has paid on time. Lower the stock to about {fit}.', { weekly: formatKsh(d90.max_weekly_minor), fit: formatKsh(duka90Fit(d90.max_weekly_minor)) })}</ErrorText>
+          )}
           <Field label={found.express.route === 'business' ? t('Personal guarantor: full name') : t('Chama guarantor: full name')} value={gName} onChangeText={setGName} />
           <Field label={found.express.route === 'business' ? t('Personal guarantor: phone') : t('Chama guarantor: phone')} value={gPhone} onChangeText={setGPhone} keyboardType="phone-pad" />
           {quote && (

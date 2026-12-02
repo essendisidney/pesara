@@ -10,6 +10,7 @@ import { Body, Button, Card, ErrorText, Field, Heading, Loading, Pill, Row, Scro
 import { friendlyError } from '@/lib/errors';
 import { formatAmount, formatDate, formatKsh, shillingsToMinor } from '@/lib/money';
 import { offerNumbers, savingsLimit } from '@/lib/offer';
+import { duka90Fit, type Duka90 } from '@/lib/express';
 import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
 import {
@@ -88,6 +89,21 @@ export default function AdminStock() {
   const c = shillingsToMinor(cost) ?? 0;
   const s = shillingsToMinor(savings) ?? 0;
   const o = plan && c > 0 ? offerNumbers(c, plan) : null;
+
+  // 3-month Duka Stock is earned: fetch the client's check when that plan is picked.
+  const [d90, setD90] = useState<Duka90 | null>(null);
+  const memberId = req?.member_id;
+  useEffect(() => {
+    if (planCode !== 'duka_90' || !memberId) return setD90(null);
+    supabase.rpc('duka90_eligibility', { p_member: memberId }).then(({ data }) => setD90((data as Duka90) ?? null));
+  }, [planCode, memberId]);
+  const d90Problem = planCode !== 'duka_90' || !d90 ? null
+    : !d90.eligible ? d90.reasons.join('. ')
+    : c > d90.cap_minor ? `3-month orders for this client are up to ${formatKsh(d90.cap_minor)}.`
+    : o && o.weekly > d90.max_weekly_minor ? `Weekly payment is above the ${formatKsh(d90.max_weekly_minor)} this client has paid on time. Lower the stock to about ${formatKsh(duka90Fit(d90.max_weekly_minor))}.`
+    : null;
+  const bookShare = d90 && o && d90.book_open_minor + o.owed > 0
+    ? Math.round(((d90.book_3_month_minor + o.owed) / (d90.book_open_minor + o.owed)) * 100) : null;
 
   // Ask the database for the processing fee whenever the amount financed changes.
   const financed = o?.financed ?? 0;
@@ -191,6 +207,18 @@ export default function AdminStock() {
               value={saved3} onChange={setSaved3} />
           )}
           <Field label="Note to member (optional)" value={note} onChangeText={setNote} />
+          {planCode === 'duka_90' && d90 && (
+            <Card style={d90Problem ? { backgroundColor: colors.dangerSoft } : undefined}>
+              <Row label="Orders paid off" value={String(d90.completed_orders)} />
+              <Row label="Most for a 3-month order" value={formatKsh(d90.cap_minor)} />
+              <Row label="Largest weekly payment paid on time" value={formatKsh(d90.max_weekly_minor)} />
+              {bookShare != null && <Row label="3-month orders as share of money out" value={`${bookShare}%`} />}
+              {d90Problem && <ErrorText>{d90Problem}</ErrorText>}
+              {!d90Problem && bookShare != null && bookShare > 20 && (
+                <Body muted>{'Above the 20% guide for 3-month orders. Money in 30-day orders turns over three times faster.'}</Body>
+              )}
+            </Card>
+          )}
           {o && (
             <Card style={overLimit ? { backgroundColor: colors.dangerSoft } : undefined}>
               {!qard && <Row label="Deposit (paid upfront)" value={formatKsh(o.deposit)} />}
@@ -206,7 +234,7 @@ export default function AdminStock() {
               {overLimit && <ErrorText>{`Over the savings limit of ${formatKsh(limit)}.`}</ErrorText>}
             </Card>
           )}
-          <Button label="Send offer" onPress={makeOffer} loading={busy === 'offer'} disabled={overLimit} />
+          <Button label="Send offer" onPress={makeOffer} loading={busy === 'offer'} disabled={overLimit || !!d90Problem} />
           <Field label="Reason (to reject)" value={reference} onChangeText={setReference} />
           <Button label="Reject request" variant="ghost" onPress={() => run('reject', 'reject_stock_request', { p_request: id, p_reason: reference })} loading={busy === 'reject'} />
         </>
