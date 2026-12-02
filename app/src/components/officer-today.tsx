@@ -1,10 +1,12 @@
 // The officer's day on Home: collected against still to collect, filter chips, and the visit list with
 // Call, Promise (the client names a day) and Collect.
+import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 
 import { Chip, DarkButton, GoldButton, H, Hero, IconButton, Money, SoftCard, shillings } from '@/components/premium';
+import { OutboxBanner } from '@/components/outbox-banner';
 import { ErrorText } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
 import { useT } from '@/lib/i18n';
@@ -28,9 +30,11 @@ export function OfficerToday({ showOfficer = false }: { showOfficer?: boolean })
   const [promising, setPromising] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const [paperwork, setPaperwork] = useState(0);
 
   const load = useCallback(() => {
     supabase.rpc('officer_today').then(({ data }) => setDay((data as Day) ?? null));
+    supabase.rpc('officer_paperwork').then(({ data }) => setPaperwork(Array.isArray(data) ? data.length : 0));
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -69,6 +73,19 @@ export function OfficerToday({ showOfficer = false }: { showOfficer?: boolean })
           {day.visits.length === 0 ? t('Nobody due or late today.') : t('{late} late · {today} due today', { late: day.late, today: day.due_today })}
         </Text>
       </Hero>
+
+      <OutboxBanner />
+
+      {paperwork > 0 && (
+        <Pressable onPress={() => router.push('/officer/paperwork')} accessibilityRole="button"
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, backgroundColor: colors.yellowSoft, opacity: pressed ? 0.85 : 1 })}>
+          <Ionicons name="document-text-outline" size={22} color={colors.warnText} />
+          <Text style={{ flex: 1, color: colors.ink, fontWeight: '700' }}>
+            {paperwork === 1 ? t('1 order needs its agreement or receipt') : t('{n} orders need their agreement or receipt', { n: paperwork })}
+          </Text>
+          <Text style={{ color: colors.green, fontWeight: '800' }}>{t('Fix')}</Text>
+        </Pressable>
+      )}
 
       {day.visits.length > 0 && (
         <>

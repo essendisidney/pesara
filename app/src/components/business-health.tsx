@@ -17,13 +17,13 @@ import { colors, fonts } from '@/theme';
 type N = number;
 type Month = {
   month: string; income_minor: N; markup_minor: N; fees_minor: N; facilitation_minor: N; charges_minor: N; sms_minor: N;
-  written_off_minor: N; other_costs_minor: N; fixed_minor: N; result_minor: N; lent_minor: N; orders: N; collected_minor: N;
+  written_off_minor: N; other_costs_minor: N; fixed_minor: N; salaries_minor?: N; result_minor: N; lent_minor: N; orders: N; collected_minor: N;
 };
 type Signal = { tone: 'good' | 'warn' | 'bad'; title: string; detail: string };
 type Health = {
   as_of: string; signals: Signal[]; this_month: Month; last_month: Month; months: Month[];
   projected_month_end_minor: N | null;
-  breakeven: { fixed_minor: N; facilitation_avg_minor: N; charges_avg_minor: N; sms_avg_minor: N; monthly_cost_minor: N;
+  breakeven: { fixed_minor: N; salaries_minor?: N; facilitation_avg_minor: N; charges_avg_minor: N; sms_avg_minor: N; monthly_cost_minor: N;
     earn_per_1000_minor: N | null; lend_needed_minor: N | null; orders_needed: N | null; avg_order_minor: N | null };
   growth: { lent_this_minor: N; lent_last_minor: N; orders_this: N; orders_last: N; new_members_this: N; new_members_last: N };
   risk: { outstanding_minor: N; par7_minor: N; par30_minor: N; top5_minor: N; borrowers?: N; largest_minor: N; largest_name: string | null;
@@ -89,7 +89,7 @@ export function BusinessHealth() {
           note={b.orders_needed ? `About ${b.orders_needed} orders at ${ksh(b.avg_order_minor)}` : 'Shows once orders are funded'} />
         <Stat icon="cash" label="Pesara earns per KSh 1,000 lent" value={ksh(b.earn_per_1000_minor)} note="Markup plus processing fee" />
         <Stat icon="receipt" label="Monthly running costs" value={ksh(b.monthly_cost_minor)}
-          note={Number(b.fixed_minor) ? `${ksh(b.fixed_minor)} fixed + officers, charges, SMS` : 'Officers, charges and SMS only. Add fixed costs below'} />
+          note={`${ksh(b.salaries_minor ?? 0)} salaries${Number(b.fixed_minor) ? ` + ${ksh(b.fixed_minor)} other fixed` : ''} + facilitation, charges, SMS`} />
       </View>
 
       {b.lend_needed_minor != null && (
@@ -117,7 +117,7 @@ export function BusinessHealth() {
             </View>
           );
         })}
-        <Body muted>Profit = fees and markup earned, less officer facilitation, M-Pesa charges, SMS, write-offs and your fixed costs.</Body>
+        <Body muted>Profit = fees and markup earned, less salaries (from payroll), officer facilitation, M-Pesa charges, SMS, write-offs and your other fixed costs.</Body>
       </Card>
 
       <Heading>Growth</Heading>
@@ -190,7 +190,7 @@ function RunningCosts({ costs, onSaved }: { costs: Health['costs']; onSaved: () 
     <>
       <Heading>Fixed running costs</Heading>
       <Card>
-        <Body muted>Monthly costs that are not in the books: rent, salaries, airtime and data, transport, software. They make profit and break-even real.</Body>
+        <Body muted>Salaries are counted from the payroll list. Add the other monthly costs that are not in the books: rent, airtime and data, transport, software.</Body>
         {costs.length === 0 && <Body muted>None entered yet.</Body>}
         {costs.map((c) => (
           <View key={c.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, opacity: c.active ? 1 : 0.5 }}>

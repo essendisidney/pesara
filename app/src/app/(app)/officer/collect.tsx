@@ -4,6 +4,8 @@ import { Pressable, Text, View } from 'react-native';
 
 import { Body, Button, Card, ErrorText, Field, Heading, Loading, Pill, ScrollScreen, Segmented } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
+import { callOrQueue } from '@/lib/outbox';
+import { OutboxBanner } from '@/components/outbox-banner';
 import { MAINTENANCE_MINOR, PASSBOOK_MINOR, REGISTRATION_MINOR } from '@/lib/joining-fees';
 import { formatDate, formatKsh, shillingsToMinor } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
@@ -89,10 +91,12 @@ export default function Collect() {
     if (pays.some((x) => x.amount_minor <= 0)) return setError(t('Enter the amount of each M-Pesa payment.'));
     if (sentMinor !== total) return setError(t('The members add up to {a} but the payments add up to {b}. Check who paid what.', { a: formatKsh(total), b: formatKsh(sentMinor) }));
     setBusy(true);
-    const { error: e } = await supabase.rpc('submit_collection', { p_payments: pays, p_lines: lines });
+    const res = await callOrQueue('submit_collection', { p_payments: pays, p_lines: lines }, `${pays.map((x) => x.mpesa_ref).join(', ')} · ${formatKsh(sentMinor)}`);
     setBusy(false);
-    if (e) return setError(friendlyError(e));
-    setDone(t('Sent for checking: {amount} for {n} member(s).', { amount: formatKsh(sentMinor), n: lines.length }));
+    if (!res.queued && res.error) return setError(friendlyError(res.error));
+    setDone(res.queued
+      ? t('No signal: {amount} for {n} member(s) is saved on this phone and will send by itself when you have signal.', { amount: formatKsh(sentMinor), n: lines.length })
+      : t('Sent for checking: {amount} for {n} member(s).', { amount: formatKsh(sentMinor), n: lines.length }));
     setPicks({}); setPayments([{ ...EMPTY_PAYMENT }]);
     load();
   }
@@ -101,6 +105,7 @@ export default function Collect() {
 
   return (
     <ScrollScreen title={t('Send collections')} onRefresh={load}>
+      <OutboxBanner />
       <Body muted>{t('Send the money you collected to Pesara (Paybill {p}, Account {a}), ideally in one M-Pesa payment. Then tick what each member paid and enter the M-Pesa code. If the money went in several payments, add each one.', { p: pay.paybill, a: pay.account })}</Body>
       {people.length === 0 && <Body muted>{t('Register members first with Register a member. Only people you registered appear here.')}</Body>}
       {people.map((p) => {

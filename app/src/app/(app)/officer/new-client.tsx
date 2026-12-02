@@ -6,12 +6,12 @@ import { Text, View } from 'react-native';
 
 import { Body, Button, Card, ErrorText, Field, Heading, Row, ScrollScreen, Segmented } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
+import { callOrQueue } from '@/lib/outbox';
 import { EXPRESS_PLANS, expressQuote, processingFee, type ExpressPlan } from '@/lib/express';
 import { useT } from '@/lib/i18n';
 import { usePayTo } from '@/lib/pay-to';
 import { formatKsh, shillingsToMinor } from '@/lib/money';
 import { formatKenyanPhone, normalizeKenyanPhone } from '@/lib/phone';
-import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 
 const REGISTRATION = 60000;
@@ -28,7 +28,7 @@ export default function NewClient() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ ref: string; name: string; registration_unpaid: boolean } | null>(null);
+  const [done, setDone] = useState<{ ref: string; name: string; registration_unpaid: boolean; queued?: boolean } | null>(null);
 
   const cost = shillingsToMinor(amount || '0') ?? 0;
   const q = cost >= 100000 ? expressQuote(cost, plan) : null;
@@ -40,12 +40,13 @@ export default function NewClient() {
     if (!p) return setError(t('Enter the client’s phone number, e.g. 0712 345 678.'));
     if (!q) return setError(t('Enter the amount of stock, from KSh 1,000.'));
     setBusy(true);
-    const { data, error: e } = await supabase.rpc('officer_new_client', {
+    const res = await callOrQueue('officer_new_client', {
       p_name: name, p_phone: p, p_business: business, p_town: town, p_amount_minor: cost, p_plan: plan, p_note: note,
-    });
+    }, `${name.trim()} · ${formatKsh(cost)}`);
     setBusy(false);
-    if (e) return setError(friendlyError(e));
-    const r = data as { ref: string; registration_unpaid: boolean };
+    if (res.queued) return setDone({ ref: t('saved on this phone'), name: name.trim(), registration_unpaid: true, queued: true });
+    if (res.error) return setError(friendlyError(res.error));
+    const r = res.data as { ref: string; registration_unpaid: boolean };
     setDone({ ref: r.ref, name: name.trim(), registration_unpaid: r.registration_unpaid });
   }
 
@@ -54,7 +55,7 @@ export default function NewClient() {
       <ScrollScreen title={t('New client')}>
         <Card>
           <Text style={{ fontWeight: '800', color: colors.ink, fontSize: 18 }}>{`${done.name}: ${done.ref}`}</Text>
-          <Body>{t('Sent to finance for approval. When it is approved, the client gets an SMS with the price, the weekly payments and a link to sign the agreement.')}</Body>
+          <Body>{done.queued ? t('No signal, so it is saved on this phone. It goes to finance by itself as soon as you have signal; you will see it on the Field officer page until then.') : t('Sent to finance for approval. When it is approved, the client gets an SMS with the price, the weekly payments and a link to sign the agreement.')}</Body>
           {q && <Row label={t('Client pays now')} value={formatKsh(q.deposit + fee + (done.registration_unpaid ? REGISTRATION : 0))} strong />}
           <Body muted>{t('Paybill {p}, Account {a}.', { p: pay.paybill, a: pay.account })}</Body>
         </Card>

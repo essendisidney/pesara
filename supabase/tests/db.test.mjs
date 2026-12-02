@@ -842,6 +842,11 @@ await service(`update express_settings set contracts_required_from = null`);
   const row = (await as(mary, `select * from my_registrations()`)).rows.find((x) => x.member_id === zid);
   const oo = row?.open_order;
   oo && Number(oo.owed_minor) === Number(o1.sp) && Number(oo.next_due_minor) > 0 && oo.next_due_date ? pass(`journey 6: officer sees the open order, KSh ${oo.owed_minor / 100} left, next KSh ${oo.next_due_minor / 100} due ${oo.next_due_date}`) : fail('journey open order ' + JSON.stringify(row));
+  const pw = (await one(mary, `select officer_paperwork() r`)).r.find((x) => x.request_id === req);
+  pw && pw.signed === false && pw.receipt === false ? pass('journey 6b: the paid-out order shows on the officer\'s paperwork list (agreement and receipt missing)') : fail('journey paperwork ' + JSON.stringify(pw));
+  await as(mary, `select add_order_receipt('${req}', 'wholesaler', null, 'Receipt 4471 from Kongowea wholesaler', 600000)`);
+  (await one(mary, `select officer_paperwork() r`)).r.find((x) => x.request_id === req)?.receipt === true ? pass('journey 6c: officer adds the wholesaler receipt from the list') : fail('journey receipt');
+  (await one(bz, `select officer_paperwork() r`)).r === null ? pass('journey 6d: members cannot see the paperwork list') : fail('journey paperwork member');
   const td = (await one(mary, `select officer_today() r`)).r;
   td && 'to_collect_minor' in td ? pass('journey 7: officer\'s Today screen loads with the client on the book') : fail('journey today ' + JSON.stringify(td));
   await as(mary, `select record_promise('${req}', current_date + 2, ${oo.next_due_minor}, 'Will pay Friday')`);
@@ -862,11 +867,24 @@ await service(`update express_settings set contracts_required_from = null`);
   Number((await one(mary, `select officer_today() r`)).r.collected_today_minor) >= wk ? pass('journey 15: the officer\'s "collected today" goes up') : fail('journey collected today');
 
   await denied(admin2, `select record_stock_payment('${req}', 100, 'JRNREP0001', 'mpesa')`, 'journey 15b: finance cannot record the same M-Pesa code again', 'already handed in');
+  await as(mary, `select record_promise('${req}', current_date + 1, 100000, 'Tomorrow')`);
+  const rr1 = (await one(admin2, `select queue_repayment_reminders(current_date + 2) r`)).r;
+  const rr2 = (await one(admin2, `select queue_repayment_reminders(current_date + 2) r`)).r;
+  const nudge = (await service(`select s.phone, s.message from sms_outbox s where s.source_type = 'promise_missed' order by created_at desc limit 1`)).rows[0];
+  rr1.missed_promises >= 1 && rr2.missed_promises === 0 && nudge && nudge.phone === (await service(`select phone from profiles where id='${mary}'`)).rows[0].phone && /promised to pay/.test(nudge.message)
+    ? pass('journey 15c: a missed promise sends the officer one SMS the next morning') : fail('journey nudge ' + JSON.stringify({ rr1, rr2, nudge }));
+  const rr3 = (await one(admin2, `select queue_repayment_reminders(current_date + 1) r`)).r;
+  rr3.missed_promises === 0 ? pass('journey 15d: no nudge before the promised day has passed') : fail('journey early nudge');
   const rest = Number(o1.sp) - wk;
   const c2 = (await one(mary, `select submit_collection('[{"mpesa_ref":"JRNREP0005","amount_minor":${rest + 60000}}]'::jsonb, '[{"member_id":"${zid}","request_id":"${req}","repayment_minor":${rest},"registration":true}]'::jsonb) id`)).id;
   await as(admin2, `select review_remittance('${c2}', true, null)`);
   const o3 = (await service(`select status::text st, paid_minor pd, profit_recognised_minor pr, markup_minor mk from stock_requests where id = '${req}'`)).rows[0];
   o3.st === 'completed' && Number(o3.pd) === Number(o1.sp) && Number(o3.pr) === Number(o3.mk) ? pass('journey 16: the rest plus registration in one collection; order completed and all the markup earned') : fail('journey complete ' + JSON.stringify(o3));
+  const lb = (await one(mary, `select officer_leaderboard(null) r`)).r;
+  const meRow = lb.officers.find((x) => x.is_me);
+  meRow && Number(meRow.collected_minor) >= Number(o1.sp) && meRow.orders >= 1 && lb.officers[0].collected_minor >= meRow.collected_minor
+    ? pass(`journey 16b: leaderboard shows the officer's month: ${meRow.orders} order(s), KSh ${meRow.collected_minor / 100} collected, ranked by collections`) : fail('journey leaderboard ' + JSON.stringify(lb));
+  await denied(bz, `select officer_leaderboard(null)`, 'journey 16c: members cannot see the leaderboard', 'Staff only');
   !(await as(mary, `select * from my_registrations()`)).rows.find((x) => x.member_id === zid).open_order ? pass('journey 17: the order leaves the officer\'s collect list') : fail('journey still open');
   const clr = (await service(`select coalesce(sum(l.debit_minor - l.credit_minor),0)::bigint v from journal_lines l join ledger_accounts a on a.id=l.account_id where a.code='1290'`)).rows[0].v;
   Number(clr) === 0 ? pass('journey 18: field collections clearing account is back to zero') : fail('journey clearing ' + clr);
@@ -956,12 +974,20 @@ const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coales
 {
   const bh = (await one(admin2, `select business_health() r`)).r;
   Array.isArray(bh.months) && bh.months.length === 6 ? pass('health: six months of results') : fail('health months ' + JSON.stringify(bh.months));
-  bh.signals.some((s) => s.title === 'Running costs not entered') ? pass('health: asks for running costs') : fail('health signals ' + JSON.stringify(bh.signals));
+  bh.signals.some((s) => s.title === 'Rent, data and transport not entered') ? pass('health: asks for running costs') : fail('health signals ' + JSON.stringify(bh.signals));
   const id = (await one(admin2, `select save_business_cost(null, 'Office rent', 1500000, true) r`)).r;
   const bh2 = (await one(admin2, `select business_health() r`)).r;
   Number(bh2.breakeven.fixed_minor) === 1500000 ? pass('health: running costs counted') : fail('health fixed ' + bh2.breakeven.fixed_minor);
-  Number(bh2.this_month.result_minor) === Number(bh2.this_month.income_minor) - Number(bh2.this_month.facilitation_minor) - Number(bh2.this_month.charges_minor) - Number(bh2.this_month.written_off_minor) - Number(bh2.this_month.other_costs_minor) - Number(bh2.this_month.sms_minor) - 1500000
+  Number(bh2.this_month.result_minor) === Number(bh2.this_month.income_minor) - Number(bh2.this_month.facilitation_minor) - Number(bh2.this_month.charges_minor) - Number(bh2.this_month.written_off_minor) - Number(bh2.this_month.other_costs_minor) - Number(bh2.this_month.sms_minor) - 1500000 - Number(bh2.this_month.salaries_minor)
     ? pass('health: month result = income less all costs') : fail('health result ' + JSON.stringify(bh2.this_month));
+  {
+    const emp = (await service(`select coalesce(sum(basic_salary_minor + allowance_minor),0)::bigint v from employees where status = 'active' and (end_date is null or end_date >= current_date)`)).rows[0].v;
+    Number(bh2.breakeven.salaries_minor) === Number(emp) && Number(bh2.breakeven.monthly_cost_minor) >= 1500000 + Number(emp)
+      ? pass(`health: salaries from payroll (KSh ${emp / 100}) counted in monthly costs`) : fail('health salaries ' + JSON.stringify(bh2.breakeven) + ' emp ' + emp);
+    const posted = (await service(`select count(*)::int n from journal_lines l join ledger_accounts a on a.id = l.account_id join journal_entries e on e.id = l.entry_id
+      where a.code = '5300' and date_trunc('month', e.posted_at at time zone 'Africa/Nairobi') = date_trunc('month', now() at time zone 'Africa/Nairobi')`)).rows[0].n;
+    (posted > 0 ? Number(bh2.this_month.salaries_minor) === 0 : true) ? pass('health: a posted payroll is not counted twice') : fail('health double pay');
+  }
   bh2.breakeven.lend_needed_minor == null || Number(bh2.breakeven.lend_needed_minor) > 0 ? pass('health: break-even lending worked out') : fail('breakeven');
   bh2.cash.forecast.length === 4 ? pass('health: 4-week cash forecast') : fail('forecast');
   console.log('   health signals:', bh2.signals.map((s) => s.tone + ': ' + s.title).join(' | '));
