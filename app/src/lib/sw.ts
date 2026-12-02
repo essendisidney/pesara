@@ -1085,6 +1085,7 @@ export const SW: Record<string, string> = {
   "Withdraw {amount} to my M-Pesa": "Toa {amount} kwa M-Pesa yangu",
   "Work": "Kazi",
   "Work (optional)": "Kazi (si lazima)",
+  "Fingerprint did not work. Try again or enter your PIN.": "Alama ya kidole haikufanya kazi. Jaribu tena au weka PIN yako.",
   "Wrong PIN. 1 try left.": "PIN si sahihi. Imebaki jaribio 1.",
   "Wrong PIN. {n} tries left.": "PIN si sahihi. Yamebaki majaribio {n}.",
   "Wrong number? Change it": "Nambari si sahihi? Ibadilishe",

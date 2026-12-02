@@ -57,21 +57,31 @@ export async function enrollWebFingerprint(userId: string, label: string): Promi
   }
 }
 
+// Only one fingerprint request can be open at a time. A prompt started without a tap can sit waiting
+// with nothing on screen, so a new request always cancels the old one instead of failing behind it.
+let pending: AbortController | null = null;
+
 export async function verifyWebFingerprint(): Promise<boolean> {
   const s = saved();
   if (!s) return false;
+  pending?.abort();
+  const ctrl = new AbortController();
+  pending = ctrl;
   try {
     const got = await navigator.credentials.get({
+      signal: ctrl.signal,
       publicKey: {
         challenge: challenge(),
         allowCredentials: [{ type: 'public-key', id: fromB64(s.credentialId), transports: ['internal'] }],
         userVerification: 'required',
-        timeout: 60000,
+        timeout: 30000,
       },
     });
     return !!got;
   } catch {
     return false;
+  } finally {
+    if (pending === ctrl) pending = null;
   }
 }
 

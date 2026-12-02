@@ -55,6 +55,15 @@ export default function Unlock() {
     });
   }, [pin, unlockWithPin, t]);
 
+  // A tap always starts a fresh fingerprint prompt (it cancels one that opened without showing),
+  // and says so if it did not work, so the member is never left wondering.
+  async function tapFingerprint() {
+    asked.current = true;
+    setError(null);
+    const ok = await unlockWithBiometrics();
+    if (!ok) setError(t('Fingerprint did not work. Try again or enter your PIN.'));
+  }
+
   function forgot() {
     confirmAction(t('Forgot your PIN?'), t('You will sign in again with an SMS code and choose a new PIN.'), t('Continue'), forgetPinAndSignOut);
   }
@@ -69,9 +78,9 @@ export default function Unlock() {
         <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>{first ? `Karibu tena, ${first}` : 'Karibu tena'}</Text>
       </Animated.View>
       <Animated.View style={[{ alignItems: 'center', gap: 12 }, rise(step[1])]}>
-        <Text style={{ color: 'rgba(255,255,255,0.75)' }}>{biometricAvailable ? t('Touch the fingerprint sensor, or enter your PIN') : t('Enter your PIN')}</Text>
+        <Text style={{ color: 'rgba(255,255,255,0.75)', textAlign: 'center' }}>{biometricAvailable ? t('Touch the fingerprint sensor, or enter your PIN') : t('Enter your PIN')}</Text>
         {biometricAvailable && (
-          <Pressable onPress={() => unlockWithBiometrics()} accessibilityRole="button" accessibilityLabel={t('Unlock with fingerprint')}
+          <Pressable onPress={tapFingerprint} accessibilityRole="button" accessibilityLabel={t('Unlock with fingerprint')}
             style={({ pressed }) => [{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 22, paddingVertical: 14,
               borderRadius: 999, backgroundColor: colors.yellow }, pressed && { transform: [{ scale: 0.96 }] }]}>
             <Ionicons name="finger-print" size={22} color={colors.greenDeep} />
@@ -82,7 +91,7 @@ export default function Unlock() {
       <PinDots value={pin} error={!!error} />
       <Text style={{ color: colors.yellow, textAlign: 'center', minHeight: 22 }}>{error ?? ''}</Text>
       <Animated.View style={[{ flex: 1, justifyContent: 'flex-end', gap: 16, paddingBottom: 12 }, rise(step[2])]}>
-        <PinPad value={pin} onChange={(v) => { asked.current = true; setError(null); setPin(v); }} onBiometric={biometricAvailable ? unlockWithBiometrics : undefined} />
+        <PinPad value={pin} onChange={(v) => { asked.current = true; setError(null); setPin(v); }} onBiometric={biometricAvailable ? tapFingerprint : undefined} />
         <Pressable onPress={forgot} hitSlop={10}>
           <Text style={{ color: 'rgba(255,255,255,0.8)', textAlign: 'center', fontWeight: '600' }}>{t('Forgot PIN?')}</Text>
         </Pressable>

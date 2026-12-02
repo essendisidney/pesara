@@ -10,7 +10,15 @@ import { enrollWebFingerprint, forgetWebFingerprint, verifyWebFingerprint, webFi
 const web = Platform.OS === 'web';
 
 // Lock the app again after it has been in the background this long.
-const RELOCK_AFTER_MS = 2 * 60 * 1000;
+const RELOCK_AFTER_MS = 5 * 60 * 1000;
+// When the app was last open and unlocked on this phone. Reopening within RELOCK_AFTER_MS (for example
+// after switching apps, or Chrome closing the tab) goes straight in without the PIN.
+const LAST_ACTIVE = 'pesara.lastActive.v1';
+const markActive = () => { try { if (web) localStorage.setItem(LAST_ACTIVE, String(Date.now())); } catch { /* ignore */ } };
+const clearActive = () => { try { if (web) localStorage.removeItem(LAST_ACTIVE); } catch { /* ignore */ } };
+const recentlyActive = () => {
+  try { const t = web ? Number(localStorage.getItem(LAST_ACTIVE) ?? 0) : 0; return t > 0 && Date.now() - t < RELOCK_AFTER_MS; } catch { return false; }
+};
 
 type LockState = {
   ready: boolean;
@@ -30,7 +38,7 @@ type LockState = {
 const LockContext = createContext<LockState | null>(null);
 
 export function LockProvider({ children }: { children: ReactNode }) {
-  const { session, signOut } = useAuth();
+  const { session, signOut, ready: authReady } = useAuth();
   const [ready, setReady] = useState(false);
   const [pinSet, setPinSet] = useState(false);
   const [locked, setLocked] = useState(true);
@@ -38,11 +46,15 @@ export function LockProvider({ children }: { children: ReactNode }) {
   const [webSupported, setWebSupported] = useState(false);
   const [webEnrolled, setWebEnrolled] = useState(false);
   const backgroundedAt = useRef<number | null>(null);
+  const lockedRef = useRef(true);
+  useEffect(() => { lockedRef.current = locked; }, [locked]);
 
   useEffect(() => {
     (async () => {
       // Never let a slow or failing check keep the app on its opening screen.
-      setPinSet(await within(hasPin(), 5000, false));
+      const has = await within(hasPin(), 5000, false);
+      setPinSet(has);
+      if (has && recentlyActive()) setLocked(false);
       if (web) {
         setWebSupported(await within(webFingerprintSupported(), 2000, false));
       } else {
@@ -81,13 +93,24 @@ export function LockProvider({ children }: { children: ReactNode }) {
   // Signing out (or a new sign-in) always starts locked.
   useEffect(() => {
     if (!session) setLocked(true);
-  }, [session]);
+    // Only a real sign-out forgets the last use, not the moment before the saved session is read.
+    if (!session && authReady) clearActive();
+  }, [session, authReady]);
+
+  // While unlocked, keep noting that the app is in use, so a quick return does not ask again.
+  useEffect(() => {
+    if (locked) return;
+    markActive();
+    const id = setInterval(markActive, 30000);
+    return () => clearInterval(id);
+  }, [locked]);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'background') backgroundedAt.current = Date.now();
+      if (state === 'background') { backgroundedAt.current = Date.now(); if (!lockedRef.current) markActive(); }
       if (state === 'active' && backgroundedAt.current && Date.now() - backgroundedAt.current > RELOCK_AFTER_MS) {
         setLocked(true);
+        clearActive();
       }
       if (state === 'active') backgroundedAt.current = null;
     });
