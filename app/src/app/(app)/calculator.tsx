@@ -207,9 +207,9 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
 
 const s = StyleSheet.create({
   hero: { borderRadius: radius.xl, padding: 22, gap: 6, overflow: 'hidden' },
-  ring: { position: 'absolute', right: -60, top: -70, width: 200, height: 200, borderRadius: 100, borderWidth: 30, borderColor: 'rgba(255,181,48,0.15)' },
+  ring: { position: 'absolute', right: -70, top: -70, width: 190, height: 190, borderRadius: 95, borderWidth: 1, borderColor: 'rgba(210,178,124,0.38)' },
   heroLabel: { color: 'rgba(255,255,255,0.72)', fontSize: 13, fontWeight: '600' },
-  heroAmount: { color: '#fff', fontSize: 46, lineHeight: 52, fontFamily: fonts.display, letterSpacing: -1.4, fontVariant: ['tabular-nums'] },
+  heroAmount: { color: '#fff', fontSize: 48, lineHeight: 54, fontFamily: fonts.figure, letterSpacing: -0.8, fontVariant: ['lining-nums', 'tabular-nums'] },
   heroSub: { color: colors.yellow, fontSize: 16, fontFamily: fonts.displayMedium },
   heroChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   chip: { backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },

@@ -191,7 +191,7 @@ export default function Home() {
             <Heading action={open.length ? t('See all') : undefined} onAction={() => router.push('/finance')}>{t('My orders')}</Heading>
             <Card>
               {open.length === 0 ? (
-                <ListItem icon="sparkles-outline" tone="yellow" title={t('Nothing open right now')} subtitle={t('Tap Get finance to start a request')} onPress={() => router.push('/finance')} />
+                <ListItem icon="sparkles-outline" tone="yellow" title={t('Nothing open right now')} subtitle={t('Tap Get stock to start an order')} onPress={() => router.push('/finance')} />
               ) : (
                 open.slice(0, 3).map((r) => (
                   <ListItem

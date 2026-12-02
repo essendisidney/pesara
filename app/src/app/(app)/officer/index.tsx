@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { KycGaps } from '@/components/kyc-gaps';
 import { NewClients } from '@/components/new-clients';
 import { Leaderboard } from '@/components/leaderboard';
+import { ToolGroup } from '@/components/tool-grid';
 import { OutboxBanner } from '@/components/outbox-banner';
 import { Body, Button, Card, Empty, Heading, ListItem, Loading, ScrollScreen } from '@/components/ui';
 import { formatDate, formatKsh } from '@/lib/money';
@@ -40,20 +41,26 @@ export default function OfficerHome() {
       <OutboxBanner />
       <Leaderboard />
       <Button label={t('New client and order')} variant="accent" icon="person-add-outline" onPress={() => router.push('/officer/new-client')} />
+      <ToolGroup title={t('Sell')} tools={[
+        { label: t('Duka Stock Express'), icon: 'cart-outline', onPress: () => router.push('/officer/express') },
+        { label: t('Asset, boda or school fees'), icon: 'bicycle-outline', onPress: () => router.push('/officer/product-request') },
+        { label: t('Register a member only'), icon: 'person-outline', onPress: () => router.push('/officer/quick') },
+        { label: t('Price calculator'), icon: 'calculator-outline', onPress: () => router.push('/calculator') },
+      ]} />
+      <ToolGroup title={t('Money and paperwork')} tools={[
+        { label: t('Send collections to Pesara'), icon: 'cash-outline', onPress: () => router.push('/officer/collect') },
+        { label: t('Repayments: due and late'), icon: 'calendar-outline', onPress: () => router.push('/officer/repayments') },
+        { label: t('Paperwork: agreements and receipts'), icon: 'document-text-outline', onPress: () => router.push('/officer/paperwork') },
+        { label: t('Groups and chamas'), icon: 'people-outline', onPress: () => router.push('/officer/groups') },
+      ]} />
+      <ToolGroup title={t('Help and checks')} tools={[
+        { label: t('Wholesalers and prices'), icon: 'storefront-outline', onPress: () => router.push('/officer/market') },
+        { label: t('Fee guide'), icon: 'book-outline', onPress: () => router.push('/officer/fees') },
+        { label: t('Check a member record'), icon: 'checkmark-circle-outline', onPress: () => router.push('/officer/check-record') },
+        { label: t('Log a complaint'), icon: 'chatbubble-ellipses-outline', onPress: () => router.push('/officer/complaints') },
+      ]} />
       <NewClients finance={false} />
       <KycGaps />
-      <Button label={t('Register a member only')} variant="ghost" icon="person-outline" onPress={() => router.push('/officer/quick')} />
-      <Button label={t('Duka Stock Express')} icon="cart-outline" onPress={() => router.push('/officer/express')} />
-      <Button label={t('Asset, boda or school fees')} icon="bicycle-outline" onPress={() => router.push('/officer/product-request')} />
-      <Button label={t('Price calculator')} icon="calculator-outline" onPress={() => router.push('/calculator')} />
-      <Button label={t('Repayments: due and late')} icon="calendar-outline" onPress={() => router.push('/officer/repayments')} />
-      <Button label={t('Send collections to Pesara')} icon="cash-outline" onPress={() => router.push('/officer/collect')} />
-      <Button label={t('Wholesalers and prices')} icon="storefront-outline" onPress={() => router.push('/officer/market')} />
-      <Button label={t('Paperwork: agreements and receipts')} icon="document-text-outline" onPress={() => router.push('/officer/paperwork')} />
-      <Button label={t('Groups and chamas')} icon="people-outline" onPress={() => router.push('/officer/groups')} />
-      <Button label={t('Log a complaint')} variant="ghost" icon="chatbubble-ellipses-outline" onPress={() => router.push('/officer/complaints')} />
-      <Button label={t('Check a member record')} variant="ghost" icon="checkmark-circle-outline" onPress={() => router.push('/officer/check-record')} />
-      <Button label={t('Fee guide')} variant="ghost" icon="book-outline" onPress={() => router.push('/officer/fees')} />
       {rows && rows.length > 0 && (
         <Card>
           <Body>{`${t('{n} registered · {a} approved', { n: rows.length, a: approved })}${unpaid ? ` · ${t('{n} registration not paid', { n: unpaid })}` : ''}`}</Body>

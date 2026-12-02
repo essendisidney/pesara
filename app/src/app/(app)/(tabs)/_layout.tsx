@@ -33,8 +33,8 @@ export default function TabsLayout() {
         // A floating bar with soft corners, lifted off the bottom edge.
         tabBarStyle: {
           position: 'absolute', left: 14, right: 14, bottom: 14, height: 68, paddingTop: 8, paddingBottom: 8,
-          borderRadius: 24, backgroundColor: colors.card, borderTopWidth: 0,
-          shadowColor: '#0B2A24', shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 8,
+          borderRadius: 24, backgroundColor: colors.card, borderTopWidth: 1, borderWidth: 1, borderColor: colors.line, borderTopColor: colors.line,
+          shadowColor: '#0B2A24', shadowOpacity: 0.08, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 6,
         },
         tabBarItemStyle: { borderRadius: 18 },
         tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },

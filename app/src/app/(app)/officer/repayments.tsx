@@ -116,7 +116,7 @@ export default function Repayments() {
             <View style={[s.status, { backgroundColor: tone.soft }]}>
               <Ionicons name={tone.icon} size={16} color={tone.tone} />
               <Text style={[s.statusText, { color: tone.tone }]}>
-                {b === 'late' ? t('Late {n} day(s)', { n: r.days_late }) : b === 'today' ? t('Due today') : t('Due {date}', { date: formatDate(r.next_due_date) })}
+                {b === 'late' ? (r.days_late === 1 ? t('Late 1 day') : t('Late {n} days', { n: r.days_late })) : b === 'today' ? t('Due today') : t('Due {date}', { date: formatDate(r.next_due_date) })}
               </Text>
             </View>
             <View style={s.actions}>
@@ -143,9 +143,9 @@ function Action({ icon, label, onPress, primary }: { icon: IconName; label: stri
 
 const s = StyleSheet.create({
   hero: { borderRadius: radius.xl, padding: 20, gap: 4, overflow: 'hidden' },
-  ring: { position: 'absolute', right: -60, top: -70, width: 200, height: 200, borderRadius: 100, borderWidth: 30, borderColor: 'rgba(255,181,48,0.15)' },
+  ring: { position: 'absolute', right: -70, top: -70, width: 190, height: 190, borderRadius: 95, borderWidth: 1, borderColor: 'rgba(210,178,124,0.38)' },
   heroLabel: { color: 'rgba(255,255,255,0.72)', fontSize: 13, fontWeight: '600' },
-  heroAmount: { color: '#fff', fontSize: 38, lineHeight: 44, fontFamily: fonts.display, letterSpacing: -1.2, fontVariant: ['tabular-nums'] },
+  heroAmount: { color: '#fff', fontSize: 40, lineHeight: 46, fontFamily: fonts.figure, letterSpacing: -0.6, fontVariant: ['lining-nums', 'tabular-nums'] },
   heroSub: { color: 'rgba(255,255,255,0.72)', fontSize: 13 },
   heroStats: { flexDirection: 'row', gap: 8, marginTop: 12 },
   heroStat: { flex: 1, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 16, padding: 10, gap: 2, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },

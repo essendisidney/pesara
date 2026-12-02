@@ -64,10 +64,11 @@ export const fonts = {
 export const space = { xs: 4, sm: 8, md: 16, lg: 20, xl: 32 } as const;
 export const radius = { sm: 10, md: 14, lg: 22, xl: 28, pill: 999 } as const;
 
+// A whisper of depth: cards are defined by their hairline edge, not by a heavy shadow.
 export const shadow = {
   shadowColor: '#0B2A24',
-  shadowOpacity: 0.07,
-  shadowRadius: 22,
-  shadowOffset: { width: 0, height: 8 },
-  elevation: 2,
+  shadowOpacity: 0.04,
+  shadowRadius: 14,
+  shadowOffset: { width: 0, height: 4 },
+  elevation: 1,
 } as const;

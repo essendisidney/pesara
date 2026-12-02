@@ -14,7 +14,7 @@ import { formatKsh } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
 import type { Duka } from '@/lib/types';
-import { colors, space } from '@/theme';
+import { colors, fonts, space } from '@/theme';
 
 const STATUS = {
   pending_kyc: { label: 'Not set up', tone: 'warn' },
@@ -120,6 +120,6 @@ const styles = StyleSheet.create({
   name: { color: '#fff', fontSize: 18, fontWeight: '800' },
   light: { color: 'rgba(255,255,255,0.75)', fontSize: 14 },
   memberBox: { marginTop: 10, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 14, padding: 14, gap: 2 },
-  memberLabel: { color: 'rgba(255,255,255,0.6)', fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1 },
-  memberNo: { color: colors.yellow, fontSize: 18, fontWeight: '800', letterSpacing: 1 },
+  memberLabel: { color: 'rgba(255,255,255,0.6)', fontSize: 12, fontWeight: '600', letterSpacing: 0.3 },
+  memberNo: { color: '#D2B27C', fontSize: 22, fontFamily: fonts.figure, letterSpacing: 1.5, fontVariant: ['lining-nums'] },
 });

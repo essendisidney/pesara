@@ -251,7 +251,7 @@ const styles = StyleSheet.create({
   stepLineOn: { backgroundColor: colors.yellow },
   stepText: { fontSize: 11, fontWeight: '700', color: colors.muted, textAlign: 'center' },
   cardLabel: { color: 'rgba(255,255,255,0.75)', fontSize: 14, fontWeight: '600' },
-  cardAmount: { color: '#fff', fontSize: 38, fontFamily: fonts.serif, letterSpacing: -0.6 },
+  cardAmount: { color: '#fff', fontSize: 40, fontFamily: fonts.figure, letterSpacing: -0.4, fontVariant: ['lining-nums', 'tabular-nums'] },
   cardSmall: { color: 'rgba(255,255,255,0.75)', fontSize: 13 },
   upfront: { backgroundColor: colors.yellowSoft, borderRadius: 12, padding: 12, gap: 2 },
   upfrontTitle: { fontWeight: '800', color: colors.ink, marginBottom: 4 },
