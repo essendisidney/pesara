@@ -154,7 +154,7 @@ export function TeamPanel() {
   );
 }
 
-export function OverviewPanel() {
+export function OverviewPanel({ finance = true }: { finance?: boolean }) {
   const [o, setO] = useState<Overview | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useFocusEffect(useCallback(() => {
@@ -176,6 +176,7 @@ export function OverviewPanel() {
         {Object.entries(o.by_type).map(([t, n]) => <Row key={t} label={TYPE_LABEL[t] ?? t} value={String(n)} />)}
       </Card>
 
+      {finance && (<>
       <Heading>Money</Heading>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <Stat dark icon="trending-up" label="Income so far" value={formatKsh(income)} />
@@ -193,6 +194,7 @@ export function OverviewPanel() {
         <Row label="Deposits held for orders" value={formatKsh(o.deposits_held_minor)} />
       </Card>
 
+      </>)}
       <Heading>Needs attention</Heading>
       <Card>
         <Row label="Collections waiting to be checked" value={`${o.pending_collections} · ${formatKsh(o.pending_collections_minor)}`} />

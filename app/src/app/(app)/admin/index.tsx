@@ -242,7 +242,7 @@ export default function Admin() {
       {((tab === 'overview' && !finance) || tab === 'performance') && <DownloadReport />}
       {tab === 'overview' && !finance && <NewClients finance={false} />}
       {((tab === 'overview' && !finance) || (finance && tab === 'more' && more === 'team')) && <TeamPanel />}
-      {((tab === 'overview' && !finance) || (finance && tab === 'more' && more === 'team')) && <OverviewPanel />}
+      {((tab === 'overview' && !finance) || (finance && tab === 'more' && more === 'team')) && <OverviewPanel finance={finance} />}
       {finance && tab === 'more' && (
         <Segmented<More> label="" value={more} onChange={setMore}
           options={[{ value: 'officers', label: 'Officers' }, { value: 'team', label: 'Team' }, { value: 'complaints', label: 'Complaints' }, { value: 'enquiries', label: 'Enquiries' }, { value: 'security', label: 'Security' }]} />

@@ -728,15 +728,17 @@ export async function downloadGuide(slug: string) {
     }
     if (/^(- \[ \] |- |\d+\. )/.test(l)) {
       while (i < md.length) {
-        const m = md[i].match(/^(- \[ \] |- |(\d+)\. )(.*)$/);
+        // A line indented under a numbered step is a sub-point of that step.
+        const m = md[i].match(/^( *)(- \[ \] |- |(\d+)\. )(.*)$/);
         if (!m) break;
+        const x = M + (m[1].length > 0 ? 6 : 0);
         sh.space(LH + 1);
         const y = sh.y;
         d.setTextColor(...GREEN); d.setDrawColor(...GREEN); d.setFillColor(...GREEN);
-        if (m[1] === '- [ ] ') { d.setLineWidth(0.3); d.rect(M + 0.6, y - 2.9, 3, 3, 'S'); }
-        else if (m[2]) { d.setFont('helvetica', 'bold'); d.setFontSize(FS); d.text(m[2] + '.', M + 0.4, y); }
-        else d.circle(M + 1.6, y - 1.2, 0.7, 'F');
-        rich(m[3], M + 6, W - 6);
+        if (m[2] === '- [ ] ') { d.setLineWidth(0.3); d.rect(x + 0.6, y - 2.9, 3, 3, 'S'); }
+        else if (m[3]) { d.setFont('helvetica', 'bold'); d.setFontSize(FS); d.text(m[3] + '.', x + 0.4, y); }
+        else d.circle(x + 1.6, y - 1.2, 0.7, 'F');
+        rich(m[4], x + 6, W - 6 - (x - M));
         sh.y += 1.2;
         i++;
       }
