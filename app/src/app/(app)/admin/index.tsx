@@ -17,6 +17,7 @@ import { formatKenyanPhone, normalizeKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
 import { STATUS_LABEL, type StockRequest, type StockStatus } from '@/lib/types';
 import { colors } from '@/theme';
+import { ScorecardPanel } from '@/components/scorecard';
 import { SecurityPanel } from '@/components/security-panel';
 import { StaffPanel } from '@/components/staff-panel';
 
@@ -237,6 +238,7 @@ export default function Admin() {
           counts={{ orders: orders.filter((o) => o.status === 'requested' && !(o as { eligibility?: { source?: string } }).eligibility?.source).length,
             members: members.length, claims: claims.length, remits: remits.length, withdrawals: withdrawals.length }} />
       )}
+      {tab === 'overview' && !finance && <ScorecardPanel />}
       {((tab === 'overview' && !finance) || tab === 'performance') && <DownloadReport />}
       {tab === 'overview' && !finance && <NewClients finance={false} />}
       {((tab === 'overview' && !finance) || (finance && tab === 'more' && more === 'team')) && <TeamPanel />}

@@ -10,6 +10,7 @@ import { H, Hero, Money, SoftCard, TaskRow, shillings } from '@/components/premi
 import { DownloadButton } from '@/components/download-button';
 import { KycGaps } from '@/components/kyc-gaps';
 import { NewClients } from '@/components/new-clients';
+import { ScorecardPanel } from '@/components/scorecard';
 import { Body, Button, Card, ErrorText, Heading, Pill } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
 import { formatKsh } from '@/lib/money';
@@ -26,6 +27,7 @@ export function FinanceHome({ counts, onOpen }: { counts: Counts; onOpen: (t: De
   return (
     <>
       <FinanceToday counts={counts} onOpen={onOpen} />
+      <ScorecardPanel />
       <BankMatch />
       <NewClients finance />
       <KycGaps showOfficer />

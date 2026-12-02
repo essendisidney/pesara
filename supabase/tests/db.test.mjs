@@ -1358,5 +1358,17 @@ const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coales
 const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coalesce(sum(credit_minor),0)::bigint c from journal_lines`)).rows[0];
 tb.d === tb.c ? pass('books still balance') : fail('trial balance ' + JSON.stringify(tb));
 
+// Admin scorecard: finance sees money, operations sees everything but money, officers see nothing.
+{
+  const sc = (await one(admin, `select admin_scorecard() v`)).v;
+  sc.finance === true && sc.money && Number(sc.portfolio.gross_minor) >= 0 && Number(sc.quality.par30_minor) <= Number(sc.portfolio.gross_minor)
+    && Number(sc.quality.par30_minor) <= Number(sc.quality.par7_minor) && Number(sc.quality.par7_minor) <= Number(sc.quality.par1_minor)
+    && sc.controls && sc.growth && sc.collections
+    ? pass('scorecard: PAR 30 within PAR 7 within PAR 1, with money for finance') : fail('scorecard ' + JSON.stringify(sc));
+  const so = (await one(ops, `select admin_scorecard() v`)).v;
+  so.finance === false && so.money === null && so.portfolio ? pass('scorecard: operations sees no money figures') : fail('ops scorecard');
+  await denied(irene, `select admin_scorecard()`, 'officers cannot see the scorecard', 'Admins and operations only');
+}
+
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
