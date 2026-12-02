@@ -37,7 +37,7 @@ export function PhoneField({ digits, onChange, onSubmit, dark, autoFocus }: {
         autoFocus={autoFocus}
         maxLength={16}
         accessibilityLabel="Phone number"
-        style={[s.input, dark && { color: '#fff' }]}
+        style={[s.input, dark && { color: '#fff' }, { outlineWidth: 0 } as object]}
       />
     </View>
   );
@@ -46,7 +46,7 @@ export function PhoneField({ digits, onChange, onSubmit, dark, autoFocus }: {
 const s = StyleSheet.create({
   box: { flexDirection: 'row', alignItems: 'center', height: 58, borderRadius: 16, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card, overflow: 'hidden' },
   boxDark: { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: 'rgba(255,255,255,0.18)' },
-  prefix: { paddingHorizontal: 14, height: '100%', justifyContent: 'center', borderRightWidth: 1, borderRightColor: colors.line },
+  prefix: { flexShrink: 0, paddingHorizontal: 14, height: '100%', justifyContent: 'center', borderRightWidth: 1, borderRightColor: colors.line },
   prefixText: { fontSize: 17, fontWeight: '700', color: colors.ink },
-  input: { flex: 1, height: '100%', paddingHorizontal: 14, fontSize: 20, fontWeight: '700', letterSpacing: 1, color: colors.ink },
+  input: { flex: 1, minWidth: 0, width: 0, height: '100%', paddingHorizontal: 14, fontSize: 20, fontWeight: '700', letterSpacing: 1, color: colors.ink },
 });
