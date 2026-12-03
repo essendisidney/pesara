@@ -8,7 +8,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BRASS, BRASS_SOFT } from '@/components/lux';
 import { AdminMark, H } from '@/components/premium';
-import { Avatar, Card, ListItem, Pill, Segmented, Title } from '@/components/ui';
+import { ToggleRow } from '@/components/toggle';
+import { Avatar, Card, ListItem, Pill, Title } from '@/components/ui';
 import { useAppearance, type AppearancePref } from '@/lib/appearance';
 import { useAuth } from '@/lib/auth';
 import { confirmAction } from '@/lib/confirm';
@@ -175,28 +176,25 @@ export default function Profile() {
 
         <Group title={t('Security')}>
           <ListItem icon="keypad-outline" title={t('Change PIN')} onPress={changePin} />
-          {canEnableFingerprint && (
-            <ListItem icon="finger-print" title={t('Unlock with fingerprint')} subtitle={t('Use this phone’s fingerprint or face instead of typing your PIN')}
-              onPress={async () => setBioMsg((await enableFingerprint()) ? t('Fingerprint unlock is on for this phone.') : t('Fingerprint was not set up. Try again.'))} />
-          )}
-          {webBio && biometricAvailable && (
-            <ListItem icon="finger-print" tone="green" title={t('Fingerprint unlock is on')} subtitle={t('Tap to turn it off on this phone')}
-              onPress={() => confirmAction(t('Turn off fingerprint?'), t('You will unlock Pesara with your PIN.'), t('Turn off'), () => { disableFingerprint(); setBioMsg(t('Fingerprint unlock is off.')); })} />
+          {(canEnableFingerprint || (webBio && biometricAvailable)) && (
+            <ToggleRow icon="finger-print" title={t('Unlock with fingerprint')} subtitle={t('Use this phone’s fingerprint or face instead of typing your PIN')}
+              value={biometricAvailable}
+              onChange={async (on) => {
+                if (on) setBioMsg((await enableFingerprint()) ? t('Fingerprint unlock is on for this phone.') : t('Fingerprint was not set up. Try again.'));
+                else confirmAction(t('Turn off fingerprint?'), t('You will unlock Pesara with your PIN.'), t('Turn off'), () => { disableFingerprint(); setBioMsg(t('Fingerprint unlock is off.')); });
+              }} />
           )}
           {bioMsg && <Text style={{ color: colors.good, fontWeight: '700', paddingHorizontal: 4 }}>{bioMsg}</Text>}
           <ListItem icon="lock-closed-outline" title={t('Pesara locks itself')} subtitle={t('Asks for your PIN after 5 minutes away')} />
         </Group>
 
         <Group title={t('Preferences')}>
-          <View style={{ gap: 12, paddingVertical: 8 }}>
-            <Segmented<Lang> label={t('Language')} value={lang} onChange={setLang}
-              options={[{ value: 'en', label: 'English' }, { value: 'sw', label: 'Kiswahili' }]} />
-            <Segmented<AppearancePref> label={t('Look')} value={pref} onChange={setPref}
-              options={[{ value: 'auto', label: t('Auto') }, { value: 'light', label: t('Day') }, { value: 'dark', label: t('Night') }]} />
-            <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>
-              {pref === 'auto' ? t('Auto turns dark from 7pm to 6am. Now: {mode}.', { mode: mode === 'dark' ? t('Night') : t('Day') }) : t('Stays the same all day.')}
-            </Text>
-          </View>
+          <ToggleRow icon="language-outline" title="Kiswahili" subtitle={t('Show the app in Kiswahili')}
+            value={lang === 'sw'} onChange={(on) => setLang((on ? 'sw' : 'en') as Lang)} />
+          <ToggleRow icon="time-outline" title={t('Follow the time of day')} subtitle={t('Night look from 7pm to 6am')}
+            value={pref === 'auto'} onChange={(on) => setPref((on ? 'auto' : mode) as AppearancePref)} />
+          <ToggleRow icon="moon-outline" title={t('Night look')} subtitle={pref === 'auto' ? t('Set by the time of day. Now: {mode}.', { mode: mode === 'dark' ? t('Night') : t('Day') }) : t('Dark screens, easier on the eyes at night')}
+            value={mode === 'dark'} disabled={pref === 'auto'} onChange={(on) => setPref((on ? 'dark' : 'light') as AppearancePref)} />
         </Group>
 
         <Group title={t('Help')}>
