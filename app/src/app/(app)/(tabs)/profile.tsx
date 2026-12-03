@@ -163,6 +163,7 @@ export default function Profile() {
             {(role === 'admin' || role === 'operations') && <ListItem icon="grid-outline" iconNode={<AdminMark size={40} />} title={role === 'operations' ? 'Operations' : 'Admin'} subtitle={t('Review members and requests')} onPress={() => router.push('/admin')} />}
             <ListItem icon="person-add-outline" title={t('Field officer')} subtitle={t('Register members and see their status')} onPress={() => router.push('/officer')} />
             {isStaff && <ListItem icon="briefcase-outline" title={t('My work')} subtitle={t('Contract, payslips and targets')} onPress={() => router.push('/work')} />}
+            {isStaff && <ListItem icon="document-text-outline" title={t('My staff details')} subtitle={t('ID, KRA, NSSF, SHA, pay and next of kin')} onPress={() => router.push('/staff-details')} />}
             <ListItem icon="book-outline" title={t('Staff guides')} subtitle={t('How we work, as a stamped PDF')} onPress={() => router.push('/guides')} />
           </Group>
         )}

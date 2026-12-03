@@ -18,7 +18,7 @@ type Employee = {
   id: string; profile_id: string | null; full_name: string; phone: string; job_title: string; employment_type: string; start_date: string;
   end_date: string | null; status: 'active' | 'exited'; national_id: string | null; kra_pin: string | null; nssf_no: string | null; sha_no: string | null;
   basic_salary_minor: number; allowance_minor: number; pay_basis: 'gross' | 'net' | 'stipend'; pay_method: 'mpesa' | 'bank'; pay_account: string | null; annual_leave_days: number;
-  exit_reason: string | null;
+  exit_reason: string | null; details_at: string | null; pay_changed_at: string | null; next_of_kin_name: string | null; next_of_kin_phone: string | null; date_of_birth: string | null;
 };
 type Contract = { id: string; employee_id: string; status: string; signed_at: string | null };
 type Run = { id: string; period: string; status: 'draft' | 'approved' | 'paid'; paid_from: string | null; paid_ref: string | null; paid_at: string | null };
@@ -97,6 +97,13 @@ export function StaffPanel() {
                     : c.status === 'signed' ? <Pill label="Contract signed" tone="good" /> : <Pill label="Contract to sign" tone="warn" />}
                 </View>
                 <Body muted>{`${s.job_title} · ${formatKenyanPhone(s.phone)} · since ${formatDate(s.start_date)}${s.profile_id ? '' : ' · not on the app yet'}`}</Body>
+                {s.status === 'active' && !s.details_at && <Pill label="Staff details not filled" tone="warn" />}
+                {s.pay_changed_at && <View style={{ gap: 6 }}>
+                  <Pill label={`Pay account changed ${formatDate(s.pay_changed_at)}: check before payday`} tone="warn" />
+                  <Body muted>{`Now: ${s.pay_method === 'mpesa' && s.pay_account ? formatKenyanPhone(s.pay_account) : s.pay_account ?? ''}. Call ${s.full_name.split(' ')[0]} to confirm it is theirs.`}</Body>
+                  <Button label="Confirmed with them" variant="ghost" icon="checkmark-circle-outline" onPress={async () => {
+                    const { error: e } = await supabase.rpc('confirm_staff_pay', { p_employee: s.id }); if (e) setError(friendlyError(e)); else load(); }} />
+                </View>}
                 <Row label="Pay a month" value={payLabel(s)} />
               </Card>
             );

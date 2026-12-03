@@ -830,6 +830,19 @@ await service(`update express_settings set contracts_required_from = null`);
   await denied(bz, `select save_employee(null, '{"full_name":"X Y Z","phone":"254799111223","job_title":"Boss","start_date":"2026-12-01"}'::jsonb)`, 'hr: members cannot add staff', 'Admins only');
   (await as(bz, `select count(*)::int n from employees`)).rows[0].n === 0 ? pass('hr: members cannot see staff files') : fail('hr rls');
 
+  // Staff fill their own details; a changed pay account is flagged until another admin confirms it.
+  const det = (acct, consent = true) => `select save_my_staff_details('{"national_id":"12345678","date_of_birth":"1996-04-02","kra_pin":"a012345678z","nssf_no":"N1","sha_no":"S1","pay_method":"mpesa","pay_account":"${acct}","next_of_kin_name":"Mama Wanjiru","next_of_kin_phone":"0712000111","consent":${consent}}'::jsonb)`;
+  await denied(emp, det('0799111222', false), 'staff details: consent needed', 'Tick the box');
+  await as(emp, det('0799111222'));
+  const sd = (await service(`select kra_pin, pay_account, next_of_kin_phone, details_at is not null filled, pay_changed_at from employees where id = $1`, [eid])).rows[0];
+  sd.kra_pin === 'A012345678Z' && sd.pay_account === '254799111222' && sd.next_of_kin_phone === '254712000111' && sd.filled ? pass('staff details: saved and tidied') : fail('staff details ' + JSON.stringify(sd));
+  await as(emp, det('0700000999'));
+  (await service(`select pay_changed_at is not null f from employees where id = $1`, [eid])).rows[0].f ? pass('staff details: a new pay number is flagged for finance') : fail('pay flag');
+  await denied(emp, `select confirm_staff_pay('${eid}')`, 'staff details: staff cannot clear their own flag', 'Only finance');
+  await denied(bz, `select save_my_staff_details('{}'::jsonb)`, 'staff details: members cannot use it', 'not on the staff list');
+  await as(admin2, `select confirm_staff_pay('${eid}')`);
+  (await service(`select pay_changed_at is null f from employees where id = $1`, [eid])).rows[0].f ? pass('staff details: finance confirms the new pay number') : fail('pay confirm');
+
   // Contract: prepared by admin, signed only by the employee with an SMS code.
   const kid = (await one(admin2, `select prepare_employment_contract('${eid}') r`)).r;
   await denied(admin2, `select send_employment_code('${kid}')`, 'hr: only the employee can sign their contract', 'Only the employee');
