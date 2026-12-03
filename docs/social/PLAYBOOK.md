@@ -16,12 +16,12 @@ Nothing posts twice: the Publisher only posts a file with `status: queued`, and 
 
 | Channel | How | Status |
 | --- | --- | --- |
-| Facebook Page | Activepieces `@activepieces/piece-facebook-pages`, action `create_page_photo_post` (card + caption) | Needs connecting |
-| Instagram | Activepieces `@activepieces/piece-instagram-business`, action `upload_photo` (card + caption) | Needs connecting |
+| Facebook Page "Pesara" (id 1414798461725317) | Zapier `FacebookV2CLIAPI`, `facebook_pages_create_page_post` (Activepieces needs a paid plan for this) | Connected 3 Dec 2026 |
+| Instagram @pesara.ke | Zapier `InstagramBusinessCLIAPI`, `publish_media_v2` (needs a live card image) | Waiting for Zapier sign-in |
 | WhatsApp Channel / Status | No posting API. The Publisher sends Sidney the Kiswahili text and card link to paste | Manual |
 | LinkedIn (Pesara page) | Only once a Pesara LinkedIn page exists and is connected. Never the AfronomicsFeed page or Sidney's profile | Not set up |
 
-If a channel isn't connected, the Publisher skips it. If nothing is connected, it sends Sidney the post to paste.
+If a channel is not connected, the Publisher skips it. Every day it also sends Sidney the Kiswahili text to paste into WhatsApp.
 
 ## Who we talk to
 
