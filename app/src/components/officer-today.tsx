@@ -183,6 +183,9 @@ export function OfficerToday({ showOfficer = false }: { showOfficer?: boolean })
                         KSh {shillings(v.amount_minor)}{v.late ? ` · ${t('{n} days late', { n: v.days_late })}` : ''}{showOfficer && v.officer_name ? ` · ${v.officer_name}` : ''}{here && at(v) ? ` · ${km(here, at(v)!).toFixed(1)} km` : ''}
                       </Text>
                     </View>
+                  </View>
+                  {/* Buttons get their own row, so the name and amount keep the full width on a small phone. */}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 50, flexWrap: 'wrap' }}>
                     <IconButton icon="call-outline" label={t('Call {name}', { name })} onPress={() => Linking.openURL(`tel:+${v.member_phone}`)} />
                     {!showOfficer && <IconButton icon="cash-outline" label={t('Hand in a repayment from {name}', { name })} onPress={() => router.push('/officer/collect')} />}
                     <DarkButton label={t('Promise')} ghost onPress={() => setPromising(promising === v.request_id ? null : v.request_id)} />
