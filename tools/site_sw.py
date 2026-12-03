@@ -1,3 +1,5 @@
+import sys
+sys.exit("RETIRED (3 Dec 2026): web/*.html is now edited directly and is newer than this generator. Running it would undo the products page, photos, calculator and design. Edit web/ instead.")  # RETIRED
 """Kiswahili pages for pesara.ke (built into web/sw/ by tools/site.py).
 
 Plain, everyday Kenyan Kiswahili. Pages not translated here link to their English version.

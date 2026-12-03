@@ -1,3 +1,5 @@
+import sys
+sys.exit("RETIRED (3 Dec 2026): web/*.html is now edited directly and is newer than this generator. Running it would undo the products page, photos, calculator and design. Edit web/ instead.")  # RETIRED
 """Builds the static pesara.ke site into web/: shared header and footer, one HTML file per page.
 
 Run: python3 tools/site.py
