@@ -76,7 +76,24 @@ export function ContractGuide({ kind }: { kind: Contract['kind'] }) {
   );
 }
 
-export function ContractPaper({ body }: { body: string }) {
+/** The short version at the top of an agreement: the Kiswahili summary the agreement itself ends with. */
+export function ContractSummary({ body }: { body: string }) {
+  const i = body.indexOf('KWA UFUPI');
+  if (i < 0) return null;
+  const text = body.slice(i).split('\n').slice(1).join(' ').trim();
+  if (!text) return null;
+  return (
+    <Card style={{ backgroundColor: colors.yellowSoft }}>
+      <Text style={s.rowTitle}>Kwa ufupi</Text>
+      <Text style={{ color: colors.ink, fontSize: 17, lineHeight: 25 }}>{text}</Text>
+    </Card>
+  );
+}
+
+export function ContractPaper({ body, collapsible }: { body: string; collapsible?: boolean }) {
+  const { t } = useLang();
+  const [open, setOpen] = useState(!collapsible);
+  if (!open) return <Button label={t('Read the full agreement')} variant="ghost" icon="document-text-outline" onPress={() => setOpen(true)} />;
   return (
     <View style={s.paper}>
       {body.split('\n').map((line, i) => {
@@ -203,10 +220,10 @@ export function ContractsCard({ requestId, staff }: { requestId: string; staff?:
           </Pressable>
         ))}
         {own && own.status !== 'signed' && (
-          <Button label={staff ? t('Open the agreement on the member’s phone') : t('Read and sign')} icon="create-outline"
+          <Button label={staff ? t('Sign now with the client') : t('Read and sign')} icon="create-outline" variant={staff ? 'accent' : undefined}
             onPress={() => router.push({ pathname: '/contract/[id]', params: { id: own.id } })} />
         )}
-        {staff && own && own.status !== 'signed' && <Body muted>{t('The wholesaler can’t be paid until the member signs.')}</Body>}
+        {staff && own && own.status !== 'signed' && <Body muted>{t('Do it on your phone, with the client next to you. They get a code by SMS, tell you the code, and you type it with their name. The wholesaler can’t be paid until they sign.')}</Body>}
       </Card>
     </>
   );

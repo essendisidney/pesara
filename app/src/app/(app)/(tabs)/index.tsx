@@ -73,6 +73,9 @@ export default function Home() {
   const open = requests.filter(isOpen);
   const productName = (code: string) => t(products.find((p) => p.code === code)?.name ?? 'Financing');
   const first = profile?.full_name?.split(' ')[0];
+  // Staff only see their own member money when they actually have some: no empty "Get stock" blocks on a work phone.
+  const ownMoney = open.length > 0 || (instalments as unknown[]).length > 0 || starter?.status === 'due' || maint.length > 0 || savings > 0;
+  const showMember = !staff || ownMoney;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.paper }} edges={['top']}>
@@ -115,16 +118,13 @@ export default function Home() {
 
         {staff && (
           <View style={styles.workGrid}>
-            <WorkTile icon="person-add" label={t('Register')} onPress={() => router.push('/officer/quick')} />
-            <WorkTile icon="cart" label={t('Express')} onPress={() => router.push('/officer/express')} />
-            <WorkTile icon="calculator" label={t('Calculator')} onPress={() => router.push('/calculator')} />
+            <WorkTile icon="repeat" label={t('Repeat order')} onPress={() => router.push('/officer/express')} />
             <WorkTile icon="calendar" label={t('Due & late')} onPress={() => router.push('/officer/repayments')} />
-            <WorkTile icon="people-circle" label={t('Groups')} onPress={() => router.push('/officer/groups')} />
-            <WorkTile icon="people" label={t('My people')} onPress={() => router.push('/officer')} />
+            <WorkTile icon="grid" label={t('More')} onPress={() => router.push('/officer')} />
           </View>
         )}
 
-        {(active || staff) && (
+        {active && showMember && (
           <Pressable onPress={() => router.push('/pay')} accessibilityRole="button" style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: 16, padding: 14 }, pressed && { opacity: 0.9 }]}>
             <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="cash-outline" size={22} color={colors.yellow} />
@@ -185,15 +185,13 @@ export default function Home() {
           </Card>
         )}
 
-        {active && (
+        {active && showMember && (
           <>
             <MemberHome summary={summary} requests={requests} instalments={instalments as never} savingsMinor={savings} today={todayIso()} />
 
-            <Heading action={open.length ? t('See all') : undefined} onAction={() => router.push('/finance')}>{t('My orders')}</Heading>
-            <Card>
-              {open.length === 0 ? (
-                <ListItem icon="sparkles-outline" tone="yellow" title={t('Nothing open right now')} subtitle={t('Tap Get stock to start an order')} onPress={() => router.push('/finance')} />
-              ) : (
+            {open.length > 0 && <Heading action={t('See all')} onAction={() => router.push('/finance')}>{t('My orders')}</Heading>}
+            {open.length > 0 && <Card>
+              {(
                 open.slice(0, 3).map((r) => (
                   <ListItem
                     key={r.id}
@@ -208,7 +206,7 @@ export default function Home() {
                   />
                 ))
               )}
-            </Card>
+            </Card>}
 
             {open.some((r) => r.status === 'offered') && (
               <Card style={{ backgroundColor: colors.yellowSoft }}>
@@ -221,7 +219,7 @@ export default function Home() {
                 />
               </Card>
             )}
-            <SafetyCard />
+            {!staff && <SafetyCard />}
           </>
         )}
       </PullScrollView>

@@ -23,16 +23,24 @@ import { colors } from '@/theme';
 type Counts = { orders: number; members: number; claims: number; remits: number; withdrawals: number };
 type Dest = 'stock' | 'members' | 'payments' | 'investors' | 'staff';
 
+// Today is only what needs a decision now. The numbers and reports live on the Performance tab.
 export function FinanceHome({ counts, onOpen }: { counts: Counts; onOpen: (t: Dest) => void }) {
   return (
     <>
       <FinanceToday counts={counts} onOpen={onOpen} />
-      <ScorecardPanel />
-      <BankMatch />
       <NewClients finance />
+      <BankMatch />
+    </>
+  );
+}
+
+export function FinanceInsights({ onOpen }: { onOpen: (t: Dest) => void }) {
+  return (
+    <>
+      <ScorecardPanel />
+      <RepaymentsBoard />
       <KycGaps showOfficer />
       <DayReportPanel />
-      <RepaymentsBoard />
       <Reports onOpen={onOpen} />
     </>
   );

@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 
-import { ContractGuide, ContractPaper, ContractSign, type Contract } from '@/components/contract-view';
+import { ContractGuide, ContractPaper, ContractSummary, ContractSign, type Contract } from '@/components/contract-view';
 import { Body, Loading, ScrollScreen } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 import { useT } from '@/lib/i18n';
@@ -27,8 +27,9 @@ export default function ContractScreen() {
   if (!c) return <ScrollScreen title={t('Agreement')}><Loading /></ScrollScreen>;
   return (
     <ScrollScreen title={c.kind === 'guarantee' ? t('Guarantee') : t('Stock agreement')}>
+      <ContractSummary body={c.body} />
       <ContractGuide kind={c.kind} />
-      <ContractPaper body={c.body} />
+      <ContractPaper body={c.body} collapsible />
       <ContractSign contract={c}
         send={async () => (await supabase.rpc('send_contract_code', { p_contract: id }))}
         sign={async (name, code) => (await supabase.rpc('sign_contract', { p_contract: id, p_name: name, p_code: code }))}

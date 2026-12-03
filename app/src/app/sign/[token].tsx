@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Linking, ScrollView, Text, View } from 'react-native';
+import { SUPPORT_PHONE_LABEL, supportTel, supportWhatsApp } from '@/lib/support';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ContractGuide, ContractPaper, ContractSign, type Contract } from '@/components/contract-view';
+import { ContractGuide, ContractPaper, ContractSummary, ContractSign, type Contract } from '@/components/contract-view';
 import { Body, Button, Card, Loading, Mark, Segmented } from '@/components/ui';
 import { useLang, type Lang } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
@@ -33,10 +34,17 @@ export default function SignByLink() {
           </View>
         </View>
         <Segmented<Lang> label="" value={lang} onChange={setLang} options={[{ value: 'en', label: 'English' }, { value: 'sw', label: 'Kiswahili' }]} />
-        {error && <Body muted>{error}</Body>}
+        {error && (
+          <Card>
+            <Body>{error}</Body>
+            <Button label={`${t('Call Pesara')} · ${SUPPORT_PHONE_LABEL}`} icon="call-outline" onPress={() => Linking.openURL(supportTel)} />
+            <Button label={t('WhatsApp Pesara')} variant="ghost" icon="logo-whatsapp" onPress={() => Linking.openURL(supportWhatsApp)} />
+          </Card>
+        )}
         {!c && !error && <Loading />}
+        {c && <ContractSummary body={c.body} />}
         {c && <ContractGuide kind={c.kind} />}
-        {c && <ContractPaper body={c.body} />}
+        {c && <ContractPaper body={c.body} collapsible />}
         {c && (
           <ContractSign contract={c}
             send={async () => (await supabase.rpc('send_code_by_token', { p_token: token }))}

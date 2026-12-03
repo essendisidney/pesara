@@ -1,10 +1,10 @@
 // Profile → My work: an employee's contract to sign, payslips and this month's targets.
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { ContractPaper, ContractSign, type Contract } from '@/components/contract-view';
-import { Body, Button, Card, Empty, ErrorText, Field, Heading, Loading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
+import { Body, Button, Card, Empty, ErrorText, Field, Heading, ListItem, Loading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
 import { DownloadButton } from '@/components/download-button';
 import { confirmAction } from '@/lib/confirm';
 import { downloadPayslip } from '@/lib/pdf';
@@ -140,6 +140,10 @@ export default function MyWork() {
         </Card>
       ))}
 
+      <Card>
+        <ListItem icon="document-text-outline" title={t('My staff details')} subtitle={t('ID, KRA, NSSF, SHA, pay and next of kin')} onPress={() => router.push('/staff-details')} />
+        <ListItem icon="book-outline" title={t('Staff guides')} subtitle={t('How we work, as a stamped PDF')} onPress={() => router.push('/guides')} />
+      </Card>
       <Heading>{t('Payslips')}</Heading>
       {slips.length === 0 && <Body muted>{t('Your payslips show here once Pesara approves each month’s pay.')}</Body>}
       {slips.map((s) => (

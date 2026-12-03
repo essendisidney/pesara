@@ -29,6 +29,7 @@ const STATUS: Record<string, { label: string; tone: 'green' | 'yellow' | 'red' }
 export default function OfficerHome() {
   const t = useT();
   const [rows, setRows] = useState<Registration[] | null>(null);
+  const [more, setMore] = useState(false);
 
   const load = useCallback(() => supabase.rpc('my_registrations').then(({ data }) => setRows((data as Registration[]) ?? [])), []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -37,28 +38,28 @@ export default function OfficerHome() {
   const unpaid = rows?.filter((r) => !['paid', 'waived', 'checking'].includes(r.starter_pack)).length ?? 0;
 
   return (
-    <ScrollScreen title={t('Field officer')} onRefresh={load}>
+    <ScrollScreen title={t('Field work')} onRefresh={load}>
       <OutboxBanner />
       <Leaderboard />
-      <Button label={t('New client and order')} variant="accent" icon="person-add-outline" onPress={() => router.push('/officer/new-client')} />
-      <ToolGroup title={t('Sell')} tools={[
-        { label: t('Duka Stock Express'), icon: 'cart-outline', onPress: () => router.push('/officer/express') },
-        { label: t('Asset, boda or school fees'), icon: 'bicycle-outline', onPress: () => router.push('/officer/product-request') },
-        { label: t('Register a member only'), icon: 'person-outline', onPress: () => router.push('/officer/quick') },
-        { label: t('Price calculator'), icon: 'calculator-outline', onPress: () => router.push('/calculator') },
-      ]} />
-      <ToolGroup title={t('Money and paperwork')} tools={[
+      <Button label={t('New client')} variant="accent" icon="person-add-outline" onPress={() => router.push('/officer/new-client')} />
+      <ToolGroup title={t('Every day')} tools={[
+        { label: t('Repeat order'), icon: 'repeat-outline', onPress: () => router.push('/officer/express') },
+        { label: t('Due & late'), icon: 'calendar-outline', onPress: () => router.push('/officer/repayments') },
+        { label: t('To sign and receipts'), icon: 'create-outline', onPress: () => router.push('/officer/paperwork') },
         { label: t('Send collections to Pesara'), icon: 'cash-outline', onPress: () => router.push('/officer/collect') },
-        { label: t('Repayments: due and late'), icon: 'calendar-outline', onPress: () => router.push('/officer/repayments') },
-        { label: t('Paperwork: agreements and receipts'), icon: 'document-text-outline', onPress: () => router.push('/officer/paperwork') },
-        { label: t('Groups and chamas'), icon: 'people-outline', onPress: () => router.push('/officer/groups') },
       ]} />
-      <ToolGroup title={t('Help and checks')} tools={[
-        { label: t('Wholesalers and prices'), icon: 'storefront-outline', onPress: () => router.push('/officer/market') },
-        { label: t('Fee guide'), icon: 'book-outline', onPress: () => router.push('/officer/fees') },
-        { label: t('Check a member record'), icon: 'checkmark-circle-outline', onPress: () => router.push('/officer/check-record') },
-        { label: t('Log a complaint'), icon: 'chatbubble-ellipses-outline', onPress: () => router.push('/officer/complaints') },
-      ]} />
+      {!more ? <Button label={t('More tools')} variant="ghost" icon="chevron-down" onPress={() => setMore(true)} /> : (
+        <ToolGroup title={t('More tools')} tools={[
+          { label: t('Asset, boda or school fees'), icon: 'bicycle-outline', onPress: () => router.push('/officer/product-request') },
+          { label: t('Register a member only'), icon: 'person-outline', onPress: () => router.push('/officer/quick') },
+          { label: t('Price calculator'), icon: 'calculator-outline', onPress: () => router.push('/calculator') },
+          { label: t('Groups and chamas'), icon: 'people-outline', onPress: () => router.push('/officer/groups') },
+          { label: t('Wholesalers and prices'), icon: 'storefront-outline', onPress: () => router.push('/officer/market') },
+          { label: t('Fee guide'), icon: 'book-outline', onPress: () => router.push('/officer/fees') },
+          { label: t('Check a member record'), icon: 'checkmark-circle-outline', onPress: () => router.push('/officer/check-record') },
+          { label: t('Log a complaint'), icon: 'chatbubble-ellipses-outline', onPress: () => router.push('/officer/complaints') },
+        ]} />
+      )}
       <NewClients finance={false} />
       <KycGaps />
       {rows && rows.length > 0 && (

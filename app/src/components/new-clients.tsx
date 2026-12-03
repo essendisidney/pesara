@@ -1,6 +1,6 @@
 // New clients, step by step: approve (finance) → deposit and fee in (paste the M-Pesa message) →
-// pay out (paste the M-Pesa confirmation) → agreement signed (SMS link). Each card shows the next step.
-import { useFocusEffect } from 'expo-router';
+// agreement signed (on the officer's phone or by SMS link) → pay out (paste the M-Pesa confirmation). Each card shows the next step.
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
@@ -24,6 +24,7 @@ type Item = {
 function step(x: Item) {
   if (x.status === 'requested') return { label: 'Waiting for approval', tone: 'warn' as const };
   if (x.status === 'accepted' && x.upfront?.status === 'due') return { label: 'Deposit and fee to record', tone: 'warn' as const };
+  if (x.status === 'accepted' && x.contract && x.contract.status !== 'signed') return { label: 'Waiting for signature', tone: 'warn' as const };
   if (x.status === 'accepted') return { label: 'Ready to pay out', tone: 'good' as const };
   if (x.contract?.status === 'pending') return { label: 'Agreement not signed', tone: 'bad' as const };
   return { label: 'Done', tone: 'good' as const };
@@ -104,7 +105,8 @@ function ClientCard({ x, finance, onChange }: { x: Item; finance: boolean; onCha
   }
 
   const upfrontDue = x.status === 'accepted' && x.upfront?.status === 'due';
-  const readyToPay = x.status === 'accepted' && x.upfront?.status !== 'due';
+  const unsigned = !!x.contract && x.contract.status !== 'signed';
+  const readyToPay = x.status === 'accepted' && x.upfront?.status !== 'due' && !unsigned;
   return (
     <Card>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
@@ -132,7 +134,11 @@ function ClientCard({ x, finance, onChange }: { x: Item; finance: boolean; onCha
       )}
 
       {x.contract?.status === 'pending' && x.status !== 'requested' && (
-        <Button label={x.contract.link_sent ? 'Send the signing link again' : 'Send the signing link'} variant="ghost" icon="create-outline" loading={busy} onPress={sendLink} />
+        <>
+          {x.status === 'accepted' && x.upfront?.status !== 'due' && <Body muted>Pay out only after the client signs.</Body>}
+          <Button label="Sign now with the client" icon="create-outline" onPress={() => router.push({ pathname: '/contract/[id]', params: { id: x.contract!.id } })} />
+          <Button label={x.contract.link_sent ? 'Send the signing link again' : 'Send the signing link'} variant="ghost" icon="chatbubble-ellipses-outline" loading={busy} onPress={sendLink} />
+        </>
       )}
       {msg && <Body>{msg}</Body>}
       {err && <ErrorText>{err}</ErrorText>}

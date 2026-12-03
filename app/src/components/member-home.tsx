@@ -75,9 +75,7 @@ export function MemberHome({ summary, requests, instalments, savingsMinor, today
       </Hero>
 
       <View style={{ flexDirection: 'row' }}>
-        <Tile icon="cart-outline" label={t('Get stock')} onPress={() => router.push('/finance')} />
         <Tile icon="card-outline" label={t('How to pay')} onPress={() => router.push('/pay')} />
-        <Tile icon="document-text-outline" label={t('Statement')} onPress={() => router.push('/activity')} />
         {officer?.phone
           ? <Tile icon="call-outline" label={t('Call {name}', { name: officerName })} onPress={() => Linking.openURL(`tel:+${officer.phone}`)} />
           : <Tile icon="calculator-outline" label={t('Prices')} onPress={() => router.push('/calculator')} />}

@@ -8,7 +8,7 @@ import { AdminDesk } from '@/components/admin-desk';
 import { ComplaintsPanel } from '@/components/complaints';
 import { InvestorsAdmin } from '@/components/investors-admin';
 import { NewClients } from '@/components/new-clients';
-import { FinanceHome } from '@/components/finance-home';
+import { FinanceHome, FinanceInsights } from '@/components/finance-home';
 import { PerformancePanel } from '@/components/performance-panel';
 import { AppProblems } from '@/components/app-problems';
 import { Body, Button, Card, ErrorText, Field, Heading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
@@ -255,6 +255,7 @@ function AdminScreen() {
         <Segmented<More> label="" value={more} onChange={setMore}
           options={[{ value: 'officers', label: 'Officers' }, { value: 'team', label: 'Team' }, { value: 'complaints', label: 'Complaints' }, { value: 'enquiries', label: 'Enquiries' }, { value: 'security', label: 'Security' }]} />
       )}
+      {tab === 'performance' && finance && <FinanceInsights onOpen={(t) => setTab(t)} />}
       {tab === 'performance' && <PerformancePanel />}
       {on('complaints') && <ComplaintsPanel mode="staff" resolve />}
       {on('officers') && (

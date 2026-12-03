@@ -1,6 +1,7 @@
 // Profile: who you are at Pesara, your record at a glance, and every setting in clearly named groups,
 // the way good banking apps lay out an account page. Staff tools sit in their own group.
 import { Ionicons } from '@expo/vector-icons';
+import { SUPPORT_PHONE_LABEL, supportTel, supportWhatsApp } from '@/lib/support';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -10,6 +11,7 @@ import { BRASS, BRASS_SOFT } from '@/components/lux';
 import { AdminMark, H } from '@/components/premium';
 import { ToggleRow } from '@/components/toggle';
 import { Avatar, Card, ListItem, Pill, Title } from '@/components/ui';
+import { Segmented } from '@/components/ui';
 import { useAppearance, type AppearancePref } from '@/lib/appearance';
 import { useAuth } from '@/lib/auth';
 import { confirmAction } from '@/lib/confirm';
@@ -79,7 +81,7 @@ export default function Profile() {
     confirmAction(
       t('Your data at Pesara'),
       t('Pesara keeps your ID, photos and payment records safely, only to serve you and as Kenyan law requires. They are never sold. You can ask for a copy, or ask us to correct anything, by calling 0722 210 711.'),
-      t('Call Pesara'), () => Linking.openURL('tel:+254722210711'), t('Close'),
+      t('Call Pesara'), () => Linking.openURL(supportTel), t('Close'),
     );
   }
 
@@ -161,10 +163,7 @@ export default function Profile() {
         {staffRole && (
           <Group title={t('Work')}>
             {(role === 'admin' || role === 'operations') && <ListItem icon="grid-outline" iconNode={<AdminMark size={40} />} title={role === 'operations' ? 'Operations' : 'Admin'} subtitle={t('Review members and requests')} onPress={() => router.push('/admin')} />}
-            <ListItem icon="person-add-outline" title={t('Field officer')} subtitle={t('Register members and see their status')} onPress={() => router.push('/officer')} />
-            {isStaff && <ListItem icon="briefcase-outline" title={t('My work')} subtitle={t('Contract, payslips and targets')} onPress={() => router.push('/work')} />}
-            {isStaff && <ListItem icon="document-text-outline" title={t('My staff details')} subtitle={t('ID, KRA, NSSF, SHA, pay and next of kin')} onPress={() => router.push('/staff-details')} />}
-            <ListItem icon="book-outline" title={t('Staff guides')} subtitle={t('How we work, as a stamped PDF')} onPress={() => router.push('/guides')} />
+            <ListItem icon="briefcase-outline" title={t('My job')} subtitle={t('Contract, payslips, leave, my details and guides')} onPress={() => router.push(isStaff ? '/work' : '/guides')} />
           </Group>
         )}
 
@@ -186,26 +185,19 @@ export default function Profile() {
               }} />
           )}
           {bioMsg && <Text style={{ color: colors.good, fontWeight: '700', paddingHorizontal: 4 }}>{bioMsg}</Text>}
-          <ListItem icon="lock-closed-outline" title={t('Pesara locks itself')} subtitle={t('Asks for your PIN after 5 minutes away')} />
         </Group>
 
         <Group title={t('Preferences')}>
           <ToggleRow icon="language-outline" title="Kiswahili" subtitle={t('Show the app in Kiswahili')}
             value={lang === 'sw'} onChange={(on) => setLang((on ? 'sw' : 'en') as Lang)} />
-          <ToggleRow icon="time-outline" title={t('Follow the time of day')} subtitle={t('Night look from 7pm to 6am')}
-            value={pref === 'auto'} onChange={(on) => setPref((on ? 'auto' : mode) as AppearancePref)} />
-          <ToggleRow icon="moon-outline" title={t('Night look')} subtitle={pref === 'auto' ? t('Set by the time of day. Now: {mode}.', { mode: mode === 'dark' ? t('Night') : t('Day') }) : t('Dark screens, easier on the eyes at night')}
-            value={mode === 'dark'} disabled={pref === 'auto'} onChange={(on) => setPref((on ? 'dark' : 'light') as AppearancePref)} />
+          <Segmented<AppearancePref> label={t('Look')} value={pref} onChange={setPref}
+            options={[{ value: 'auto' as AppearancePref, label: t('Auto') }, { value: 'light' as AppearancePref, label: t('Day') }, { value: 'dark' as AppearancePref, label: t('Night') }]} />
         </Group>
 
         <Group title={t('Help')}>
-          <ListItem icon="call-outline" title={t('Call Pesara')} subtitle="0722 210 711" onPress={() => Linking.openURL('tel:+254722210711')} />
-          <ListItem icon="logo-whatsapp" title={t('WhatsApp Pesara')} subtitle="0722 210 711" onPress={() => Linking.openURL('https://wa.me/254722210711')} />
+          <ListItem icon="call-outline" title={t('Call Pesara')} subtitle={SUPPORT_PHONE_LABEL} onPress={() => Linking.openURL(supportTel)} />
+          <ListItem icon="logo-whatsapp" title={t('WhatsApp Pesara')} subtitle={SUPPORT_PHONE_LABEL} onPress={() => Linking.openURL(supportWhatsApp)} />
           {member && <ListItem icon="help-buoy-outline" title={t('Report a problem')} subtitle={t('Payments, your officer, orders or fees')} onPress={() => router.push('/help')} />}
-          <ListItem icon="globe-outline" title="pesara.ke" onPress={() => Linking.openURL('https://pesara.ke')} />
-        </Group>
-
-        <Group title={t('Privacy')}>
           <ListItem icon="document-lock-outline" title={t('Your data at Pesara')} subtitle={t('What we keep and how to get a copy')} onPress={aboutData} />
         </Group>
 
