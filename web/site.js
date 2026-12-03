@@ -3,6 +3,9 @@
 const SUPABASE_URL = 'https://xuykevtljyotigeyefok.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_cYxPPj6RxNKj09nUwsiChA_p573QO1T';
 
+const SW_PAGE = document.documentElement.lang === 'sw';
+const L = (en, sw) => (SW_PAGE ? sw : en);
+
 document.querySelectorAll('.yr').forEach((el) => { el.textContent = new Date().getFullYear(); });
 
 const menuBtn = document.querySelector('.menu-btn');
@@ -24,22 +27,22 @@ if (enquiry) {
       full_name: v('fullname'), organisation: v('organisation') || null, email: v('email'),
       phone: v('phone') || null, country: v('country') || null, kind: enquiry.elements.kind.value, message: v('message'),
     };
-    if (body.full_name.length < 2) { msg.textContent = 'Please enter your name.'; return; }
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(body.email)) { msg.textContent = 'Please enter a valid email address.'; return; }
-    if (body.message.length < 5) { msg.textContent = 'Please write a short message.'; return; }
+    if (body.full_name.length < 2) { msg.textContent = L('Please enter your name.', 'Tafadhali andika jina lako.'); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(body.email)) { msg.textContent = L('Please enter a valid email address.', 'Andika barua pepe sahihi.'); return; }
+    if (body.message.length < 5) { msg.textContent = L('Please write a short message.', 'Andika ujumbe mfupi.'); return; }
     const button = enquiry.querySelector('button');
     button.disabled = true;
-    msg.textContent = 'Sending…';
+    msg.textContent = L('Sending…', 'Inatuma…');
     try {
       const res = await fetch(SUPABASE_URL + '/rest/v1/enquiries', {
         method: 'POST',
         headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
         body: JSON.stringify(body),
       });
-      if (res.ok) { msg.textContent = 'Thank you. We will reply by email.'; enquiry.reset(); }
-      else { msg.textContent = 'Something went wrong. Please try again.'; }
+      if (res.ok) { msg.textContent = L('Thank you. We will reply by email.', 'Asante. Tutajibu kwa barua pepe.'); enquiry.reset(); }
+      else { msg.textContent = L('Something went wrong. Please try again.', 'Kuna tatizo. Jaribu tena.'); }
     } catch {
-      msg.textContent = 'No connection. Please try again.';
+      msg.textContent = L('No connection. Please try again.', 'Hakuna mtandao. Jaribu tena.');
     }
     button.disabled = false;
   });
@@ -59,14 +62,14 @@ if (zk) {
     const net = Math.max(0, assets - val('debts'));
     const basis = zk.elements.basis.value;
     const price = val('price');
-    if (!price) { out.textContent = '—'; why.textContent = 'Enter today\'s price per gram to work out the nisab.'; return; }
+    if (!price) { out.textContent = '—'; why.textContent = L('Enter today\'s price per gram to work out the nisab.', 'Andika bei ya leo kwa gramu ili kuhesabu nisab.'); return; }
     const nisab = price * (basis === 'gold' ? 85 : 595);
     if (net < nisab) {
       out.textContent = fmt(0);
-      why.textContent = `Your zakatable wealth of ${fmt(net)} is below the nisab of ${fmt(nisab)}, so no Zakat is due.`;
+      why.textContent = L(`Your zakatable wealth of ${fmt(net)} is below the nisab of ${fmt(nisab)}, so no Zakat is due.`, `Mali yako ya zakat ${fmt(net)} iko chini ya nisab ya ${fmt(nisab)}, kwa hiyo hakuna Zakat inayodaiwa.`);
     } else {
       out.textContent = fmt(net * 0.025);
-      why.textContent = `2.5% of ${fmt(net)}. The nisab is ${fmt(nisab)} (${basis === 'gold' ? '85 g of gold' : '595 g of silver'}).`;
+      why.textContent = L(`2.5% of ${fmt(net)}. The nisab is ${fmt(nisab)} (${basis === 'gold' ? '85 g of gold' : '595 g of silver'}).`, `2.5% ya ${fmt(net)}. Nisab ni ${fmt(nisab)} (${basis === 'gold' ? 'gramu 85 za dhahabu' : 'gramu 595 za fedha'}).`);
     }
   };
   zk.addEventListener('input', calc);
