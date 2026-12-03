@@ -292,3 +292,60 @@ footer .base a { display: inline; margin: 0; }
   .stamp { width: 84px; height: 84px; top: -30px; right: -6px; font-size: 9px; }
   .stamp em { font-size: 15px; }
 }
+
+/* ---------------------------------------------------------------- Premium layer
+   Private-bank restraint: a deep emerald hero with a banknote guilloche behind the passbook, lighter display type,
+   brass hairlines, framed photographs, squarer corners, more air. */
+:root { --ivory: #F3F1EA; --gold-line: rgba(201,169,110,.45); }
+h1, h2 { font-weight: 300; }
+h1 { letter-spacing: -.03em; }
+section { padding: 120px 0; }
+.btn { border-radius: 3px; padding: 15px 26px; letter-spacing: .015em; }
+header .btn { border-radius: 3px; }
+.grid2 > .card, .photo, .quote { border-radius: 4px; }
+
+/* Hero: night-green, ivory type, the passbook as the one bright object. */
+.hero { position: relative; overflow: hidden; background: radial-gradient(120% 90% at 85% 40%, #0E4740 0%, var(--deep) 55%, #051F1C 100%); color: var(--ivory); padding: 112px 0 128px; border-bottom: 1px solid var(--gold-line); }
+.hero::before { content: ""; position: absolute; width: 760px; height: 760px; right: -120px; top: 50%; transform: translateY(-50%);
+  background: url(/img/guilloche.svg) center / contain no-repeat; opacity: .38; pointer-events: none; }
+.hero .wrap { position: relative; }
+.hero h1 { color: var(--ivory); }
+.hero .lead { color: #B9C8C1; }
+.hero .eyebrow { color: #D2B27C; }
+.hero .eyebrow::before { background: #D2B27C; }
+.hero .trust { color: #B9C8C1; }
+.hero .trust span::before { background: #D2B27C; }
+.hero .btn { background: var(--saffron); color: #0F1F1B; border-color: var(--saffron); }
+.hero .btn:hover { background: #FFC457; border-color: #FFC457; }
+.hero .btn.ghost { background: transparent; color: var(--ivory); border-color: rgba(243,241,234,.35); }
+.hero .btn.ghost:hover { border-color: var(--ivory); }
+.hero .stamp { top: -70px; right: -52px; }
+.hero .passbook { color: var(--ink); box-shadow: 0 1px 0 rgba(255,255,255,.04), 0 50px 100px -30px rgba(0,0,0,.65), 0 0 0 1px rgba(201,169,110,.25); }
+
+/* Stats: big light numerals between brass hairlines. */
+.band { border-bottom: 1px solid var(--rule); }
+.stats b { font-family: var(--serif); font-weight: 300; }
+
+/* Photographs sit in a fine mat, like prints. */
+.photo { padding: 6px; background: var(--paper); border: 1px solid var(--rule); box-shadow: 0 24px 48px -32px rgba(7,43,39,.35); filter: saturate(.92) contrast(1.03); }
+.pcard .photo { margin-bottom: 20px; }
+.card-photo { padding: 0; border: 0; box-shadow: none; border-bottom: 1px solid var(--rule); }
+
+/* Cards: hairline brass top edge instead of shadows. */
+.grid2 > .card { border-top: 2px solid var(--brass); }
+.light .grid2 > .card { border-color: transparent; border-top-color: var(--brass); }
+.grid2 > .card:has(.card-photo) { border-top-width: 1px; }
+
+/* Dark bands share the hero's depth. */
+.dark { background: radial-gradient(120% 120% at 10% 0%, #0E4740 0%, var(--deep) 60%, #051F1C 100%); }
+.cta-band { border-top: 1px solid var(--gold-line); }
+
+@media (max-width: 960px) {
+  section { padding: 84px 0; }
+  .hero { padding: 72px 0 88px; }
+  .hero::before { width: 560px; height: 560px; right: -220px; top: auto; bottom: -120px; transform: none; opacity: .35; }
+}
+@media (max-width: 540px) {
+  section { padding: 64px 0; }
+  .photo { padding: 4px; }
+}
