@@ -725,7 +725,7 @@
   "Paid off: {amount}. You can order again.": "Imelipwa yote: {amount}. Unaweza kuagiza tena.",
   "Paid on orders, not yet listed": "Wamelipwa kwa oda, bado hawajaorodheshwa",
   "Paid on time": "Walilipa kwa wakati",
-  "Paid out": "Imelipwa",
+  "Paid out": "Zilizolipwa",
   "Paid out this month": "Zilizolipwa mwezi huu",
   "Paid out, confirm delivery": "Imelipwa, thibitisha umepokea",
   "Paid so far": "Zilizolipwa hadi sasa",
@@ -1448,7 +1448,9 @@
   "Collections confirmed": "Makusanyo yaliyothibitishwa",
   "Growth this month": "Ukuaji mwezi huu",
   "Field officers": "Maafisa wa nyanjani",
-  "Field officers this month": "Maafisa wa nyanjani mwezi huu",
   "Officer": "Afisa",
-  "Collected": "Yaliyokusanywa"
+  "Collected": "Yaliyokusanywa",
+  "Since we started": "Tangu tuanze",
+  "Repaid": "Zilizorejeshwa",
+  "Field officers since we started": "Maafisa wa nyanjani tangu tuanze"
 }
