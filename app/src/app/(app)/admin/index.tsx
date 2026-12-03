@@ -243,6 +243,7 @@ function AdminScreen() {
         tabs={adminTabs}
       />}
       {tab === 'overview' && <QuickAction label="New client and order" icon="person-add-outline" onPress={() => router.push('/officer/new-client')} />}
+      {tab === 'overview' && finance && <QuickAction label="The books: KCB statement, corrections, month end" icon="book-outline" onPress={() => router.push('/admin/books')} />}
       {tab === 'overview' && finance && (
         <FinanceHome onOpen={(t) => setTab(t)}
           counts={{ orders: orders.filter((o) => o.status === 'requested' && !(o as { eligibility?: { source?: string } }).eligibility?.source).length,
