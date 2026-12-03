@@ -293,6 +293,13 @@ footer .base a { display: inline; margin: 0; }
   .stamp em { font-size: 15px; }
 }
 
+/* Social links in the footer */
+.follow { display: flex; align-items: center; gap: 10px; margin-top: 18px; }
+.follow span { font-size: 13px; color: #9DB0A8; margin-right: 4px; }
+.follow a { width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid var(--rule-dark); border-radius: 50%; color: #E8EFEC; transition: border-color .15s, color .15s; }
+.follow a:hover { border-color: #D2B27C; color: #D2B27C; }
+.follow svg { width: 18px; height: 18px; fill: currentColor; }
+
 /* ---------------------------------------------------------------- Premium layer
    Private-bank restraint: a deep emerald hero with a banknote guilloche behind the passbook, lighter display type,
    brass hairlines, framed photographs, squarer corners, more air. */
