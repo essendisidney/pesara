@@ -492,6 +492,7 @@ export const SW: Record<string, string> = {
   "ID verified": "Kitambulisho kimethibitishwa",
   "ID, KRA, NSSF, SHA, pay and next of kin": "Kitambulisho, KRA, NSSF, SHA, malipo na ndugu wa karibu",
   "In 3 days": "Baada ya siku 3",
+  "In KCB now": "Kilichopo KCB sasa",
   "In a week": "Baada ya wiki",
   "In progress": "Inaendelea",
   "Income this month": "Mapato mwezi huu",
