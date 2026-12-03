@@ -27,7 +27,7 @@ If a channel is not connected, the Publisher skips it. Every day it also sends S
 
 Duka owners, market traders, boda and tuk-tuk riders, chama members. Mostly Kenyan, many Muslim, many on the coast. Busy people on cheap phones.
 
-## Voice
+## Voice (agents may change this)
 
 - Plain, short lines. Talk like a field officer, not a bank.
 - Every post in **English and Kiswahili**. Kiswahili is the main one for WhatsApp.
@@ -40,7 +40,7 @@ Duka owners, market traders, boda and tuk-tuk riders, chama members. Mostly Keny
 EN: `Joining is by invitation through a Pesara field officer. WhatsApp 0757 241 992 · pesara.ke`
 SW: `Kujiunga ni kwa mwaliko kupitia afisa wa Pesara. WhatsApp 0757 241 992 · pesara.ke`
 
-## Hard rules (the check script enforces the word list)
+## Hard rules (LOCKED: agents may add or tighten, never remove or loosen. The check script enforces the word list)
 
 1. Pesara finances **goods** (stock, assets). Never say loan, cash, mkopo, "get money", "instant money", disbursement. Qard Hasan is "interest-free support", not a loan offer.
 2. Never talk about Pesara **holding savings**, deposits, returns, interest earned, or investing with Pesara. Savings stay with the chama.
@@ -51,7 +51,7 @@ SW: `Kujiunga ni kwa mwaliko kupitia afisa wa Pesara. WhatsApp 0757 241 992 · p
 7. Respectful on faith. No fatwa claims. We "follow AAOIFI standards"; we do not claim certificates we don't have.
 8. No posts about Pesara's staff, money, investors or internal matters.
 
-## Weekly rhythm
+## Weekly rhythm (agents may change this)
 
 | Day | Theme |
 | --- | --- |
@@ -86,3 +86,14 @@ link: https://pesara.ke/how-it-works.html
 
 Card image: `web/social/YYYY-MM-DD.jpg`, live at `https://pesara.ke/social/YYYY-MM-DD.jpg`, made by `python3 tools/social_card.py docs/social/queue/YYYY-MM-DD.md`.
 Check: `python3 tools/social_check.py docs/social/queue/*.md` must pass before anything is queued or posted.
+
+## How this playbook changes itself
+
+Every Friday, before writing, the Writer reviews the last 4 weeks: reach, reactions, comments and shares per post (Facebook and Instagram), plus any comments people left. It then edits this file:
+- Voice, weekly rhythm, themes and post length: change what the numbers support. Keep what works, drop what doesn't, try one new idea a week.
+- Hard rules and the call to action: only add or tighten. Loosening needs Sidney.
+- Every change gets one dated line in the Learning log below, with the reason.
+
+## Learning log
+
+- 2026-12-03: playbook started. No posts yet, so no data.
