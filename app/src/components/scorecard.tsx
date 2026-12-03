@@ -23,7 +23,7 @@ export type Scorecard = {
   portfolio: { gross_minor: N; cost_out_minor: N; active_orders: N; active_members: N; avg_order_minor: N | null; funded_all: N; funded_all_minor: N };
   quality: { par1_minor: N; par7_minor: N; par30_minor: N; overdue_minor: N; written_off_12m_minor: N };
   collections: { due_30d_minor: N; paid_30d_minor: N; instalments_30d: N; on_time_30d: N };
-  growth: { members: N; new_mtd: N; funded_mtd: N; funded_mtd_minor: N; funded_members: N; repeat_members: N; pipeline: N; pipeline_minor: N };
+  growth: { members: N; new_mtd: N; funded_mtd: N; funded_mtd_minor: N; funded_members: N; repeat_members: N; finished_members?: N; pipeline: N; pipeline_minor: N };
   productivity: { officers: N; top5_minor: N };
   controls: { unsigned: N; no_receipt: N; kyc_incomplete: N; to_confirm: N };
   money: null | { income_mtd_minor: N; costs_mtd_minor: N; staff_mtd_minor: N; markup_30d_minor: N; cash_minor: N; owed_to_staff_minor: N };
@@ -44,7 +44,8 @@ export function buildSections(s: Scorecard): { title: string; note?: string; kpi
   const par30 = ratio(q.par30_minor, p.gross_minor), par7 = ratio(q.par7_minor, p.gross_minor), par1 = ratio(q.par1_minor, p.gross_minor);
   const wo = ratio(q.written_off_12m_minor, p.gross_minor + q.written_off_12m_minor);
   const coll = ratio(c.paid_30d_minor, c.due_30d_minor), ontime = ratio(c.on_time_30d, c.instalments_30d);
-  const repeat = ratio(g.repeat_members, g.funded_members), top5 = ratio(s.productivity.top5_minor, p.gross_minor);
+  const finished = g.finished_members ?? 0;
+  const repeat = finished > 0 ? ratio(g.repeat_members, finished) : null, top5 = ratio(s.productivity.top5_minor, p.gross_minor);
   const perOfficer = s.productivity.officers > 0 ? p.active_members / s.productivity.officers : null;
   const sections: { title: string; note?: string; kpis: Kpi[] }[] = [
     { title: 'Portfolio', kpis: [
@@ -66,7 +67,7 @@ export function buildSections(s: Scorecard): { title: string; note?: string; kpi
     { title: 'Growth', kpis: [
       { label: 'Members', value: String(g.members), bench: `${g.new_mtd} new this month` },
       { label: 'Funded this month', value: formatKsh(g.funded_mtd_minor), bench: `${g.funded_mtd} order${g.funded_mtd === 1 ? '' : 's'}` },
-      { label: 'Came back for a 2nd order', value: pct(repeat), bench: `${g.repeat_members} of ${g.funded_members} · target 40%+`, light: g.funded_members >= 10 ? highIsGood(repeat, 40, 25) : 'none' },
+      { label: 'Came back for a 2nd order', value: finished > 0 ? pct(repeat) : 'No data yet', bench: finished > 0 ? `${g.repeat_members} of ${finished} who finished an order · target 40%+` : 'Shows once a member finishes paying a first order', light: finished >= 10 ? highIsGood(repeat, 40, 25) : 'none' },
       { label: 'In the pipeline', value: formatKsh(g.pipeline_minor), bench: `${g.pipeline} order${g.pipeline === 1 ? '' : 's'} not yet paid out` },
     ] },
   ];

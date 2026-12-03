@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 
@@ -10,6 +10,7 @@ import { InvestorsAdmin } from '@/components/investors-admin';
 import { NewClients } from '@/components/new-clients';
 import { FinanceHome } from '@/components/finance-home';
 import { PerformancePanel } from '@/components/performance-panel';
+import { AppProblems } from '@/components/app-problems';
 import { Body, Button, Card, ErrorText, Field, Heading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { formatDate, formatKsh } from '@/lib/money';
@@ -37,7 +38,14 @@ const STOCK_QUEUE: StockStatus[] = ['requested', 'offered', 'accepted', 'supplie
 // Sends any queued SMS receipts. Fire and forget: the queue retries on the next call.
 const flushSms = () => { supabase.functions.invoke('sms-outbox').catch(() => undefined); };
 
+// Only admins and operations open this screen; anyone else (for example from the home-screen shortcut) goes home.
 export default function Admin() {
+  const { profile } = useAuth();
+  if (profile && profile.role !== 'admin' && profile.role !== 'operations') return <Redirect href="/" />;
+  return <AdminScreen />;
+}
+
+function AdminScreen() {
   const { profile, session } = useAuth();
   const me = session?.user.id;
   const [dualMin, setDualMin] = useState(1000000);
@@ -238,6 +246,7 @@ export default function Admin() {
             members: members.length, claims: claims.length, remits: remits.length, withdrawals: withdrawals.length }} />
       )}
       {tab === 'overview' && !finance && <ScorecardPanel />}
+      {tab === 'overview' && <AppProblems />}
       {((tab === 'overview' && !finance) || tab === 'performance') && <DownloadReport />}
       {tab === 'overview' && !finance && <NewClients finance={false} />}
       {((tab === 'overview' && !finance) || (finance && tab === 'more' && more === 'team')) && <TeamPanel />}

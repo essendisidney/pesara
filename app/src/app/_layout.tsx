@@ -2,7 +2,7 @@ import { BricolageGrotesque_600SemiBold } from '@expo-google-fonts/bricolage-gro
 import { BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesque/700Bold';
 import { Newsreader_500Medium } from '@expo-google-fonts/newsreader/500Medium';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
@@ -15,9 +15,11 @@ import { AppearanceProvider, useAppearance } from '@/lib/appearance';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { LanguageProvider } from '@/lib/i18n';
 import { LockProvider, useLock } from '@/lib/lock';
+import { installErrorReporting, reportError } from '@/lib/error-report';
 import { resetAppCache } from '@/lib/reset-app';
 
 SplashScreen.preventAutoHideAsync();
+installErrorReporting();
 
 function RootNavigator() {
   const { ready, session } = useAuth();
@@ -35,7 +37,11 @@ function RootNavigator() {
   const [stuck, setStuck] = useState(false);
   useEffect(() => {
     if (loaded) return;
-    const id = setTimeout(() => setStuck(true), 10000);
+    const id = setTimeout(() => {
+      setStuck(true);
+      const waiting = [!ready && 'sign-in', !lock.ready && 'lock', !(fontsLoaded || fontError) && 'fonts'].filter(Boolean).join(', ');
+      reportError('hang', `Opening took over 10s, waiting on: ${waiting || 'unknown'}`);
+    }, 10000);
     return () => clearTimeout(id);
   }, [loaded]);
 
@@ -122,6 +128,27 @@ function Launch({ stuck = false }: { stuck?: boolean }) {
 function ThemedStatusBar() {
   const { mode } = useAppearance();
   return <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />;
+}
+
+// If a screen crashes, show a calm way back instead of a blank page, and tell staff where it happened.
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  const sent = useRef(false);
+  useEffect(() => { if (!sent.current) { sent.current = true; reportError('crash', error); } }, [error]);
+  return (
+    <View style={{ flex: 1, backgroundColor: '#0C3D38', alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 32 }}>
+      <Mark size={64} />
+      <Text style={{ color: '#E6EFEB', fontSize: 17, fontWeight: '600', textAlign: 'center' }}>Something went wrong on this screen</Text>
+      <Text style={{ color: '#E6EFEB', fontSize: 14, textAlign: 'center', opacity: 0.8 }}>Your money and records are safe. Pesara has been told about this.</Text>
+      <Pressable accessibilityRole="button" onPress={() => retry()} style={{ backgroundColor: '#FFB530', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 28, marginTop: 8 }}>
+        <Text style={{ color: '#0C3D38', fontWeight: '700', fontSize: 15 }}>Try again</Text>
+      </Pressable>
+      {Platform.OS === 'web' && (
+        <Pressable accessibilityRole="button" onPress={() => window.location.assign('/')} style={{ paddingVertical: 8 }}>
+          <Text style={{ color: '#D2B27C', fontSize: 13, textDecorationLine: 'underline' }}>Go to the home screen</Text>
+        </Pressable>
+      )}
+    </View>
+  );
 }
 
 export default function RootLayout() {

@@ -1404,5 +1404,27 @@ tb.d === tb.c ? pass('books still balance') : fail('trial balance ' + JSON.strin
   await denied(irene, `select admin_scorecard()`, 'officers cannot see the scorecard', 'Admins and operations only');
 }
 
+// Repeat-order metric counts only members who finished a first order.
+{
+  const g = (await one(admin, `select admin_scorecard() v`)).v.growth;
+  const fin = (await service(`select count(distinct member_id)::int n from stock_requests where completed_at is not null`)).rows[0].n;
+  g.finished_members === fin && g.repeat_members <= Math.max(g.funded_members, 0) ? pass('scorecard: repeat orders measured against finished members') : fail('finished ' + JSON.stringify(g));
+}
+
+// Problem reports from phones: anyone can report, only staff can read, the same problem is kept once.
+{
+  await as(wanjiku, `select report_client_error('crash', 'Cannot read x of undefined on 0712345678', 'at Foo', '/finance', 'Android 13', 'web')`);
+  await as(wanjiku, `select report_client_error('crash', 'Cannot read x of undefined on 0712345678', 'at Foo', '/finance', 'Android 13', 'web')`);
+  await as(null, `select report_client_error('hang', 'App code did not start within 15s', null, '/', 'Android 12', 'boot')`);
+  await as(wanjiku, `select report_client_error('nonsense', 'x')`);
+  const rows = (await one(admin, `select count(*)::int n, count(*) filter (where member_name is null)::int anon from admin_client_errors(7)`));
+  rows.n === 2 && rows.anon === 1 ? pass('error reports: signed-in and signed-out phones report; repeats and bad kinds dropped') : fail('reports ' + JSON.stringify(rows));
+  (await as(wanjiku, `select count(*)::int n from client_errors`)).rows[0].n === 0 ? pass('error reports: members cannot read reports') : fail('member read reports');
+  await denied(wanjiku, `select * from admin_client_errors(7)`, 'error reports: members cannot list them', 'Admins and operations only');
+  await denied(null, `insert into client_errors(kind, message) values ('crash','x')`, 'error reports: no direct writes without the function');
+  for (let i = 0; i < 35; i++) await as(otieno, `select report_client_error('error', 'problem ${i}')`);
+  (await service(`select count(*)::int n from client_errors where profile_id='${otieno}'`)).rows[0].n === 30 ? pass('error reports: capped at 30 an hour per person') : fail('cap');
+}
+
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

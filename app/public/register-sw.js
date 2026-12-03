@@ -15,6 +15,15 @@ setTimeout(function () {
     + '<button id="boot-retry" style="background:#FFB530;color:#0C3D38;border:0;border-radius:12px;padding:12px 28px;font:700 15px system-ui,sans-serif">Try again</button>'
     + '<p style="margin:14px 0 0"><a id="boot-reset" href="#" style="color:#D2B27C;font-size:13px">Still stuck? Refresh the app on this phone</a></p>';
   boot.appendChild(help);
+  // Tell Pesara the app's code never started on this phone (public key, report-only function).
+  try {
+    fetch('https://xuykevtljyotigeyefok.supabase.co/rest/v1/rpc/report_client_error', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: 'sb_publishable_cYxPPj6RxNKj09nUwsiChA_p573QO1T' },
+      body: JSON.stringify({ p_kind: 'hang', p_message: 'App code did not start within 15s', p_route: location.pathname,
+        p_user_agent: navigator.userAgent, p_app_version: 'boot' })
+    }).catch(function () {});
+  } catch (e) {}
   document.getElementById('boot-retry').onclick = function () { location.reload(); };
   document.getElementById('boot-reset').onclick = function (e) {
     e.preventDefault();

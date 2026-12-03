@@ -13,7 +13,8 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-ANON_OK = {"contract_by_token", "send_code_by_token", "sign_by_token", "ksh", "maintenance_fee_minor", "nairobi_today"}
+ANON_OK = {"contract_by_token", "send_code_by_token", "sign_by_token", "ksh", "maintenance_fee_minor", "nairobi_today",
+           "report_client_error"}  # trimmed, rate-limited problem reports from phones not yet signed in
 problems: list[str] = []
 
 for f in sorted((ROOT / "supabase/migrations").glob("*.sql")):
@@ -34,7 +35,8 @@ SECRET_PATTERNS = [
     (r"eyJhbGciOi[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]*cm9sZSI6InNlcnZpY2Vfcm9sZS", "Supabase service-role JWT"),
     (r"sb_secret_[A-Za-z0-9_-]{10,}", "Supabase secret key"),
     (r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----", "private key"),
-    (r"(?i)(consumer_secret|passkey|api_key|apikey|secret_key)\s*[:=]\s*['\"][A-Za-z0-9+/=_-]{16,}['\"]", "hard-coded key"),
+    # Supabase publishable keys (sb_publishable_...) are made to ship in apps, so they are not flagged.
+    (r"(?i)(consumer_secret|passkey|api_key|apikey|secret_key)\s*[:=]\s*['\"](?!sb_publishable_)[A-Za-z0-9+/=_-]{16,}['\"]", "hard-coded key"),
     (r"atsk_[a-f0-9]{20,}", "Africa's Talking key"),
     (r"ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}", "GitHub token"),
     (r"vercel_[A-Za-z0-9]{20,}", "Vercel token"),
