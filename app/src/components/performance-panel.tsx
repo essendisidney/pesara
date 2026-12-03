@@ -1,5 +1,6 @@
 // Admin → Performance: how repayments, officers, members, money, groups and compliance are doing.
 import { router, useFocusEffect } from 'expo-router';
+import { LeadFunnel } from '@/components/lead-funnel';
 import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -73,6 +74,7 @@ export function PerformancePanel() {
   return (
     <>
       <Leaderboard />
+      <LeadFunnel />
       {r.finance && <BusinessHealth />}
       {r.finance && <SadaqahAdmin />}
       <MonthlyPanel />

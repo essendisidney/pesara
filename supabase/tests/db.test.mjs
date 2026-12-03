@@ -1439,5 +1439,27 @@ tb.d === tb.c ? pass('books still balance') : fail('trial balance ' + JSON.strin
   (await service(`select count(*)::int n from client_errors where profile_id='${otieno}'`)).rows[0].n === 30 ? pass('error reports: capped at 30 an hour per person') : fail('cap');
 }
 
+// Website leads: anyone can ask, the nearest officer is told, only staff can read them.
+{
+  const r = (await as(null, `select submit_web_lead('Amina Duka', '0712 999 001', 'Likoni', 'Groceries', 1000000, 'fb', 'sw') v`)).rows[0].v;
+  r.ok ? pass('leads: a visitor can leave a lead without signing in') : fail('lead submit ' + JSON.stringify(r));
+  const again = (await as(null, `select submit_web_lead('Amina Duka', '254712999001', 'Likoni', 'Groceries') v`)).rows[0].v;
+  again.again ? pass('leads: the same phone within a week is kept once') : fail('dup ' + JSON.stringify(again));
+  const mem = (await as(null, `select submit_web_lead('Wanjiku', '0700000001', 'Nairobi', 'Shop') v`)).rows[0].v;
+  mem.member ? pass('leads: existing members are recognised') : fail('member lead ' + JSON.stringify(mem));
+  await denied(null, `select submit_web_lead('X Y', '12345', 'Likoni', 'Shop')`, 'leads: bad phone numbers are refused', 'Kenyan mobile');
+  await denied(null, `insert into web_leads(full_name, phone, area, business) values ('a b','254712000000','x y','z z')`, 'leads: no direct writes');
+  (await as(wanjiku, `select jsonb_array_length(my_leads(30)) n`)).rows[0].n === 0 ? pass('leads: members see none') : fail('member sees leads');
+  (await as(admin, `select jsonb_array_length(my_leads(30)) n`)).rows[0].n === 2 ? pass('leads: admin sees all') : fail('admin leads');
+  const sms = (await service(`select count(*)::int n from sms_outbox where source_type in ('web_lead_thanks')`)).rows[0].n;
+  sms >= 1 ? pass('leads: the client gets a thank-you SMS') : fail('lead sms');
+  const id = (await service(`select id from web_leads where phone='254712999001'`)).rows[0].id;
+  await as(admin, `select update_lead('${id}', 'called')`);
+  (await service(`select status, called_at is not null c from web_leads where id='${id}'`)).rows[0].c ? pass('leads: calling a lead is recorded') : fail('called');
+  const f = (await one(admin, `select lead_funnel(30) v`)).v;
+  Array.isArray(f) && f.some((x) => x.source === 'fb' && x.leads === 1 && x.called === 1) ? pass('leads: funnel by source') : fail('funnel ' + JSON.stringify(f));
+  (await one(wanjiku, `select lead_funnel(30) v`)).v === null ? pass('leads: members cannot see the funnel') : fail('funnel member');
+}
+
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

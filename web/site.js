@@ -86,3 +86,55 @@ if (lookBtn && window.pesaraLook) {
     label();
   });
 }
+
+// Where a visitor came from: ?utm_source=fb or ?src=sticker, kept for the visit.
+const SRC = (() => {
+  try {
+    const q = new URLSearchParams(location.search);
+    const s = (q.get('utm_source') || q.get('src') || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40);
+    if (s) sessionStorage.setItem('pesara_src', s);
+    return sessionStorage.getItem('pesara_src') || (document.referrer && !document.referrer.includes('pesara.ke') ? 'ref-' + new URL(document.referrer).hostname.replace(/^www\./, '').split('.')[0] : 'web');
+  } catch { return 'web'; }
+})();
+
+// "Get stock for your duka": a lead goes to the nearest field officer, who calls back.
+const lead = document.getElementById('lead');
+if (lead) {
+  const sw = document.documentElement.lang === 'sw';
+  const msg = lead.querySelector('.msg');
+  const v = (n) => lead.elements[n].value.trim();
+  const say = (en, s) => { msg.textContent = sw ? s : en; };
+  lead.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const digits = v('phone').replace(/\D/g, '');
+    if (v('name').length < 2) return say('Please enter your name.', 'Tafadhali andika jina lako.');
+    if (!/^(?:254|0)?[17]\d{8}$/.test(digits)) return say('Please enter a Kenyan mobile number, e.g. 0712 345 678.', 'Andika nambari ya simu ya Kenya, mf. 0712 345 678.');
+    if (v('area').length < 2) return say('Please enter your area.', 'Tafadhali andika eneo lako.');
+    if (v('business').length < 2) return say('Please say what your business is.', 'Tafadhali andika biashara yako.');
+    const ksh = Number(v('amount').replace(/\D/g, '')) || 0;
+    const button = lead.querySelector('button');
+    button.disabled = true;
+    say('Sending…', 'Inatuma…');
+    try {
+      const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/submit_web_lead', {
+        method: 'POST',
+        headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_name: v('name'), p_phone: digits, p_area: v('area'), p_business: v('business'),
+          p_amount_minor: ksh >= 1000 && ksh <= 300000 ? ksh * 100 : null, p_source: SRC, p_lang: sw ? 'sw' : 'en' }),
+      });
+      const out = await res.json().catch(() => ({}));
+      if (res.ok && out.member) say('You are already a Pesara member. Open the app or call 0757 241 992.', 'Wewe tayari ni mwanachama wa Pesara. Fungua app au piga 0757 241 992.');
+      else if (res.ok) { say('Thank you! A Pesara field officer will call you, usually today. We sent you an SMS.', 'Asante! Afisa wa Pesara atakupigia, mara nyingi leo. Tumekutumia SMS.'); lead.reset(); }
+      else say(out.message || 'Something went wrong. Please try again or call 0757 241 992.', out.message || 'Kuna tatizo. Jaribu tena au piga 0757 241 992.');
+    } catch {
+      say('No connection. Please try again.', 'Hakuna mtandao. Jaribu tena.');
+    }
+    button.disabled = false;
+  });
+}
+
+// WhatsApp button carries where the visitor came from, so we can count it.
+document.querySelectorAll('.wa-btn').forEach((a) => {
+  const t = a.dataset.text || '';
+  a.href = 'https://wa.me/254757241992?text=' + encodeURIComponent(t + (SRC !== 'web' ? ' (' + SRC + ')' : ''));
+});

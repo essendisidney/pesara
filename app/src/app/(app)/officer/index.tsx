@@ -46,6 +46,7 @@ export default function OfficerHome() {
         { label: t('Repeat order'), icon: 'repeat-outline', onPress: () => router.push('/officer/express') },
         { label: t('Due & late'), icon: 'calendar-outline', onPress: () => router.push('/officer/repayments') },
         { label: t('To sign and receipts'), icon: 'create-outline', onPress: () => router.push('/officer/paperwork') },
+        { label: t('Website leads'), icon: 'globe-outline', onPress: () => router.push('/officer/leads') },
         { label: t('Send collections to Pesara'), icon: 'cash-outline', onPress: () => router.push('/officer/collect') },
       ]} />
       {!more ? <Button label={t('More tools')} variant="ghost" icon="chevron-down" onPress={() => setMore(true)} /> : (

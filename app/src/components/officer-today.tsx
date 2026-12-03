@@ -43,6 +43,7 @@ export function OfficerToday({ showOfficer = false }: { showOfficer?: boolean })
   const [error, setError] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [paperwork, setPaperwork] = useState(0);
+  const [leads, setLeads] = useState(0);
   const [more, setMore] = useState<string | null>(null);
   const [locs, setLocs] = useState<Record<string, Loc>>({});
   const [here, setHere] = useState<{ lat: number; lng: number } | null>(null);
@@ -52,6 +53,7 @@ export function OfficerToday({ showOfficer = false }: { showOfficer?: boolean })
   const load = useCallback(() => {
     supabase.rpc('officer_today').then(({ data }) => setDay((data as Day) ?? null));
     supabase.rpc('officer_paperwork').then(({ data }) => setPaperwork(Array.isArray(data) ? data.length : 0));
+    supabase.rpc('my_leads', { p_days: 30 }).then(({ data }) => setLeads(Array.isArray(data) ? (data as { status: string }[]).filter((l) => l.status === 'new').length : 0));
     supabase.rpc('my_client_locations').then(({ data }) => {
       const m: Record<string, Loc> = {};
       for (const x of (data as Loc[] | null) ?? []) m[x.phone] = x;
@@ -137,6 +139,16 @@ export function OfficerToday({ showOfficer = false }: { showOfficer?: boolean })
             {paperwork === 1 ? t('1 order needs its agreement or receipt') : t('{n} orders need their agreement or receipt', { n: paperwork })}
           </Text>
           <Text style={{ color: colors.green, fontWeight: '800' }}>{t('Fix')}</Text>
+        </Pressable>
+      )}
+      {leads > 0 && (
+        <Pressable onPress={() => router.push('/officer/leads')} accessibilityRole="button"
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, backgroundColor: colors.greenSoft, opacity: pressed ? 0.85 : 1 })}>
+          <Ionicons name="globe-outline" size={22} color={colors.good} />
+          <Text style={{ flex: 1, color: colors.ink, fontWeight: '700' }}>
+            {leads === 1 ? t('1 new client from the website') : t('{n} new clients from the website', { n: leads })}
+          </Text>
+          <Text style={{ color: colors.green, fontWeight: '800' }}>{t('Call')}</Text>
         </Pressable>
       )}
 

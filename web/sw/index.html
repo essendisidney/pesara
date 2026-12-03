@@ -42,7 +42,7 @@
       <h1>Bidhaa za duka lako. Bei moja. Bila riba.</h1>
       <p class="lead">Pesara inanunua bidhaa ambazo biashara yako inahitaji na kukuuzia kwa bei iliyowekwa siku ya kwanza. Lipa kila wiki kwa M-Pesa. Bei haiongezeki, hata ukichelewa kulipa.</p>
       <div class="actions">
-        <a class="btn" href="https://app.pesara.ke">Fungua app</a>
+        <a class="btn" href="#join">Pata stock</a>
         <a class="btn ghost" href="/sw/how-it-works">Ona inavyofanya kazi</a>
       </div>
       <div class="trust">
@@ -158,6 +158,26 @@
   </div>
 </section>
 
+<section id="join" class="light">
+  <div class="wrap grid2">
+    <div>
+      <div class="eyebrow">Anza</div>
+      <h2>Pata stock ya duka lako</h2>
+      <p class="muted">Acha nambari yako na afisa wa Pesara atakupigia, mara nyingi siku hiyo hiyo. Kuuliza ni bure. Hatuombi PIN yako ya M-Pesa kamwe.</p>
+      <div class="actions"><a class="btn ghost wa-btn" href="https://wa.me/254757241992?text=Habari%20Pesara%2C%20nataka%20stock%20ya%20duka%20langu." data-text="Habari Pesara, nataka stock ya duka langu.">Ongea nasi WhatsApp</a><a class="btn ghost" href="tel:+254757241992">Piga 0757 241 992</a></div>
+    </div>
+    <form id="lead" class="card" novalidate>
+      <label>Jina lako<input name="name" autocomplete="name" required maxlength="80"></label>
+      <label>Nambari ya simu<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0712 345 678" required maxlength="16"></label>
+      <label>Eneo<input name="area" placeholder="mf. Likoni" required maxlength="60"></label>
+      <label>Biashara yako<input name="business" placeholder="mf. duka la vyakula, kibanda, kemia" required maxlength="60"></label>
+      <label>Stock unayohitaji, KSh (si lazima)<input name="amount" inputmode="numeric" placeholder="10,000" maxlength="9"></label>
+      <button class="btn" type="submit">Nipigie</button>
+      <p class="msg muted" role="status" aria-live="polite"></p>
+    </form>
+  </div>
+</section>
+
 <section class="cta-band">
   <div class="wrap grid2">
     <div>
@@ -216,5 +236,6 @@
   </div>
 </footer>
 <script src="/site.js"></script>
+<script defer src="/_vercel/insights/script.js"></script>
 </body>
 </html>

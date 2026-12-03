@@ -1,6 +1,6 @@
 // New client and order, in the same order as the WhatsApp message officers send today:
 // name, phone, business, amount, location. Shows what the client pays before anything is saved.
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
@@ -20,11 +20,13 @@ const REGISTRATION = 60000;
 export default function NewClient() {
   const t = useT();
   const pay = usePayTo();
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [business, setBusiness] = useState('');
-  const [amount, setAmount] = useState('');
-  const [town, setTown] = useState('');
+  // Opened from a website lead: start with what the client already gave us.
+  const lead = useLocalSearchParams<{ name?: string; phone?: string; business?: string; amount?: string; town?: string }>();
+  const [name, setName] = useState(lead.name ?? '');
+  const [phone, setPhone] = useState(lead.phone ?? '');
+  const [business, setBusiness] = useState(lead.business ?? '');
+  const [amount, setAmount] = useState(lead.amount ?? '');
+  const [town, setTown] = useState(lead.town ?? '');
   const [plan, setPlan] = useState<ExpressPlan>('duka_30');
   const [note, setNote] = useState('');
   const [referrer, setReferrer] = useState('');

@@ -13,7 +13,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-ANON_OK = {"contract_by_token", "send_code_by_token", "sign_by_token", "ksh", "maintenance_fee_minor", "nairobi_today",
+ANON_OK = {"submit_web_lead", "ke_mobile", "contract_by_token", "send_code_by_token", "sign_by_token", "ksh", "maintenance_fee_minor", "nairobi_today",
            "report_client_error"}  # trimmed, rate-limited problem reports from phones not yet signed in
 problems: list[str] = []
 
