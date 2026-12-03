@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
@@ -148,6 +149,40 @@ function AdminScreen() {
     if (accept) flushSms();
     loadClaims();
   }
+
+  // Batch confirm: tick every payment found on the KCB statement, then confirm them together.
+  // Each one still goes through the same check as its own button, so the two-admin rule still holds.
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [batchMsg, setBatchMsg] = useState<string | null>(null);
+  const canRemit = (r: Remit) => finance && (owner || (r.entered_by !== me && r.first_approved_by !== me));
+  const canClaim = (c: Claim) => finance && (owner || c.first_approved_by !== me);
+  const pickable = [...remits.filter(canRemit).map((r) => 'r:' + r.id), ...claims.filter(canClaim).map((c) => 'c:' + c.id)];
+  const pickedTotal = remits.filter((r) => picked.has('r:' + r.id)).reduce((a, r) => a + r.amount_minor, 0)
+    + claims.filter((c) => picked.has('c:' + c.id)).reduce((a, c) => a + c.amount_minor, 0);
+  const toggle = (k: string) => setPicked((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  async function confirmPicked() {
+    setBatchMsg(null); setClaimError(null); setClaimBusy('batch');
+    let ok = 0; const failed: string[] = [];
+    for (const r of remits.filter((x) => picked.has('r:' + x.id))) {
+      const { error } = await supabase.rpc('review_remittance', { p_remittance: r.id, p_accept: true, p_note: null });
+      if (error) failed.push(`${r.mpesa_ref}: ${error.message}`); else ok += 1;
+    }
+    for (const c of claims.filter((x) => picked.has('c:' + x.id))) {
+      const { error } = await supabase.rpc('review_payment_claim', { p_claim: c.id, p_accept: true, p_note: null });
+      if (error) failed.push(`${c.mpesa_ref}: ${error.message}`); else ok += 1;
+    }
+    setClaimBusy(null); setPicked(new Set());
+    if (ok) flushSms();
+    setBatchMsg(`${ok} confirmed.${failed.length ? ` ${failed.length} not confirmed: ${failed.join('; ')}` : ''}`);
+    loadRemits(); loadClaims();
+  }
+  const Tick = ({ k }: { k: string }) => (
+    <Pressable onPress={() => toggle(k)} accessibilityRole="checkbox" accessibilityState={{ checked: picked.has(k) }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}>
+      <Ionicons name={picked.has(k) ? 'checkbox' : 'square-outline'} size={22} color={picked.has(k) ? colors.green : colors.muted} />
+      <Text style={{ color: colors.muted, fontSize: 13 }}>{picked.has(k) ? 'Ticked to confirm with the others' : 'Tick to confirm with others'}</Text>
+    </Pressable>
+  );
 
   async function savePaymentDetails() {
     setPayMsg(null);
@@ -311,9 +346,23 @@ function AdminScreen() {
             <Button label={parsed.length ? `Save ${parsed.length} and match` : 'Save and match'} onPress={saveReceipts} loading={smsBusy} disabled={parsed.length === 0} />
           </Card>}
           {finance && <Body muted>Or check each one against the KCB SMS or statement (same amount and M-Pesa reference) before you confirm.</Body>}
+          {finance && pickable.length > 1 && (
+            <Card>
+              <Heading>Confirm several at once</Heading>
+              <Body muted>Tick each one you have found on the KCB statement, then confirm them together. Anything you recorded yourself is left for another admin.</Body>
+              <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                <Button label={`Tick all ${pickable.length}`} variant="ghost" onPress={() => setPicked(new Set(pickable))} />
+                {picked.size > 0 && <Button label="Clear" variant="ghost" onPress={() => setPicked(new Set())} />}
+              </View>
+              <Button label={picked.size ? `Confirm ${picked.size} ticked · ${formatKsh(pickedTotal)}` : 'Tick payments below first'}
+                icon="checkmark-done-outline" onPress={confirmPicked} loading={claimBusy === 'batch'} disabled={picked.size === 0} />
+            </Card>
+          )}
+          {batchMsg && <Body>{batchMsg}</Body>}
           {claims.length === 0 && remits.length === 0 && <Body muted>No payments waiting.</Body>}
           {remits.map((r) => (
             <Card key={r.id}>
+              {canRemit(r) && pickable.length > 1 && <Tick k={'r:' + r.id} />}
               <Text style={{ fontWeight: '800', color: colors.ink }}>{`Collection from ${r.officer?.full_name ?? formatKenyanPhone(r.officer?.phone ?? r.officer_phone ?? '')}`}</Text>
               <Body>{`${formatKsh(r.amount_minor)} · sent ${formatDate(r.submitted_at)}`}</Body>
               {r.remittance_payments.map((p) => (
@@ -340,6 +389,7 @@ function AdminScreen() {
           ))}
           {finance && claims.map((c) => (
             <Card key={c.id}>
+              {canClaim(c) && pickable.length > 1 && <Tick k={'c:' + c.id} />}
               <Text style={{ fontWeight: '800', color: colors.ink }}>{c.profiles?.full_name ?? (c.profiles ? formatKenyanPhone(c.profiles.phone) : 'Member')}</Text>
               <Body>{`${formatKsh(c.amount_minor)} · ${c.mpesa_ref}`}</Body>
               <Body muted>{`For: ${c.member_fees ? (c.member_fees.kind === 'registration' ? 'Registration' : 'Upfront payment') : `Instalment, order ${c.stock_requests?.ref ?? ''}`} · sent ${formatDate(c.submitted_at)}`}</Body>

@@ -53,6 +53,7 @@ export default function OfficerHome() {
         <ToolGroup title={t('More tools')} tools={[
           { label: t('Asset, boda or school fees'), icon: 'bicycle-outline', onPress: () => router.push('/officer/product-request') },
           { label: t('Register a member only'), icon: 'person-outline', onPress: () => router.push('/officer/quick') },
+          { label: t('Register a whole group'), icon: 'people-circle-outline', onPress: () => router.push('/officer/batch') },
           { label: t('Price calculator'), icon: 'calculator-outline', onPress: () => router.push('/calculator') },
           { label: t('Groups and chamas'), icon: 'people-outline', onPress: () => router.push('/officer/groups') },
           { label: t('Wholesalers and prices'), icon: 'storefront-outline', onPress: () => router.push('/officer/market') },

@@ -66,6 +66,7 @@ export default function QuickRegister() {
           <Button label={t('Record what they paid')} onPress={() => router.push('/officer/collect')} />
         </Card>
       )}
+      <Button label={t('Register a whole group from a list')} variant="ghost" icon="people-outline" onPress={() => router.push('/officer/batch')} />
       <Button label={t('Full registration with ID photos')} variant="ghost" onPress={() => router.push('/officer/register')} />
     </ScrollScreen>
   );
