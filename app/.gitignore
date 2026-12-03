@@ -43,3 +43,6 @@ example
 /android
 
 .env
+
+# scratch test output (may hold member data)
+.pdftest/
