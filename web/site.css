@@ -242,15 +242,11 @@ footer .base a { display: inline; margin: 0; }
 .prose a { color: var(--emerald); }
 
 /* Photos */
-.hero-visual { position: relative; padding-bottom: 230px; }
-.hero-photo { aspect-ratio: 5 / 4; border-radius: 14px; }
-.hero-visual .passbook { position: absolute; left: -56px; bottom: 0; width: min(410px, 92%); padding: 22px 26px 18px; }
-.hero-visual .passbook .line { padding: 8px 0; }
-.hero-visual .stamp { right: auto; left: -84px; top: -86px; }
 .photo { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; background: var(--tint); }
 .pcard .photo { margin-bottom: 18px; }
 .pcard { border-top: 0; padding-top: 0; }
-section[id] .grid2 > div > .photo { margin-top: 28px; }
+.grid2 > .card { overflow: hidden; }
+.card-photo { width: calc(100% + 64px); max-width: none; margin: -32px -32px 26px; aspect-ratio: 16 / 9; border-radius: 0; }
 
 @media (max-width: 960px) {
   nav.main { display: none; position: absolute; top: 76px; left: 0; right: 0; background: var(--porcelain); flex-direction: column; gap: 0; padding: 8px 28px 20px; border-bottom: 1px solid var(--rule); }
@@ -260,8 +256,6 @@ section[id] .grid2 > div > .photo { margin-top: 28px; }
   header .btn { display: none; }
   .hero { padding: 56px 0 72px; }
   .hero .wrap, .grid2 { grid-template-columns: 1fr; gap: 48px; }
-  .hero-visual { padding-bottom: 0; }
-  .hero-visual .passbook { position: relative; left: auto; margin: -64px auto 0; }
   .grid3 { grid-template-columns: 1fr; }
   .grid3 > .card, .grid3 > .card:first-child { border-left: 0; border-top: 1px solid var(--rule); padding: 24px 0; }
   .dark .grid3 > .card { border-top-color: var(--rule-dark); }
