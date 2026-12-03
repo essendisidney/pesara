@@ -142,17 +142,29 @@ document.querySelectorAll('.wa-btn').forEach((a) => {
   a.href = 'https://wa.me/254757241992?text=' + encodeURIComponent(t + (SRC !== 'web' ? ' (' + SRC + ')' : ''));
 });
 
+// Products and prices: the same figures as the app (financing_plans and fee_bands in the database).
+const P = [
+  { code: 'duka', name: L('Duka Stock', 'Bidhaa za Duka'), min: 1000, max: 200000, dep: 1500, plans: [[2, 1000, L('14 days, 2 weekly payments', 'Siku 14, malipo 2 ya kila wiki')], [4, 1200, L('30 days, 4 weekly payments', 'Siku 30, malipo 4 ya kila wiki')], [12, 2400, L('3 months, 12 weekly payments', 'Miezi 3, malipo 12 ya kila wiki')]] },
+  { code: 'asset', name: L('Asset Finance', 'Vifaa vya biashara'), min: 5000, max: 300000, dep: 2000, plans: [[26, 3000, L('6 months, 26 weekly payments', 'Miezi 6, malipo 26 ya kila wiki')], [52, 5000, L('12 months, 52 weekly payments', 'Miezi 12, malipo 52 ya kila wiki')]] },
+  { code: 'boda', name: L('Boda Finance', 'Boda ya Pesara'), min: 100000, max: 350000, dep: 1500, plans: [[104, 4500, L('24 months, 104 weekly payments', 'Miezi 24, malipo 104 ya kila wiki')]] },
+  { code: 'school', name: L('School Fees', 'Karo ya shule'), min: 2000, max: 50000, dep: 1500, plans: [[12, 2400, L('1 term, 12 weekly payments', 'Muhula 1, malipo 12 ya kila wiki')]] },
+];
+const BANDS = [[5000, 500], [15000, 1000], [20000, 1500], [30000, 2000], [50000, 3000], [70000, 4000], [Infinity, 5000]];
+const ksh = (n) => 'KSh ' + Math.round(n).toLocaleString('en-KE');
+// One quote, the same way the app works it out: deposit and fee upfront, then equal weekly payments.
+function quote(p, planIndex, cost) {
+  const [weeks, bps] = p.plans[planIndex];
+  const deposit = Math.round(cost * p.dep / 10000);
+  const financed = cost - deposit;
+  const markup = Math.round(financed * bps / 10000);
+  const owed = financed + markup;
+  const fee = BANDS.find((b) => financed <= b[0])[1];
+  return { weeks, deposit, financed, markup, owed, fee, weekly: Math.ceil(owed / weeks) };
+}
+
 // Price calculator (products page). Same maths as the app (lib/offer.ts) and the fee bands in the database.
 const calc = document.getElementById('calc-form');
 if (calc) {
-  const P = [
-    { code: 'duka', name: L('Duka Stock', 'Bidhaa za Duka'), min: 1000, max: 200000, dep: 1500, plans: [[2, 1000, L('14 days, 2 weekly payments', 'Siku 14, malipo 2 ya kila wiki')], [4, 1200, L('30 days, 4 weekly payments', 'Siku 30, malipo 4 ya kila wiki')], [12, 2400, L('3 months, 12 weekly payments', 'Miezi 3, malipo 12 ya kila wiki')]] },
-    { code: 'asset', name: L('Asset Finance', 'Vifaa vya biashara'), min: 5000, max: 300000, dep: 2000, plans: [[26, 3000, L('6 months, 26 weekly payments', 'Miezi 6, malipo 26 ya kila wiki')], [52, 5000, L('12 months, 52 weekly payments', 'Miezi 12, malipo 52 ya kila wiki')]] },
-    { code: 'boda', name: L('Boda Finance', 'Boda ya Pesara'), min: 100000, max: 350000, dep: 1500, plans: [[104, 4500, L('24 months, 104 weekly payments', 'Miezi 24, malipo 104 ya kila wiki')]] },
-    { code: 'school', name: L('School Fees', 'Karo ya shule'), min: 2000, max: 50000, dep: 1500, plans: [[12, 2400, L('1 term, 12 weekly payments', 'Muhula 1, malipo 12 ya kila wiki')]] },
-  ];
-  const BANDS = [[5000, 500], [15000, 1000], [20000, 1500], [30000, 2000], [50000, 3000], [70000, 4000], [Infinity, 5000]];
-  const ksh = (n) => 'KSh ' + Math.round(n).toLocaleString('en-KE');
   const f = calc.elements;
   const out = (k, v) => document.querySelectorAll(`.quote [data-k="${k}"]`).forEach((el) => { el.textContent = v; });
   P.forEach((p, i) => f.product.add(new Option(p.name, i)));
@@ -165,20 +177,16 @@ if (calc) {
   };
   const run = () => {
     const p = P[f.product.value];
-    const [weeks, bps] = p.plans[f.plan.value];
     let cost = Number(String(f.amount.value).replace(/[^0-9]/g, '')) || 0;
     const ok = cost >= p.min && cost <= p.max;
     if (!ok) { ['cost', 'deposit', 'fee', 'financed', 'markup', 'owed', 'weekly'].forEach((k) => out(k, '–')); out('weeks', ''); calc.querySelector('.range').classList.add('warn'); return; }
     calc.querySelector('.range').classList.remove('warn');
-    const deposit = Math.round(cost * p.dep / 10000);
-    const financed = cost - deposit;
-    const markup = Math.round(financed * bps / 10000);
-    const owed = financed + markup;
-    const fee = BANDS.find((b) => financed <= b[0])[1];
+    const q = quote(p, f.plan.value, cost);
+    const { deposit, fee, financed, markup, owed } = q;
     out('cost', ksh(cost)); out('deposit', ksh(deposit)); out('fee', ksh(fee)); out('financed', ksh(financed));
     out('markup', ksh(markup)); out('owed', ksh(owed));
-    out('weekly', ksh(Math.ceil(owed / weeks)));
-    out('weeks', L(` a week for ${weeks} weeks`, ` kwa wiki, wiki ${weeks}`));
+    out('weekly', ksh(q.weekly));
+    out('weeks', L(` a week for ${q.weeks} weeks`, ` kwa wiki, wiki ${q.weeks}`));
   };
   f.product.addEventListener('change', () => {
     fillPlans();
@@ -191,4 +199,53 @@ if (calc) {
   f.amount.addEventListener('input', run);
   calc.addEventListener('submit', (e) => e.preventDefault());
   fillPlans(); run();
+}
+
+// "Do I qualify?" (home page): which product fits and roughly what it costs. A guide only, never an approval.
+const qual = document.getElementById('qualify');
+if (qual) {
+  const box = document.querySelector('.verdict');
+  const put = (k, v) => { box.querySelector(`[data-v="${k}"]`).textContent = v; };
+  const NEED = [
+    { p: 0, plan: 1, biz: L('Duka stock', 'Bidhaa za duka') },
+    { p: 1, plan: 0, biz: L('Equipment', 'Vifaa vya biashara') },
+    { p: 2, plan: 0, biz: L('Boda', 'Boda') },
+    { p: 3, plan: 0, biz: L('School fees', 'Karo ya shule') },
+  ];
+  const run = () => {
+    const need = NEED[Number(qual.elements.need.value)];
+    const age = Number(qual.elements.age.value);
+    const p = P[need.p];
+    const cost = Number(String(qual.elements.amount.value).replace(/[^0-9]/g, '')) || 0;
+    const cta = box.querySelector('[data-v="cta"]');
+    cta.dataset.biz = need.biz; cta.dataset.amount = cost ? String(cost) : '';
+    if (age === 0) {
+      put('title', L('Start with a chama', 'Anza na chama'));
+      put('body', L('Pesara finances businesses that are already running. Join or keep saving with a chama, and an officer can tell you when you are ready.', 'Pesara inafadhili biashara ambazo tayari zinaendelea. Jiunge au endelea kuweka akiba na chama, na afisa atakuambia ukiwa tayari.'));
+      put('price', ''); return;
+    }
+    if (cost < p.min || cost > p.max) {
+      put('title', L(`${p.name}: ${ksh(p.min)} to ${ksh(p.max)}`, `${p.name}: ${ksh(p.min)} hadi ${ksh(p.max)}`));
+      put('body', cost > p.max ? L('That is above the largest amount. An officer can help you split it or start smaller.', 'Hicho ni zaidi ya kiwango cha juu. Afisa anaweza kukusaidia kugawa au kuanza na kidogo.') : L('Enter an amount in that range to see a price.', 'Weka kiasi ndani ya kiwango hicho kuona bei.'));
+      put('price', ''); return;
+    }
+    const q = quote(p, need.plan, cost);
+    put('title', age === 1 ? L(`${p.name} may fit, with a guarantor`, `${p.name} inaweza kufaa, ukiwa na mdhamini`) : L(`${p.name} looks like a good fit`, `${p.name} inaonekana kukufaa`));
+    put('body', age === 1
+      ? L('Your business is new, so an officer will look at your chama or a guarantor. Here is roughly what it would cost:', 'Biashara yako ni mpya, kwa hivyo afisa ataangalia chama chako au mdhamini. Hii ni takriban gharama:')
+      : L('Here is roughly what it would cost:', 'Hii ni takriban gharama:'));
+    put('price', L(`${ksh(q.deposit + q.fee)} upfront, then ${ksh(q.weekly)} a week for ${q.weeks} weeks`, `${ksh(q.deposit + q.fee)} mwanzoni, kisha ${ksh(q.weekly)} kwa wiki, wiki ${q.weeks}`));
+  };
+  qual.addEventListener('change', run);
+  qual.addEventListener('input', run);
+  qual.addEventListener('submit', (e) => e.preventDefault());
+  // "Ask an officer to call me" fills in the call-back form below.
+  box.querySelector('[data-v="cta"]').addEventListener('click', (e) => {
+    const lf = document.getElementById('lead');
+    if (!lf) return;
+    lf.elements.business.value = e.currentTarget.dataset.biz || '';
+    if (e.currentTarget.dataset.amount) lf.elements.amount.value = e.currentTarget.dataset.amount;
+    setTimeout(() => lf.elements.name.focus(), 400);
+  });
+  run();
 }

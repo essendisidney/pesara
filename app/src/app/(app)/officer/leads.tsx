@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { Linking, Share, Text, View } from 'react-native';
 
 import { Body, Button, Card, Empty, ErrorText, Loading, Pill, ScrollScreen } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
@@ -24,8 +24,14 @@ export default function Leads() {
   const t = useT();
   const [rows, setRows] = useState<Lead[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [link, setLink] = useState<string | null>(null);
   const load = useCallback(() => supabase.rpc('my_leads', { p_days: 60 }).then(({ data }) => setRows((data as Lead[]) ?? [])), []);
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  useFocusEffect(useCallback(() => { load(); supabase.rpc('my_link').then(({ data }) => setLink((data as string | null) ?? null)); }, [load]));
+  // Every client who asks through this link (or the officer's QR card) comes straight to this officer.
+  function shareLink() {
+    if (!link) return;
+    Share.share({ message: t('Get stock for your duka from Pesara, at a fixed price with no interest. Ask here and I will call you: ') + link });
+  }
 
   async function mark(id: string, status: Lead['status']) {
     setError(null);
@@ -47,6 +53,14 @@ export default function Leads() {
   return (
     <ScrollScreen title={t('Website leads')} onRefresh={load}>
       <Body muted>{t('People who asked for stock on pesara.ke. Call them the same day.')}</Body>
+      {link && (
+        <Card>
+          <Text style={{ fontWeight: '800', color: colors.ink }}>{t('Your own link')}</Text>
+          <Body muted>{t('Share it on WhatsApp or Facebook. Everyone who asks through it comes to you.')}</Body>
+          <Text selectable style={{ color: colors.green, fontWeight: '700' }}>{link.replace('https://', '')}</Text>
+          <Button label={t('Share my link')} icon="share-social-outline" onPress={shareLink} />
+        </Card>
+      )}
       {error && <ErrorText>{error}</ErrorText>}
       {rows.length === 0 && <Empty icon="globe-outline" title={t('No leads yet')} body={t('When someone asks on pesara.ke in your area, they show here and you get an SMS.')} />}
       {rows.map((l) => (

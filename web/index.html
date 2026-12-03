@@ -28,7 +28,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..600&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/site.css?v=7">
+<link rel="stylesheet" href="/site.css?v=10">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Pesara Limited","url":"https://pesara.ke","logo":"https://pesara.ke/logo.svg","sameAs":["https://www.facebook.com/1414798461725317","https://www.instagram.com/pesara.ke"],"address":{"@type":"PostalAddress","addressLocality":"Nairobi","addressCountry":"KE"},"description":"Shariah-compliant trade finance and savings for small businesses and savings groups."}</script>
 </head>
 <body>
@@ -184,6 +184,38 @@
   </div>
 </section>
 
+<section id="check">
+  <div class="wrap grid2">
+    <div>
+      <div class="eyebrow">Do I qualify?</div>
+      <h2>Three questions, ten seconds</h2>
+      <p class="muted">See which product fits and roughly what you would pay. Nothing is sent until you ask us to call you.</p>
+      <form id="qualify" class="check" novalidate>
+        <fieldset><legend>What do you need?</legend>
+          <label><input type="radio" name="need" value="0" checked> Stock for my business</label>
+          <label><input type="radio" name="need" value="1"> A fridge, solar kit, shelves or tools</label>
+          <label><input type="radio" name="need" value="2"> A boda</label>
+          <label><input type="radio" name="need" value="3"> School fees</label>
+        </fieldset>
+        <fieldset><legend>How long has your business or work been running?</legend>
+          <label><input type="radio" name="age" value="0"> Not started yet</label>
+          <label><input type="radio" name="age" value="1"> Less than 3 months</label>
+          <label><input type="radio" name="age" value="2" checked> 3 to 12 months</label>
+          <label><input type="radio" name="age" value="3"> More than a year</label>
+        </fieldset>
+        <label>About how much do you need? (KSh)<input name="amount" inputmode="numeric" value="10000" maxlength="9"></label>
+      </form>
+    </div>
+    <div class="card verdict" aria-live="polite">
+      <h3 data-v="title"></h3>
+      <p data-v="body"></p>
+      <p class="big" data-v="price"></p>
+      <p class="small muted">This is a guide, not an approval. A Pesara field officer visits and checks your business before any order.</p>
+      <div class="actions"><a class="btn" href="#join" data-v="cta">Ask an officer to call me</a><a class="btn ghost" href="products.html#calc">See the full price</a></div>
+    </div>
+  </div>
+</section>
+
 <section id="join" class="light">
   <div class="wrap grid2">
     <div>
@@ -244,6 +276,7 @@
         <a href="shariah.html">Shariah governance</a>
         <a href="fees.html">Fees and pricing</a>
         <a href="learn.html">Islamic finance explained</a>
+        <a href="/tips">Business tips</a>
         <a href="privacy.html">Privacy notice</a>
         <a href="faq.html">Questions</a>
         <a href="contact.html#complaints">Complaints</a>
@@ -266,6 +299,6 @@
     </div>
   </div>
 </footer>
-<script src="/site.js?v=4"></script>
+<script src="/site.js?v=5"></script>
 </body>
 </html>
