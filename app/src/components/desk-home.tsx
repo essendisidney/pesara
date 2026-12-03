@@ -86,6 +86,11 @@ export function DeskHome() {
         </View>
       )}
 
+      <Pressable onPress={() => go('/glance')} accessibilityRole="button"
+        style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 14, backgroundColor: colors.green }, pressed && { opacity: 0.85 }]}>
+        <Ionicons name="speedometer-outline" size={18} color="#fff" />
+        <Text style={{ fontWeight: '700', color: '#fff' }}>{t('At a glance')}</Text>
+      </Pressable>
       <Pressable onPress={() => go('/admin')} accessibilityRole="button"
         style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card }, pressed && { opacity: 0.85 }]}>
         <Ionicons name="grid-outline" size={18} color={colors.ink} />
