@@ -80,7 +80,7 @@ export default function Profile() {
   function aboutData() {
     confirmAction(
       t('Your data at Pesara'),
-      t('Pesara keeps your ID, photos and payment records safely, only to serve you and as Kenyan law requires. They are never sold. You can ask for a copy, or ask us to correct anything, by calling 0722 210 711.'),
+      t('Pesara keeps your ID, photos and payment records safely, only to serve you and as Kenyan law requires. They are never sold. You can ask for a copy, or ask us to correct anything, by calling 0757 241 992.'),
       t('Call Pesara'), () => Linking.openURL(supportTel), t('Close'),
     );
   }

@@ -396,7 +396,7 @@ export const SW: Record<string, string> = {
   "Saved": "Akiba",
   "Refund": "Marejesho",
   "Your data at Pesara": "Taarifa zako Pesara",
-  "Pesara keeps your ID, photos and payment records safely, only to serve you and as Kenyan law requires. They are never sold. You can ask for a copy, or ask us to correct anything, by calling 0722 210 711.": "Pesara huhifadhi kitambulisho chako, picha na rekodi za malipo kwa usalama, ili kukuhudumia na kama sheria ya Kenya inavyotaka. Haziuzwi kamwe. Unaweza kuomba nakala, au kutuomba turekebishe chochote, kwa kupiga 0722 210 711.",
+  "Pesara keeps your ID, photos and payment records safely, only to serve you and as Kenyan law requires. They are never sold. You can ask for a copy, or ask us to correct anything, by calling 0757 241 992.": "Pesara huhifadhi kitambulisho chako, picha na rekodi za malipo kwa usalama, ili kukuhudumia na kama sheria ya Kenya inavyotaka. Haziuzwi kamwe. Unaweza kuomba nakala, au kutuomba turekebishe chochote, kwa kupiga 0757 241 992.",
   "ID verified": "Kitambulisho kimethibitishwa",
   "ID not finished": "Kitambulisho hakijakamilika",
   "Add your ID, photos and shop details": "Ongeza kitambulisho, picha na maelezo ya duka",
