@@ -118,6 +118,7 @@ if (lead) {
     const button = lead.querySelector('button');
     button.disabled = true;
     say('Sending…', 'Inatuma…');
+    msg.scrollIntoView({ block: 'center', behavior: 'smooth' });
     try {
       const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/submit_web_lead', {
         method: 'POST',
@@ -127,7 +128,7 @@ if (lead) {
       });
       const out = await res.json().catch(() => ({}));
       if (res.ok && out.member) say('You are already a Pesara member. Open the app or call 0757 241 992.', 'Wewe tayari ni mwanachama wa Pesara. Fungua app au piga 0757 241 992.');
-      else if (res.ok) { say('Thank you! A Pesara field officer will call you, usually today. We sent you an SMS.', 'Asante! Afisa wa Pesara atakupigia, mara nyingi leo. Tumekutumia SMS.'); lead.reset(); }
+      else if (res.ok) { say('Thank you! A Pesara field officer will call you, usually today. We sent you an SMS.', 'Asante! Afisa wa Pesara atakupigia, mara nyingi leo. Tumekutumia SMS.'); lead.reset(); msg.classList.add('done'); }
       else say(out.message || 'Something went wrong. Please try again or call 0757 241 992.', out.message || 'Kuna tatizo. Jaribu tena au piga 0757 241 992.');
     } catch {
       say('No connection. Please try again.', 'Hakuna mtandao. Jaribu tena.');
@@ -207,9 +208,9 @@ if (qual) {
   const box = document.querySelector('.verdict');
   const put = (k, v) => { box.querySelector(`[data-v="${k}"]`).textContent = v; };
   const NEED = [
-    { p: 0, plan: 1, biz: L('Duka stock', 'Bidhaa za duka') },
-    { p: 1, plan: 0, biz: L('Equipment', 'Vifaa vya biashara') },
-    { p: 2, plan: 0, biz: L('Boda', 'Boda') },
+    { p: 0, plan: 1, biz: L('Shop (duka)', 'Duka') },
+    { p: 1, plan: 0, biz: L('Equipment: fridge, solar, tools', 'Vifaa: friji, sola, zana') },
+    { p: 2, plan: 0, biz: L('Boda or tuk-tuk', 'Boda au tuk-tuk') },
     { p: 3, plan: 0, biz: L('School fees', 'Karo ya shule') },
   ];
   const run = () => {
@@ -249,3 +250,25 @@ if (qual) {
   });
   run();
 }
+
+// On phones: call, WhatsApp and "call me back" always one tap away at the bottom of every page.
+(() => {
+  const sw = SW_PAGE;
+  const home = sw ? '/sw/' : '/';
+  const onHome = !!document.getElementById('lead');
+  const bar = document.createElement('nav');
+  bar.className = 'quickbar';
+  bar.setAttribute('aria-label', sw ? 'Wasiliana haraka' : 'Quick contact');
+  const wa = 'https://wa.me/254757241992?text=' + encodeURIComponent((sw ? 'Habari Pesara, nahitaji stock.' : 'Hello Pesara, I need stock.') + (SRC !== 'web' ? ' (' + SRC + ')' : ''));
+  bar.innerHTML =
+    `<a href="tel:+254757241992"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>${sw ? 'Piga simu' : 'Call'}</a>` +
+    `<a href="${wa}" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3zm4.1 10.9c-.2-.1-1.3-.7-1.5-.7-.2-.1-.4-.1-.5.1l-.7.9c-.1.2-.3.2-.5.1a6 6 0 0 1-3-2.6c-.2-.4.2-.4.6-1.3.1-.2 0-.3 0-.4l-.7-1.6c-.2-.4-.4-.4-.5-.4h-.4c-.2 0-.4.1-.6.3-.2.2-.8.8-.8 1.9s.8 2.2.9 2.3c.1.2 1.6 2.5 4 3.5 1.5.6 2 .7 2.8.6.4-.1 1.3-.5 1.5-1.1.2-.5.2-1 .1-1.1l-.5-.4z"/></svg>WhatsApp</a>` +
+    `<a class="main" href="${onHome ? '#join' : home + '#join'}">${sw ? 'Nipigie' : 'Call me back'}</a>`;
+  document.body.appendChild(bar);
+  document.body.classList.add('has-quickbar');
+  // Get out of the way while the call-back form is on screen.
+  const form = document.getElementById('lead');
+  if (form && 'IntersectionObserver' in window) {
+    new IntersectionObserver((es) => es.forEach((e) => bar.classList.toggle('away', e.isIntersecting))).observe(form);
+  }
+})();
