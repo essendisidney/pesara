@@ -72,7 +72,7 @@ export default function Profile() {
   }, [session]));
 
   function signOut() {
-    confirmAction(t('Sign out?'), t('Next time you will sign in with an SMS code and choose your PIN again.'), t('Sign out'), forgetPinAndSignOut);
+    confirmAction(t('Sign out?'), t('You will need an SMS code and a new PIN next time.'), t('Sign out'), forgetPinAndSignOut);
   }
   function changePin() {
     confirmAction(t('Change PIN'), t('Confirm your phone with an SMS code, then choose a new PIN.'), t('Continue'), forgetPinAndSignOut);
@@ -177,7 +177,7 @@ export default function Profile() {
         <Group title={t('Security')}>
           <ListItem icon="keypad-outline" title={t('Change PIN')} onPress={changePin} />
           {(canEnableFingerprint || (webBio && biometricAvailable)) && (
-            <ToggleRow icon="finger-print" title={t('Unlock with fingerprint')} subtitle={t('Use this phone’s fingerprint or face instead of typing your PIN')}
+            <ToggleRow icon="finger-print" title={t('Unlock with fingerprint')} subtitle={t('Instead of typing your PIN')}
               value={biometricAvailable}
               onChange={async (on) => {
                 if (on) setBioMsg((await enableFingerprint()) ? t('Fingerprint unlock is on for this phone.') : t('Fingerprint was not set up. Try again.'));

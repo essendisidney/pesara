@@ -153,7 +153,7 @@ export default function ReviewMember() {
       </Card>
       {starter?.status === 'due' && finance && (
         <>
-          <Body muted>M-Pesa payments from the app are recorded automatically. Record cash or bank payments here.</Body>
+          <Body muted>For cash or bank payments only.</Body>
           <Segmented<Method> label="Method" options={[{ value: 'cash', label: 'Cash' }, { value: 'bank', label: 'Bank' }, { value: 'mpesa', label: 'M-Pesa (manual)' }]} value={feeMethod} onChange={setFeeMethod} />
           <Field label="Receipt / reference (or reason to waive)" value={feeRef} onChangeText={setFeeRef} autoCapitalize="characters" />
           <Button label="Record registration received" variant="ghost" loading={busy === 'fee'}

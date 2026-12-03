@@ -36,7 +36,7 @@ export function SavingsCard({ memberId, balance, onChanged }: { memberId: string
   return (
     <Card>
       <ListItem icon="wallet-outline" tone="yellow" title={t('Your savings: {amount}', { amount: formatKsh(balance) })}
-        subtitle={t('Add to it through your field officer. You can take it out to M-Pesa any time.')} />
+        subtitle={t('Add through your officer. Withdraw to M-Pesa any time.')} />
       {pos && pos.pending_withdrawal_minor > 0 && (
         <Body muted>{t('{amount} is on its way to your M-Pesa.', { amount: formatKsh(pos.pending_withdrawal_minor) })}</Body>
       )}

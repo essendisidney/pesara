@@ -49,7 +49,7 @@ export default function CreatePin() {
     const ok = await enableFingerprint();
     setBusy(false);
     if (ok) await createPin(first!);
-    else setBioMsg(t('Fingerprint was not set up. You can try again, or turn it on later in Profile.'));
+    else setBioMsg(t('Fingerprint not set up. Try again later in Profile.'));
   }
 
   if (step === 'bio') {
@@ -61,7 +61,7 @@ export default function CreatePin() {
             <Ionicons name="finger-print" size={52} color={colors.yellow} />
           </View>
           <Text style={{ color: '#fff', fontFamily: fonts.figure, fontSize: 27, textAlign: 'center' }}>{t('PIN set. One more thing')}</Text>
-          <Body light>{t('Open Pesara with your fingerprint or face next time, instead of typing your PIN. Your PIN still works.')}</Body>
+          <Body light>{t('Open Pesara with your fingerprint next time.')}</Body>
           {bioMsg && <Text style={{ color: colors.yellow, textAlign: 'center' }}>{bioMsg}</Text>}
         </View>
         <View style={{ gap: 10, paddingBottom: 18 }}>

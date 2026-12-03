@@ -127,7 +127,7 @@ export default function Repayments() {
           </Card>
         );
       })}
-      {rows.length > 0 && <Body muted>{t('Members also get an SMS the day before, on the day and when late. Nothing extra is ever charged.')}</Body>}
+      {rows.length > 0 && <Body muted>{t('Members get SMS reminders. No late charges.')}</Body>}
     </ScrollScreen>
   );
 }

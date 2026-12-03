@@ -118,14 +118,14 @@ export default function FinanceDetail() {
         {refund && refund.deposit_minor + refund.fee_minor > 0 && (
           <Body>{t('We sent {amount} back to you on {date}, ref {ref}.', { amount: formatKsh(refund.deposit_minor + refund.fee_minor), date: formatDate(refund.created_at), ref: refund.reference ?? '' })}</Body>
         )}
-        {req.status === 'requested' && <Body muted>{t('Pesara is checking your request with the wholesaler. You will get an SMS with the price, usually within a working day.')}</Body>}
+        {req.status === 'requested' && <Body muted>{t('We are checking with the wholesaler. You will get the price by SMS.')}</Body>}
       </Card>
 
       {req.status === 'completed' && (
         <Card style={{ borderWidth: 1, borderColor: BRASS, alignItems: 'center', paddingVertical: 24 }}>
           <Ionicons name="ribbon-outline" size={30} color={colors.brass} />
           <Text style={{ fontFamily: fonts.figure, fontSize: 26, color: colors.ink, textAlign: 'center' }}>{t('Fully paid. Hongera!')}</Text>
-          <Body muted>{t('You paid {amount} for this order. It now counts on your Pesara record, and you can order again.', { amount: formatKsh(req.paid_minor) })}</Body>
+          <Body muted>{t('Paid off: {amount}. You can order again.', { amount: formatKsh(req.paid_minor) })}</Body>
         </Card>
       )}
 
@@ -135,7 +135,7 @@ export default function FinanceDetail() {
           <Body muted>
             {qard
               ? t('Interest-free. You pay back exactly what you receive.')
-              : t('Pesara buys this from {seller} and sells it to you at this fixed price. No interest and no late penalties.', { seller: req.supplier_name })}
+              : t('Bought from {seller} at this fixed price. No interest, no late charges.', { seller: req.supplier_name })}
           </Body>
           {qard ? (
             <>
@@ -158,7 +158,7 @@ export default function FinanceDetail() {
             <Row label={t('Processing fee')} value={formatKsh(req.processing_fee_minor)} />
             <Row label={t('Upfront total')} value={formatKsh(req.deposit_minor + (req.processing_fee_minor ?? 0))} strong />
           </View>
-          <Body muted>{t('The first payment is 7 days after Pesara pays for your stock, then every 7 days. No late penalties.')}</Body>
+          <Body muted>{t('First payment 7 days after payout, then weekly. No late charges.')}</Body>
           <Row label={t('Offer open until')} value={formatDate(req.offer_expires_at)} />
           {req.admin_note && <Body>{req.admin_note}</Body>}
           <Button label={t('Accept offer')} variant="accent" onPress={confirmAccept} loading={busy === 'accept'} />

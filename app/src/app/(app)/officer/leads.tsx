@@ -52,17 +52,17 @@ export default function Leads() {
   if (!rows) return <ScrollScreen title={t('Website leads')}><Loading /></ScrollScreen>;
   return (
     <ScrollScreen title={t('Website leads')} onRefresh={load}>
-      <Body muted>{t('People who asked for stock on pesara.ke. Call them the same day.')}</Body>
+      <Body muted>{t('Call them the same day.')}</Body>
       {link && (
         <Card>
           <Text style={{ fontWeight: '800', color: colors.ink }}>{t('Your own link')}</Text>
-          <Body muted>{t('Share it on WhatsApp or Facebook. Everyone who asks through it comes to you.')}</Body>
+          <Body muted>{t('Everyone who asks through it comes to you.')}</Body>
           <Text selectable style={{ color: colors.green, fontWeight: '700' }}>{link.replace('https://', '')}</Text>
           <Button label={t('Share my link')} icon="share-social-outline" onPress={shareLink} />
         </Card>
       )}
       {error && <ErrorText>{error}</ErrorText>}
-      {rows.length === 0 && <Empty icon="globe-outline" title={t('No leads yet')} body={t('When someone asks on pesara.ke in your area, they show here and you get an SMS.')} />}
+      {rows.length === 0 && <Empty icon="globe-outline" title={t('No leads yet')} body={t('New leads in your area show here.')} />}
       {rows.map((l) => (
         <Card key={l.id}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>

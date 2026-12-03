@@ -269,7 +269,7 @@ export default function AdminStock() {
           </Card>
           {upfrontDue && (
             <>
-              <Body muted>M-Pesa payments from the app are recorded automatically. Record cash or bank payments here.</Body>
+              <Body muted>For cash or bank payments only.</Body>
               <Segmented<Method> label="Method" options={[{ value: 'cash', label: 'Cash' }, { value: 'bank', label: 'Bank' }, { value: 'mpesa', label: 'M-Pesa (manual)' }]} value={payMethod} onChange={setPayMethod} />
               <Field label="Receipt / reference" value={reference} onChangeText={setReference} autoCapitalize="characters" />
               <Button label={`Record ${formatKsh(upfront.amount_minor)} received`} variant="ghost"
@@ -296,7 +296,7 @@ export default function AdminStock() {
         </>
       )}
       {req.status === 'accepted' && upfrontDue && (
-        <Body muted>Waiting for the member to pay the upfront amount before paying out.</Body>
+        <Body muted>Waiting for the upfront payment.</Body>
       )}
 
       {['requested', 'offered', 'accepted'].includes(req.status) && (
@@ -311,7 +311,7 @@ export default function AdminStock() {
       {(req.status === 'supplier_paid' || req.status === 'delivered') && outstanding > 0 && (
         <>
           <Heading>Record a payment</Heading>
-          <Body muted>M-Pesa payments from the app are recorded automatically. Use this for cash or bank payments.</Body>
+          <Body muted>For cash or bank payments only.</Body>
           <Field label="Amount (KSh)" value={payAmount} onChangeText={setPayAmount} keyboardType="number-pad" />
           <Segmented<Method> label="Method" options={[{ value: 'cash', label: 'Cash' }, { value: 'bank', label: 'Bank' }, { value: 'mpesa', label: 'M-Pesa (manual)' }]} value={payMethod} onChange={setPayMethod} />
           <Field label="Receipt / reference" value={reference} onChangeText={setReference} autoCapitalize="characters" />

@@ -24,7 +24,7 @@ export default function CheckRecord() {
   return (
     <ScrollScreen title={t('Check a member record')}>
       <Card>
-        <Body muted>{t('Enter the member number, the check code and the date printed on the record.')}</Body>
+        <Body muted>{t('Enter the details printed on the record.')}</Body>
         <Field label={t('Member number')} value={no} onChangeText={setNo} autoCapitalize="characters" />
         <Field label={t('Check code')} value={code} onChangeText={setCode} autoCapitalize="characters" maxLength={8} />
         <Field label={t('Date on the record (YYYY-MM-DD)')} value={date} onChangeText={setDate} />

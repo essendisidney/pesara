@@ -182,7 +182,7 @@ export default function Express() {
     });
     setBusy(false);
     if (e) return setError(friendlyError(e));
-    setMsg(t('Recorded. The guarantor gets an SMS telling them they are standing behind her.'));
+    setMsg(t('Recorded. The guarantor gets an SMS.'));
     refresh();
   }
 
@@ -192,7 +192,7 @@ export default function Express() {
     const { error: e } = await supabase.rpc('request_savings_withdrawal', { p_member: found.member_id, p_amount_minor: amt });
     setBusy(false);
     if (e) return setError(friendlyError(e));
-    setMsg(t('Sent to finance: refund {amount} to {phone}. The member gets an SMS when it is paid.', { amount: formatKsh(amt), phone: formatKenyanPhone(found.phone) }));
+    setMsg(t('Sent to finance: refund {amount} to {phone}.', { amount: formatKsh(amt), phone: formatKenyanPhone(found.phone) }));
     refresh();
   }
 
@@ -203,12 +203,12 @@ export default function Express() {
 
   return (
     <ScrollScreen title="Duka Stock Express" onRefresh={() => (found ? find(found.phone) : undefined)}>
-      <Body muted>{t('Pesara buys the stock and pays the wholesaler directly. Limits come from her chama savings (5 times, treasurer confirmed) or, with no chama, half a month’s business takings with a guarantor, and from how many orders she has paid off. The member pays a 15% deposit and the processing fee now, then weekly. The price is fixed today and nothing is added for paying late.')}</Body>
+      <Body muted>{t('Limit: 5 times her chama savings, or half a month’s takings with a guarantor. 15% deposit and fee now, then weekly. Fixed price, no late charges.')}</Body>
       <Card>
         <Field label={t('Member’s phone number')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="0712 345 678"
           onSubmitEditing={() => find()} />
         <Button label={t('Find member')} onPress={() => find()} loading={busy && !found} />
-        {notFound && <Body muted>{t('No member with that number. Register them first, and they need to finish their details in the app.')}</Body>}
+        {notFound && <Body muted>{t('No member with that number. Register them first.')}</Body>}
       </Card>
 
       {found && (
@@ -231,7 +231,7 @@ export default function Express() {
                 options={[{ value: 'chama', label: t('Yes, a chama') }, { value: 'business', label: t('No chama') }]} />
               {route === 'chama' ? (
                 <>
-                  <Body muted>{t('Ask her chama treasurer how much she has saved in the chama. The money stays with the chama; Pesara only records the figure and the treasurer gets an SMS to confirm it. Limit: 5 times her chama savings.')}</Body>
+                  <Body muted>{t('Ask the treasurer her chama savings. The treasurer gets an SMS to confirm. Limit: 5 times savings.')}</Body>
                   <Field label={t('Her chama savings (KSh)')} value={cSav} onChangeText={setCSav} keyboardType="number-pad" />
                   <Field label={t('Chama name')} value={cName} onChangeText={setCName} />
                   <Field label={t('Treasurer: full name')} value={tName} onChangeText={setTName} />
@@ -240,7 +240,7 @@ export default function Express() {
                 </>
               ) : (
                 <>
-                  <Body muted>{t('Look at her last 3 months of M-Pesa statements or till takings, or ask a wholesaler who supplies her. Limit: half of one month’s takings. Add a guarantor who knows her; they get an SMS.')}</Body>
+                  <Body muted>{t('Check 3 months of M-Pesa or till takings. Limit: half a month’s takings. Add a guarantor.')}</Body>
                   <Segmented<'mpesa_statement' | 'till' | 'wholesaler'> label={t('How you checked')} value={evidence} onChange={setEvidence}
                     options={[{ value: 'mpesa_statement', label: t('M-Pesa statement') }, { value: 'till', label: t('Till takings') }, { value: 'wholesaler', label: t('Wholesaler') }]} />
                   <Field label={t('Her business takes about (KSh a month)')} value={takings} onChangeText={setTakings} keyboardType="number-pad" />
@@ -281,7 +281,7 @@ export default function Express() {
           <Segmented<ExpressPlan> label={t('Pay back over')} value={plan} onChange={setPlan}
             options={[...OPEN_PLANS, ...(d90?.eligible ? ['duka_90' as ExpressPlan] : [])].map((k) => ({ value: k, label: t(EXPRESS_PLANS[k].label) }))} />
           {d90?.eligible && plan !== 'duka_90' && (
-            <Body muted>{t('This client has earned 3-month Duka Stock: up to {cap}, weekly payment no more than {weekly}. Best for seasonal bulk stock or equipment, not weekly restocking.', { cap: formatKsh(d90.cap_minor), weekly: formatKsh(d90.max_weekly_minor) })}</Body>
+            <Body muted>{t('3-month Duka Stock unlocked: up to {cap}, weekly up to {weekly}.', { cap: formatKsh(d90.cap_minor), weekly: formatKsh(d90.max_weekly_minor) })}</Body>
           )}
           {plan === 'duka_90' && d90 && quote && (quote.weekly[0] > d90.max_weekly_minor || total > d90.cap_minor) && (
             <ErrorText>{total > d90.cap_minor
@@ -299,8 +299,8 @@ export default function Express() {
               <Row label={t('{n} weekly payments', { n: quote.weeks })} value={formatKsh(quote.weekly[0])} strong />
               {!!found.express.registration_due_minor && <Row label={t('Registration (first order only)')} value={formatKsh(found.express.registration_due_minor)} />}
               <Body muted>{found.express.registration_due_minor
-                ? t('She pays the deposit, the processing fee from the fee guide and the KSh 600 registration together, in one M-Pesa.')
-                : t('Plus the processing fee from the fee guide, paid with the deposit.')}</Body>
+                ? t('Deposit, fee and KSh 600 registration in one M-Pesa.')
+                : t('Plus the processing fee, paid with the deposit.')}</Body>
               {total > found.express.limit_minor && <ErrorText>{t('Above the member’s limit of {amount}.', { amount: formatKsh(found.express.limit_minor) })}</ErrorText>}
             </View>
           )}
@@ -331,7 +331,7 @@ export default function Express() {
           {o.status === 'accepted' && <ContractsCard requestId={o.id} staff />}
           {o.status === 'accepted' && o.upfront && o.upfront.status === 'due' && !o.upfront.checking && (
             <>
-              <Body>{t('The member pays {amount} upfront (deposit and fee, plus registration on her first order) to {to}. Enter the M-Pesa code from their message.', { amount: formatKsh(o.upfront.amount_minor), to: PAY_TO })}</Body>
+              <Body>{t('Member pays {amount} upfront to {to}. Enter the M-Pesa code.', { amount: formatKsh(o.upfront.amount_minor), to: PAY_TO })}</Body>
               <Field label={t('M-Pesa code')} value={code} onChangeText={setCode} autoCapitalize="characters" placeholder={t('e.g. UKU754JAHB')} maxLength={12} />
               <Button label={t('Send for checking')} variant="accent" onPress={() => sendPayment(o, true)} loading={busy} />
             </>
@@ -358,13 +358,13 @@ export default function Express() {
       {found && sv && refundable > 0 && (
         <Card>
           <Heading>{t('Refund old savings')}</Heading>
-          <Body muted>{t('Pesara no longer holds savings. This member has {amount} from before, which goes back to her M-Pesa.', { amount: formatKsh(refundable) })}</Body>
+          <Body muted>{t('{amount} of old savings goes back to her M-Pesa.', { amount: formatKsh(refundable) })}</Body>
           <Button label={t('Ask finance to refund {amount}', { amount: formatKsh(refundable) })} variant="ghost" onPress={() => requestRefund(refundable)} loading={busy} />
         </Card>
       )}
       {error && !found && <ErrorText>{error}</ErrorText>}
       {found && !o && found.express.hold && error && <ErrorText>{error}</ErrorText>}
-      <Text style={{ color: colors.muted, fontSize: 12 }}>{t('Weekly payments confirmed by finance show on the member’s passbook and SMS.')}</Text>
+      <Text style={{ color: colors.muted, fontSize: 12 }}>{t('Confirmed payments show on the member’s passbook.')}</Text>
     </ScrollScreen>
   );
 }

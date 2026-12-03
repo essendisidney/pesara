@@ -48,7 +48,7 @@ export default function MyRecord() {
         <View style={{ padding: 12, borderRadius: 12, backgroundColor: colors.greenSoft }}>
           <Text style={{ color: colors.ink }}>{t('Check code {code} · {date}', { code: r.check_code, date: formatDate(r.as_of) })}</Text>
         </View>
-        <Body muted>{t('Show or send this to a supplier, landlord or lender. They can ask Pesara to confirm the check code.')}</Body>
+        <Body muted>{t('Share it with a supplier or landlord. They can check the code with Pesara.')}</Body>
         <Button label={t('Share my record')} icon="share-outline" onPress={() => Share.share({ message: text })} />
         {Platform.OS === 'web' && <Button label={t('Print or save as PDF')} variant="ghost" icon="print-outline" onPress={() => window.print()} />}
       </Card>
@@ -59,7 +59,7 @@ export default function MyRecord() {
           <Row label={t('This month')} value={formatKsh(s.this_month_minor)} />
           {s.mine_minor > 0 && <Row label={t('Your part')} value={formatKsh(s.mine_minor)} />}
           {s.paid_out_minor > 0 && <Body muted>{t('{amount} already given to {who}.', { amount: formatKsh(s.paid_out_minor), who: s.recipients.join(', ') })}</Body>}
-          <Body muted>{t('Round up when you pay your officer, and the extra goes to Sadaqah.')}</Body>
+          <Body muted>{t('Round up and the extra goes to Sadaqah.')}</Body>
         </Card>
       )}
     </ScrollScreen>

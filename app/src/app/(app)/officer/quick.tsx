@@ -48,7 +48,7 @@ export default function QuickRegister() {
 
   return (
     <ScrollScreen title={t('Register a member')}>
-      <Body muted>{t('Takes a minute. The member adds their ID and photos later, when they open app.pesara.ke and sign in with this number.')}</Body>
+      <Body muted>{t('One minute. They add their ID later in the app.')}</Body>
       <Card>
         <Field label={t('Full name')} value={name} onChangeText={setName} autoCapitalize="words" placeholder={t('e.g. Fatima Wanyama')} />
         <Field label={t('Phone number')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="0712 345 678" />
@@ -62,7 +62,7 @@ export default function QuickRegister() {
         <Card>
           <Text style={{ fontWeight: '700', color: colors.good }}>{t('Saved {n} just now', { n: saved.length })}</Text>
           {saved.map((s) => <Body key={s.phone}>{`${s.name} · ${formatKenyanPhone(s.phone)}`}</Body>)}
-          <Body muted>{t('Tell each one: open app.pesara.ke, sign in with this number, and finish your details.')}</Body>
+          <Body muted>{t('Tell them: open app.pesara.ke and finish their details.')}</Body>
           <Button label={t('Record what they paid')} onPress={() => router.push('/officer/collect')} />
         </Card>
       )}

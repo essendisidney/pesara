@@ -54,7 +54,7 @@ export default function StaffDetails() {
   const bank = f.pay_method === 'bank';
   return (
     <ScrollScreen title={t('My staff details')}>
-      <Body muted>{t('Payroll needs these once. Only you and finance can see them.')}</Body>
+      <Body muted>{t('Needed once for payroll. Only you and finance see them.')}</Body>
       <Card>
         <Field label={t('ID number')} value={f.national_id} onChangeText={set('national_id')} keyboardType="number-pad" />
         <Field label={t('Date of birth')} hint="YYYY-MM-DD" value={f.date_of_birth} onChangeText={set('date_of_birth')} placeholder="1995-06-30" />

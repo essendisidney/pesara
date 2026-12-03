@@ -34,7 +34,7 @@ export function RewardsCard({ requests }: { requests: StockRequest[] }) {
     const { error: e } = await supabase.rpc('repeat_order', { p_request: again.id });
     setBusy(false);
     if (e) return setError(friendlyError(e));
-    setMsg(t('Sent. Your officer will confirm the price with you, then Pesara pays the wholesaler.'));
+    setMsg(t('Sent. Your officer will confirm the price.'));
   }
 
   if (!r) return null;
@@ -76,7 +76,7 @@ export function RewardsCard({ requests }: { requests: StockRequest[] }) {
       )}
       {msg && <Text style={{ color: colors.good, fontWeight: '700' }}>{msg}</Text>}
       {error && <ErrorText>{error}</ErrorText>}
-      <Text style={{ color: colors.muted, fontSize: 12.5 }}>{t('Bring a duka owner to Pesara: when they repay their first order, your next fee is free. Give your officer their number.')}</Text>
+      <Text style={{ color: colors.muted, fontSize: 12.5 }}>{t('Bring a duka owner: when they repay their first order, your next fee is free.')}</Text>
     </SoftCard>
   );
 }

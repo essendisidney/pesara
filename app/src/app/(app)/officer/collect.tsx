@@ -119,7 +119,7 @@ export default function Collect() {
     setBusy(false);
     if (!res.queued && res.error) return setError(friendlyError(res.error));
     setDone(res.queued
-      ? t('No signal: {amount} for {n} member(s) is saved on this phone and will send by itself when you have signal.', { amount: formatKsh(sentMinor), n: lines.length })
+      ? t('No signal: {amount} saved on this phone. It sends itself later.', { amount: formatKsh(sentMinor), n: lines.length })
       : t('Sent for checking: {amount} for {n} member(s).', { amount: formatKsh(sentMinor), n: lines.length }));
     setPicks({}); setPayments([{ ...EMPTY_PAYMENT }]);
     load();
@@ -130,8 +130,8 @@ export default function Collect() {
   return (
     <ScrollScreen title={t('Send collections')} onRefresh={load}>
       <OutboxBanner />
-      <Body muted>{t('Send the money you collected to Pesara (Paybill {p}, Account {a}), ideally in one M-Pesa payment. Then tick what each member paid and enter the M-Pesa code. If the money went in several payments, add each one.', { p: pay.paybill, a: pay.account })}</Body>
-      {people.length === 0 && <Body muted>{t('Register members first with Register a member. Only people you registered appear here.')}</Body>}
+      <Body muted>{t('Pay what you collected to Paybill {p}, Account {a}. Then enter what each member paid and the M-Pesa code.', { p: pay.paybill, a: pay.account })}</Body>
+      {people.length === 0 && <Body muted>{t('Only members you registered show here.')}</Body>}
       {groups.length > 0 && (
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
@@ -147,7 +147,7 @@ export default function Collect() {
           {group && (
             <Button label={t('Fill each member\'s weekly payment')} variant="ghost" icon="flash-outline" onPress={fillDues} />
           )}
-          {group && <Body muted>{t('The treasurer can send the whole group\'s money in one M-Pesa payment. Enter that one code below.')}</Body>}
+          {group && <Body muted>{t('The treasurer can pay for the whole group in one M-Pesa.')}</Body>}
         </View>
       )}
       {visible.map((p) => {

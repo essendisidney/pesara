@@ -74,7 +74,7 @@ export function OfficerToday({ showOfficer = false }: { showOfficer?: boolean })
     setLocMsg(null);
     if (nearest) return setNearest(false);
     try { setHere(await position()); setNearest(true); }
-    catch { setLocMsg(t('Switch on location for this site to sort visits by distance.')); }
+    catch { setLocMsg(t('Turn on location to sort by distance.')); }
   }
   async function saveHere(v: Visit) {
     setLocMsg(null);
@@ -86,7 +86,7 @@ export function OfficerToday({ showOfficer = false }: { showOfficer?: boolean })
       if (e) return setLocMsg(friendlyError(e));
       setLocs({ ...locs, [v.member_phone]: { ...l, lat: p.lat, lng: p.lng } });
       setLocMsg(t('Duka location saved.'));
-    } catch { setLocMsg(t('Switch on location for this site, stand at the duka and try again.')); }
+    } catch { setLocMsg(t('Turn on location, stand at the duka, try again.')); }
   }
 
   if (!day) return null;

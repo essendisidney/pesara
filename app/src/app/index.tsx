@@ -58,7 +58,7 @@ export default function Welcome() {
 
         <View style={{ flex: 1, justifyContent: 'center', gap: 12, minHeight: 180 }}>
           <Title light>{t('Stock for your shop. A fixed price. No interest.')}</Title>
-          <Body light>{t('Pesara buys the stock you need and sells it to you at a price fixed on day one. Pay weekly over M-Pesa.')}</Body>
+          <Body light>{t('Pesara buys your stock at a fixed price. Pay weekly on M-Pesa.')}</Body>
         </View>
 
         <View style={{ gap: 12 }}>
@@ -72,7 +72,7 @@ export default function Welcome() {
             </Pressable>
           ) : (
             <Text style={{ color: 'rgba(255,255,255,0.6)', textAlign: 'center', fontSize: 13 }}>
-              {t('We will send a 6-digit code by SMS. New to Pesara? A field officer registers you first.')}
+              {t('We will SMS you a 6-digit code.')}
             </Text>
           )}
         </View>

@@ -118,7 +118,7 @@ function BankView({ accounts, onChanged }: { accounts: Account[]; onChanged: () 
     <>
       <Card>
         <Heading>Add the KCB statement</Heading>
-        <Body muted>Open the statement in Excel (or the PDF), select the whole table with its headings, copy and paste it here. Lines already added are skipped, so you can paste the same statement again.</Body>
+        <Body muted>Copy the whole statement table, with headings, and paste it here.</Body>
         <Field label="Statement" value={text} onChangeText={setText} multiline numberOfLines={6} placeholder="Transaction Date   Narrative   Money Out   Money In   Balance …" />
         {read?.error && <ErrorText>{read.error}</ErrorText>}
         {read && !read.error && (
@@ -147,7 +147,7 @@ function BankView({ accounts, onChanged }: { accounts: Account[]; onChanged: () 
       {rec && rec.books_only.length > 0 && (
         <>
           <Heading>{`In the books, not on the statement (${rec.books_only.length})`}</Heading>
-          <Body muted>Usually money still on its way, or booked on a different day. If something here never shows on KCB, it may have been recorded wrongly: fix it under Corrections.</Body>
+          <Body muted>Usually money still on its way. If it never reaches KCB, fix it under Corrections.</Body>
           <Card>
             {rec.books_only.slice(0, 30).map((b) => (
               <Row key={b.line_id} label={`${formatDate(b.date)} · ${b.memo}`} value={b.in_minor ? `+${formatKsh(b.in_minor)}` : `−${formatKsh(b.out_minor)}`} />
@@ -196,7 +196,7 @@ function SortCard({ line, books, accounts, onDone }: { line: SortLine; books: Bo
           ...(same.length ? [{ value: 'match' as Act, label: 'Already booked' }] : []),
           { value: 'ignore', label: 'Leave out' },
         ]} />
-      {act === 'member' && <Body muted>It goes to "No member yet". Place it there once you know whose it is.</Body>}
+      {act === 'member' && <Body muted>It goes to No member yet.</Body>}
       {act === 'account' && (
         <>
           <AccountPicker accounts={accounts} value={code} onChange={setCode} exclude={['1100', '2800']} label={isIn ? 'Where it came from' : 'What it paid for'} />
@@ -226,7 +226,7 @@ function NoMemberView({ accounts, onChanged }: { accounts: Account[]; onChanged:
   if (!items) return null;
   return (
     <>
-      <Body muted>Money that reached Pesara before we knew whose it was. Find the member by phone and put it on their fee or order; they get the usual receipt.</Body>
+      <Body muted>Money we cannot match to a member yet. Find the member by phone.</Body>
       {items.length === 0 && <Card><Body>Nothing waiting. Every payment has a member.</Body></Card>}
       {items.map((p) => <PlaceCard key={p.entry_id} item={p} accounts={accounts} onDone={() => { load(); onChanged(); }} />)}
     </>
@@ -370,7 +370,7 @@ function FixView({ accounts, onChanged }: { accounts: Account[]; onChanged: () =
     <>
       <Card>
         <Heading>Correct the books</Heading>
-        <Body muted>For mistakes and moves between accounts. "Goes up" and "goes down" must be equal. Member accounts change only through payments, so they are not listed.</Body>
+        <Body muted>For mistakes and moves between accounts. Both sides must be equal.</Body>
         <Field label="What happened and why" value={memo} onChangeText={setMemo} placeholder="e.g. KSh 3,000 paid into GAB was really sent to KCB" />
         {lines.map((l, i) => (
           <View key={i} style={{ gap: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.line }}>

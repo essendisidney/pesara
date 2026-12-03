@@ -90,7 +90,7 @@ export function PayToBank({ target, amountMinor, fixedAmount, client = defaultCl
           <Button label={t('Pay now with M-Pesa')} icon="phone-portrait-outline" onPress={payNow} loading={mpesa.busy} />
           {mpesa.message && <Body>{t(mpesa.message)}</Body>}
           {mpesa.error && <ErrorText>{t(mpesa.error)}</ErrorText>}
-          <Body muted>{t('We send a prompt to your phone. Enter your M-Pesa PIN and the payment is recorded at once. Or pay by Paybill below.')}</Body>
+          <Body muted>{t('Enter your M-Pesa PIN on the prompt. Or use Paybill below.')}</Body>
         </View>
       )}
       {!pending && (
@@ -106,7 +106,7 @@ export function PayToBank({ target, amountMinor, fixedAmount, client = defaultCl
           <Button label={t('See the payment sign')} variant="ghost" icon="image-outline" onPress={() => router.push('/pay')} />
           {!fixedAmount && <Field label={t('Amount you paid (KSh)')} value={amount} onChangeText={setAmount} keyboardType="number-pad" />}
           <Field label={t('M-Pesa code from your SMS')} value={ref} onChangeText={setRef} autoCapitalize="characters" placeholder={t('e.g. UKU754JAHB')} maxLength={12} />
-          <Body muted>{t('Pesara checks the payment, usually the same day, and it then shows on your statement.')}</Body>
+          <Body muted>{t('It shows on your statement once checked.')}</Body>
           {error && <ErrorText>{error}</ErrorText>}
           <Button label={t('I have paid')} variant="accent" icon="checkmark-circle-outline" onPress={submit} loading={busy} />
         </>

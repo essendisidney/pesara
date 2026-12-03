@@ -186,7 +186,7 @@ export default function Calculator() {
             <Line label={t('Markup ({pct}%)', { pct: EXPRESS_PLANS[plan].markupBps / 100 })} value={formatKsh(q.markup)} />
             <Line label={t('Fixed price, never more')} value={formatKsh(q.price)} strong />
           </Card>
-          <Text style={s.foot}>{t('Dates assume the stock is paid for today: the first payment is 7 days after, then every 7 days. No extra charge for paying late. Pay to {to}.', { to: PAY_TO })}</Text>
+          <Text style={s.foot}>{t('First payment 7 days after payout, then weekly. No late charges. Pay to {to}.', { to: PAY_TO })}</Text>
 
           <Button label={t('Send on WhatsApp')} icon="logo-whatsapp" onPress={share} disabled={upfront == null} />
           <Button label={copied ? t('Copied') : t('Copy the message')} variant="ghost" icon={copied ? 'checkmark' : 'copy-outline'} onPress={copy} disabled={upfront == null} />

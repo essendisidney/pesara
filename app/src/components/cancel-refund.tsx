@@ -51,7 +51,7 @@ export function CancelRefundCard({ requestId, depositMinor, feeMinor, upfrontPai
           <Row label="Deposit back" value={formatKsh(depositMinor)} />
           {feeMinor > 0 && <Row label="Processing fee back" value={refundFee ? formatKsh(feeMinor) : 'Kept'} />}
           <Row label="Send to the member" value={formatKsh(total)} strong />
-          <Body muted>Send the money from KCB to the member's M-Pesa first, then enter the code from the SMS.</Body>
+          <Body muted>Send from KCB to the member’s M-Pesa, then enter the code.</Body>
           <Field label="Refund M-Pesa or bank code" value={ref} onChangeText={setRef} autoCapitalize="characters" maxLength={20} />
           <Segmented<'kcb' | 'staff'> label="Paid from" value={from} onChange={setFrom} options={[{ value: 'kcb', label: 'KCB' }, { value: 'staff', label: 'My M-Pesa' }]} />
         </>

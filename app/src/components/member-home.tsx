@@ -68,7 +68,7 @@ export function MemberHome({ summary, requests, instalments, savingsMinor, today
           </>
         ) : (
           <>
-            <Text style={{ fontSize: 15, color: H.cream, lineHeight: 22 }}>{t('Nothing to pay right now. Order stock for your duka and pay it back weekly.')}</Text>
+            <Text style={{ fontSize: 15, color: H.cream, lineHeight: 22 }}>{t('Nothing to pay right now.')}</Text>
             <GoldButton label={t('Get stock')} icon="cart-outline" onPress={() => router.push('/finance')} />
           </>
         )}

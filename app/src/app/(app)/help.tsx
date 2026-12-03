@@ -6,7 +6,7 @@ export default function Help() {
   const t = useT();
   return (
     <ScrollScreen title={t('Help')}>
-      <Body muted>{t('Tell Pesara about a problem with a payment, your officer, an order, fees or messages. We will call you back.')}</Body>
+      <Body muted>{t('Tell us the problem. We will call you back.')}</Body>
       <ComplaintsPanel mode="member" />
     </ScrollScreen>
   );

@@ -85,7 +85,7 @@ export default function Finance() {
           <View pointerEvents="none" style={styles.ring} />
           <View pointerEvents="none" style={styles.ring2} />
           <Text style={styles.heroTitle}>{t('What can Pesara buy for you?')}</Text>
-          <Text style={styles.heroBody}>{t('Pesara buys it, then sells it to you at one price agreed before you say yes. You pay it off in small instalments.')}</Text>
+          <Text style={styles.heroBody}>{t('Pesara buys it and sells it to you at one fixed price. Pay weekly.')}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {[t('No interest'), t('No late fees'), t('Price fixed upfront')].map((x) => (
               <View key={x} style={styles.chip}>
@@ -127,10 +127,10 @@ export default function Finance() {
         <Heading>{t('How it works')}</Heading>
         <Card>
           {[
-            [t('Ask'), t('Tell us what you need and the seller. It takes about two minutes.')],
-            [t('Get your price'), t('Pesara checks with the seller and sends one fixed price by SMS.')],
-            [t('Pay the deposit and sign'), t('You pay the deposit and processing fee, and sign with a code.')],
-            [t('Pesara buys, you pay in instalments'), t('Pesara pays the seller directly. Then you pay your instalments, the first one a week later.')],
+            [t('Ask'), t('Tell us what you need and from whom.')],
+            [t('Get your price'), t('You get one fixed price by SMS.')],
+            [t('Pay the deposit and sign'), t('Pay the deposit and fee, then sign with a code.')],
+            [t('Pesara buys, you pay in instalments'), t('Pesara pays the seller. Your first payment is a week later.')],
           ].map(([title, body], i) => (
             <View key={title} style={{ flexDirection: 'row', gap: 12, paddingVertical: 8 }}>
               <View style={styles.step}><Text style={styles.stepNo}>{i + 1}</Text></View>
@@ -145,7 +145,7 @@ export default function Finance() {
         <Heading>{t('My orders')}</Heading>
         <Card>
           {requests.length === 0 ? (
-            <Empty icon="folder-open-outline" title={t('No orders yet')} body={t('Choose what you need above to start. It takes about two minutes.')} />
+            <Empty icon="folder-open-outline" title={t('No orders yet')} body={t('Choose what you need above.')} />
           ) : (
             requests.map((r) => (
               <ListItem

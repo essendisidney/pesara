@@ -82,7 +82,7 @@ export default function RegisterMember() {
       {step === 'phone' && (
         <>
           <Heading>{t('Member’s phone number')}</Heading>
-          <Body muted>{t('Use the member’s own phone number. We will send them a 6-digit code by SMS.')}</Body>
+          <Body muted>{t('Use the member’s own phone. They get an SMS code.')}</Body>
           <Field label={t('Phone number')} value={phoneInput} onChangeText={setPhoneInput} keyboardType="phone-pad" placeholder="0712 345 678" />
           {error && <ErrorText>{error}</ErrorText>}
           <Button label={t('Send code to the member')} onPress={sendCode} loading={busy} icon="chatbox-ellipses-outline" />
@@ -109,7 +109,7 @@ export default function RegisterMember() {
       {step === 'pay' && (
         <>
           <Heading>{t('Registration fee')}</Heading>
-          <Body muted>{t('Either the member pays KSh 600 from their own phone below, or you collect the registration and Passbook and send them together later under Send collections.')}</Body>
+          <Body muted>{t('The member pays KSh 600 below, or you collect it with Send collections.')}</Body>
           {fee ? <FeeCard fee={fee} client={member} onPaid={loadFee} /> : <Body muted>{t('Loading…')}</Body>}
           <Button label={fee?.status === 'due' ? t('Finish (I collected it, or they will pay later)') : t('Finish')} variant={fee?.status === 'due' ? 'ghost' : 'primary'} onPress={finish} />
         </>
@@ -118,7 +118,7 @@ export default function RegisterMember() {
       {step === 'done' && (
         <Card style={{ backgroundColor: colors.greenSoft }}>
           <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>{t('Registration sent for review')}</Text>
-          <Body>{t('We will SMS {phone} once the account is approved. They can sign in on their own phone any time with this number.', { phone: formatKenyanPhone(phone) })}</Body>
+          <Body>{t('We will SMS {phone} once approved.', { phone: formatKenyanPhone(phone) })}</Body>
           <Button label={t('Register another member')} onPress={() => router.replace('/officer/register')} />
           <Button label={t('Back to my list')} variant="ghost" onPress={() => router.replace('/officer')} />
         </Card>

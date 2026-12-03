@@ -21,7 +21,7 @@ export default function Guides() {
   }, []));
   return (
     <ScrollScreen title={t('Staff guides')}>
-      <Body muted>{t('How we work at Pesara. Each copy is made for you and stamped. Keep it to yourself: it is not for members or anyone outside Pesara.')}</Body>
+      <Body muted>{t('How we work at Pesara. For staff only.')}</Body>
       {!rows ? <Loading /> : rows.length === 0 ? <Empty icon="book-outline" title={t('No guides for you yet')} body={t('Ask the Head of Operations.')} /> : rows.map((g) => (
         <Card key={g.slug}>
           <Text style={{ fontWeight: '800', color: colors.ink, fontSize: 16 }}>{t(g.title)}</Text>

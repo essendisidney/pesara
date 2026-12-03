@@ -64,7 +64,7 @@ export default function FinishDetails() {
       {step === 'phone' && (
         <>
           <Heading>{name ?? t('Client’s phone number')}</Heading>
-          <Body muted>{t('Do this with the client next to you. We send a 6-digit code to their phone; they read it to you.')}</Body>
+          <Body muted>{t('With the client next to you: they read you the SMS code.')}</Body>
           <Field label={t('Phone number')} value={phoneInput} onChangeText={setPhoneInput} keyboardType="phone-pad" placeholder="0712 345 678" />
           {error && <ErrorText>{error}</ErrorText>}
           <Button label={t('Send code to the client')} onPress={sendCode} loading={busy} icon="chatbox-ellipses-outline" />

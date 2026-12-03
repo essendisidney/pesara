@@ -158,8 +158,8 @@ export default function Apply() {
         <Row label={qard ? t('You are asking for') : t('Total cost')} value={formatKsh(total)} strong />
         <Body muted>
           {qard
-            ? t('Interest-free. You pay back exactly this amount over 12 weeks. You need 3 months of saving with your chama.')
-            : t('You will get an offer with the deposit, fee, price and every payment before anything is bought.')}
+            ? t('No interest. Pay back the same amount over 12 weeks. Needs 3 months of chama savings.')
+            : t('You see the full price before anything is bought.')}
         </Body>
         {product.savings_multiple > 0 && (
           <Body muted>{t('You can get up to {n} times your chama savings.', { n: product.savings_multiple })}</Body>

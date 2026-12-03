@@ -68,13 +68,13 @@ export default function ProductRequest() {
     });
     setBusy(false);
     if (e) return setError(friendlyError(e));
-    setDone(t('Sent to finance. They will check the client and send the offer by SMS.'));
+    setDone(t('Sent to finance. The offer comes by SMS.'));
     setItems([{ ...EMPTY }]); setSeller(''); setPay(''); setNote('');
   }
 
   return (
     <ScrollScreen title={t('Asset, boda or school fees')}>
-      <Body muted>{t('Send a request for a client. Finance checks whether they qualify, makes the offer and the client accepts it in the app or by SMS.')}</Body>
+      <Body muted>{t('Finance checks the client and sends the offer.')}</Body>
       <Card>
         <Field label={t('Member’s phone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="0712 345 678" />
         <Button label={t('Find member')} onPress={find} loading={busy && !found} />
@@ -108,9 +108,9 @@ export default function ProductRequest() {
           <Field label={t('Chama guarantor: phone')} value={gPhone} onChangeText={setGPhone} keyboardType="phone-pad" />
           <Field label={t('Note for finance (optional)')} value={note} onChangeText={setNote} />
           <Body muted>{product === 'boda'
-            ? t('Get the dealer’s quote for the full package: bike, registration and plates, tracker and cover for 24 months.')
-            : school ? t('Attach nothing here; keep a photo of the fee structure or invoice for finance.')
-            : t('Asset Finance is for members with 2 Duka Stock orders paid off on time. Finance checks this before the offer.')}</Body>
+            ? t('Get the dealer’s quote for the full 24-month package.')
+            : school ? t('Keep a photo of the fee structure for finance.')
+            : t('For members with 2 Duka Stock orders paid on time.')}</Body>
           {error && <ErrorText>{error}</ErrorText>}
           {done && <Body>{done}</Body>}
           <Button label={t('Send to finance')} variant="accent" onPress={send} loading={busy} disabled={total <= 0} />

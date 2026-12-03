@@ -335,7 +335,7 @@ function AdminScreen() {
 
       {tab === 'payments' && (
         <>
-          {!finance && <Body muted>Collections waiting for finance to confirm against the bank. Operations can follow up with officers but cannot confirm money.</Body>}
+          {!finance && <Body muted>Waiting for finance to confirm.</Body>}
           {finance && <Card>
             <Heading>Paste bank SMS</Heading>
             <Body muted>{`Paste KCB or M-Pesa messages, as many as you like. Collections and payments whose codes and amounts all match are confirmed automatically. From ${formatKsh(dualMin)}, a second admin must also approve.`}</Body>
@@ -345,11 +345,11 @@ function AdminScreen() {
             {smsMsg && <Body>{smsMsg}</Body>}
             <Button label={parsed.length ? `Save ${parsed.length} and match` : 'Save and match'} onPress={saveReceipts} loading={smsBusy} disabled={parsed.length === 0} />
           </Card>}
-          {finance && <Body muted>Or check each one against the KCB SMS or statement (same amount and M-Pesa reference) before you confirm.</Body>}
+          {finance && <Body muted>Or confirm each one after finding it on the KCB statement.</Body>}
           {finance && pickable.length > 1 && (
             <Card>
               <Heading>Confirm several at once</Heading>
-              <Body muted>Tick each one you have found on the KCB statement, then confirm them together. Anything you recorded yourself is left for another admin.</Body>
+              <Body muted>Tick the ones you found on the KCB statement.</Body>
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
                 <Button label={`Tick all ${pickable.length}`} variant="ghost" onPress={() => setPicked(new Set(pickable))} />
                 {picked.size > 0 && <Button label="Clear" variant="ghost" onPress={() => setPicked(new Set())} />}

@@ -166,7 +166,7 @@ function BankMatch() {
     <>
       <Heading>Match the bank</Heading>
       <Card>
-        <Body muted>Paste the day&apos;s KCB and M-Pesa messages. Any payment that is not in Pesara&apos;s records is shown in red.</Body>
+        <Body muted>Paste today&apos;s KCB SMS. Unknown payments show in red.</Body>
         <TextInput value={text} onChangeText={setText} multiline placeholder="Ksh 2500.00 received in a/c PESARA LIMITED … M-PESA Ref UL10248ROQ"
           placeholderTextColor={colors.muted}
           style={{ borderWidth: 1, borderColor: colors.line, borderRadius: 14, padding: 12, minHeight: 90, color: colors.ink, textAlignVertical: 'top' }} />

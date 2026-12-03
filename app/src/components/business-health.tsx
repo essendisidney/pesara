@@ -70,7 +70,7 @@ export function BusinessHealth() {
   return (
     <>
       <Heading>Business health</Heading>
-      <Body muted>What the numbers say to do. Red means act now, amber means watch, green means fine.</Body>
+      <Body muted>Red: act now. Amber: watch. Green: fine.</Body>
       <DownloadButton label="Download business report (PDF)" run={downloadBusinessReport} />
       {h.signals.map((s, i) => (
         <View key={i} style={{ flexDirection: 'row', gap: 12, backgroundColor: TONE[s.tone].bg, borderRadius: 18, padding: 14 }}>

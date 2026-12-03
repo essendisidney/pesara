@@ -145,7 +145,7 @@ export default function MyWork() {
         <ListItem icon="book-outline" title={t('Staff guides')} subtitle={t('How we work, as a stamped PDF')} onPress={() => router.push('/guides')} />
       </Card>
       <Heading>{t('Payslips')}</Heading>
-      {slips.length === 0 && <Body muted>{t('Your payslips show here once Pesara approves each month’s pay.')}</Body>}
+      {slips.length === 0 && <Body muted>{t('Payslips show here each month.')}</Body>}
       {slips.map((s) => (
         <Card key={s.id}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>

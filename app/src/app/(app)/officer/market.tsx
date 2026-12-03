@@ -118,7 +118,7 @@ export default function Market() {
             <Button label={t('Save price')} variant="accent" onPress={logPrice} loading={busy} />
           </Card>
           <Field label={t('Search an item')} value={search} onChangeText={setSearch} onSubmitEditing={load} placeholder={t('e.g. unga')} returnKeyType="search" />
-          {prices.length === 0 && <Empty icon="pricetags-outline" title={t('No prices yet')} body={t('Log the wholesale prices you see. After a few, everyone sees the market average and where it is cheapest.')} />}
+          {prices.length === 0 && <Empty icon="pricetags-outline" title={t('No prices yet')} body={t('Log the prices you see. Everyone sees the cheapest.')} />}
           {prices.map((x) => (
             <Card key={`${x.item}|${x.unit}`}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>

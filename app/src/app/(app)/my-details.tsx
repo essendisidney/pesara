@@ -12,7 +12,7 @@ export default function MyDetails() {
   const t = useT();
   return (
     <ScrollScreen title={t('Finish your details')}>
-      <Body muted>{t('Your account is open. We still need your ID number, date of birth, ID photos and a selfie to keep your records complete. It takes about 3 minutes.')}</Body>
+      <Body muted>{t('Add your ID and a selfie. 3 minutes.')}</Body>
       <OnboardingForm
         client={supabase}
         uid={session!.user.id}

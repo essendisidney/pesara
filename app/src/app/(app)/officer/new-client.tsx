@@ -65,7 +65,7 @@ export default function NewClient() {
       <ScrollScreen title={t('New client')}>
         <Card>
           <Text style={{ fontWeight: '800', color: colors.ink, fontSize: 18 }}>{`${done.name}: ${done.ref}`}</Text>
-          <Body>{done.queued ? t('No signal, so it is saved on this phone. It goes to finance by itself as soon as you have signal; you will see it on the Field officer page until then.') : t('Sent to finance for approval. When it is approved, the client gets an SMS with the price, the weekly payments and a link to sign the agreement.')}</Body>
+          <Body>{done.queued ? t('No signal. Saved on this phone; it sends itself later.') : t('Sent to finance. The client gets the price and a signing link by SMS.')}</Body>
           {q && <Row label={t('Client pays now')} value={formatKsh(q.deposit + fee + (done.registration_unpaid ? REGISTRATION : 0))} strong />}
           <Body muted>{t('Paybill {p}, Account {a}.', { p: pay.paybill, a: pay.account })}</Body>
           {done.refNote && <ErrorText>{done.refNote}</ErrorText>}
@@ -78,7 +78,7 @@ export default function NewClient() {
 
   return (
     <ScrollScreen title={t('New client and order')}>
-      <Body muted>{t('Fill this in with the client. Finance approves it in the app, the same as on WhatsApp.')}</Body>
+      <Body muted>{t('Fill this in with the client.')}</Body>
       <Card>
         <Field label={t('Full name')} value={name} onChangeText={setName} autoCapitalize="words" placeholder="Lilian Wangui" />
         <Field label={t('Phone number')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="0714 553 926"
@@ -104,7 +104,7 @@ export default function NewClient() {
             <Row label={t('Price of the stock')} value={formatKsh(q.price)} />
             <Row label={t('Weekly payments')} value={`${q.weeks} × ${formatKsh(q.weekly[q.weekly.length - 1])}`} strong />
           </Card>
-          <Body muted>{t('No interest and no late charges. Finance confirms the price when approving.')}</Body>
+          <Body muted>{t('No interest, no late charges.')}</Body>
         </>
       )}
       {error && <ErrorText>{error}</ErrorText>}

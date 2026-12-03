@@ -28,7 +28,7 @@ export default function Paperwork() {
   if (!items) return <ScrollScreen title={t('Paperwork')}><Loading /></ScrollScreen>;
   return (
     <ScrollScreen title={t('Paperwork')} onRefresh={load}>
-      <Body muted>{t('Every order needs the client\'s signed agreement and a photo of the wholesaler receipt. Both are checked in the Shariah audit.')}</Body>
+      <Body muted>{t('Each order needs a signed agreement and a receipt photo.')}</Body>
       {items.length === 0 && <Empty icon="checkmark-done-outline" title={t('All paperwork done')} body={t('Every open order has a signed agreement and a receipt.')} />}
       {items.map((x) => (
         <Card key={x.request_id}>

@@ -84,7 +84,7 @@ export function StaffPanel() {
             <Stat icon="cash" label="Pay a month" value={formatKsh(monthly)} note="As set: take-home, stipend or gross" />
           </View>
           {active.some((s) => !Number(s.basic_salary_minor) && !Number(s.allowance_minor)) && (
-            <Body muted>Staff with no pay set are left out of payroll. Open each one and add their pay.</Body>
+            <Body muted>Staff with no pay set are left out.</Body>
           )}
           <Button label="Add a staff member" icon="person-add-outline" onPress={() => setEditing('new')} />
           {staff.map((s) => {
@@ -301,7 +301,7 @@ function PayrollSection({ staff }: { staff: Employee[] }) {
           <Button label="Save" variant="ghost" onPress={saveDay} />
         </View>
       </Card>
-      {!run && <Body muted>No payroll for this month yet. Preparing it works out every payslip; nothing is posted until you approve.</Body>}
+      {!run && <Body muted>No payroll this month yet. Nothing posts until you approve.</Body>}
       {(!run || run.status === 'draft') && (
         <Button label={run ? 'Recalculate the draft' : 'Prepare payroll'} icon="calculator-outline" onPress={() => call('prepare_payroll', { p_period: period })} loading={busy} />
       )}

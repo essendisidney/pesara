@@ -148,7 +148,7 @@ export default function Home() {
           <Card style={{ backgroundColor: colors.yellowSoft }}>
             <IconCircle name="id-card-outline" tone="yellow" />
             <Text style={styles.cardTitle}>{t('Finish your details')}</Text>
-            <Text style={styles.cardBody}>{t('Your account is open, but we still need your ID number, date of birth, ID photos and a selfie. Takes about 3 minutes.')}</Text>
+            <Text style={styles.cardBody}>{t('Add your ID and a selfie. 3 minutes.')}</Text>
             <Button label={t('Finish now')} onPress={() => router.push('/my-details')} icon="arrow-forward" />
           </Card>
         )}
@@ -156,7 +156,7 @@ export default function Home() {
           <Card>
             <IconCircle name="id-card-outline" tone="yellow" />
             <Text style={styles.cardTitle}>{t('Open your Pesara account')}</Text>
-            <Text style={styles.cardBody}>{t('Takes about 5 minutes. Have your national ID ready. Once approved you get a member number and can request financing.')}</Text>
+            <Text style={styles.cardBody}>{t('5 minutes. Have your ID ready.')}</Text>
             {reviewNote && (
               <View style={styles.note}>
                 <Text style={{ fontWeight: '700', color: colors.ink }}>{t('Message from Pesara')}</Text>
@@ -172,8 +172,8 @@ export default function Home() {
             <Text style={styles.cardTitle}>{t('We are checking your details')}</Text>
             <Text style={styles.cardBody}>
               {starter?.status === 'due'
-                ? t('Pay your KSh 600 registration below so we can open your account. We usually finish within one working day.')
-                : t('This usually takes one working day. We will send you an SMS when your account is open.')}
+                ? t('Pay the KSh 600 registration below to open your account.')
+                : t('Usually one working day. We will SMS you.')}
             </Text>
           </Card>
         )}
@@ -184,7 +184,7 @@ export default function Home() {
         )}
         {dueFees.length <= 1 && starter?.status !== 'due' && maint.length > 0 && (
           <FeeCard fee={maint[0]} onPaid={load}
-            intro={`${t('KSh 200 a month keeps your Pesara account, records and SMS receipts running.')}${maint.length > 1 ? ` ${t('{n} months are due ({amount}). Pay the oldest first, or give your field officer the total.', { n: maint.length, amount: formatKsh(maint.length * 20000) })}` : ''} ${t('No penalty is ever added.')}`} />
+            intro={`${t('KSh 200 a month keeps your account running.')}${maint.length > 1 ? ` ${t('{n} months due ({amount}). Pay the oldest first.', { n: maint.length, amount: formatKsh(maint.length * 20000) })}` : ''} ${t('No penalty is ever added.')}`} />
         )}
         {(profile?.status === 'rejected' || profile?.status === 'suspended') && (
           <Card>

@@ -73,7 +73,7 @@ export default function Groups() {
 
   return (
     <ScrollScreen title={t('Groups')} onRefresh={load}>
-      <Body muted>{t('Each chama or group, its members and its treasurer. Performance shows how each group is paying.')}</Body>
+      <Body muted>{t('Each group, its members and treasurer.')}</Body>
       {groups && groups.length === 0 && <Empty icon="people-outline" title={t('No groups yet')} body={t('Add the first group below.')} />}
       {groups?.map((g) => {
         const on = open === g.id;

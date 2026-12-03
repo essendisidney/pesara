@@ -86,7 +86,7 @@ export default function BatchRegister() {
               </View>
             </View>
           ))}
-          <Body muted>{t('Tell each one: open app.pesara.ke, sign in with this number, and finish your details.')}</Body>
+          <Body muted>{t('Tell them: open app.pesara.ke and finish their details.')}</Body>
         </Card>
         <Button label={t('Record what they paid')} variant="accent" icon="cash-outline" onPress={() => router.push('/officer/collect')} />
         <Button label={t('Register another group')} variant="ghost" onPress={() => setResults(null)} />
@@ -96,7 +96,7 @@ export default function BatchRegister() {
 
   return (
     <ScrollScreen title={t('Register a group')}>
-      <Body muted>{t('Paste the list from WhatsApp or Excel: one person per line, with their name and phone number. Check the list below, then register everyone at once.')}</Body>
+      <Body muted>{t('Paste a list: one name and phone per line.')}</Body>
       <Card>
         <Field label={t('The list')} value={text} onChangeText={setText} multiline numberOfLines={8}
           placeholder={'1. Amina Juma 0722 111 222\n2. Peter Otieno 0733 222 333'} />
@@ -121,7 +121,7 @@ export default function BatchRegister() {
               </View>
             </View>
           ))}
-          {bad.length > 0 && <Body muted>{t('Lines in red are skipped. Fix them in the list above, or register them one by one later.')}</Body>}
+          {bad.length > 0 && <Body muted>{t('Red lines are skipped.')}</Body>}
         </Card>
       )}
       {error && <ErrorText>{error}</ErrorText>}
