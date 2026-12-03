@@ -343,6 +343,8 @@ header .btn { border-radius: 3px; }
 @media (max-width: 960px) {
   section { padding: 84px 0; }
   .hero { padding: 72px 0 88px; }
+  .hero .stamp { top: -44px; right: -14px; }
+  .hero .passbook { margin-top: 24px; }
   .hero::before { width: 560px; height: 560px; right: -220px; top: auto; bottom: -120px; transform: none; opacity: .35; }
 }
 @media (max-width: 540px) {
