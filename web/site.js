@@ -141,3 +141,54 @@ document.querySelectorAll('.wa-btn').forEach((a) => {
   const t = a.dataset.text || '';
   a.href = 'https://wa.me/254757241992?text=' + encodeURIComponent(t + (SRC !== 'web' ? ' (' + SRC + ')' : ''));
 });
+
+// Price calculator (products page). Same maths as the app (lib/offer.ts) and the fee bands in the database.
+const calc = document.getElementById('calc-form');
+if (calc) {
+  const P = [
+    { code: 'duka', name: L('Duka Stock', 'Bidhaa za Duka'), min: 1000, max: 200000, dep: 1500, plans: [[2, 1000, L('14 days, 2 weekly payments', 'Siku 14, malipo 2 ya kila wiki')], [4, 1200, L('30 days, 4 weekly payments', 'Siku 30, malipo 4 ya kila wiki')], [12, 2400, L('3 months, 12 weekly payments', 'Miezi 3, malipo 12 ya kila wiki')]] },
+    { code: 'asset', name: L('Asset Finance', 'Vifaa vya biashara'), min: 5000, max: 300000, dep: 2000, plans: [[26, 3000, L('6 months, 26 weekly payments', 'Miezi 6, malipo 26 ya kila wiki')], [52, 5000, L('12 months, 52 weekly payments', 'Miezi 12, malipo 52 ya kila wiki')]] },
+    { code: 'boda', name: L('Boda Finance', 'Boda ya Pesara'), min: 100000, max: 350000, dep: 1500, plans: [[104, 4500, L('24 months, 104 weekly payments', 'Miezi 24, malipo 104 ya kila wiki')]] },
+    { code: 'school', name: L('School Fees', 'Karo ya shule'), min: 2000, max: 50000, dep: 1500, plans: [[12, 2400, L('1 term, 12 weekly payments', 'Muhula 1, malipo 12 ya kila wiki')]] },
+  ];
+  const BANDS = [[5000, 500], [15000, 1000], [20000, 1500], [30000, 2000], [50000, 3000], [70000, 4000], [Infinity, 5000]];
+  const ksh = (n) => 'KSh ' + Math.round(n).toLocaleString('en-KE');
+  const f = calc.elements;
+  const out = (k, v) => document.querySelectorAll(`.quote [data-k="${k}"]`).forEach((el) => { el.textContent = v; });
+  P.forEach((p, i) => f.product.add(new Option(p.name, i)));
+  const fillPlans = () => {
+    const p = P[f.product.value];
+    f.plan.innerHTML = '';
+    p.plans.forEach((pl, i) => f.plan.add(new Option(pl[2], i)));
+    f.plan.value = String(Math.min(1, p.plans.length - 1));
+    calc.querySelector('.range').textContent = L(`From ${ksh(p.min)} to ${ksh(p.max)}.`, `Kuanzia ${ksh(p.min)} hadi ${ksh(p.max)}.`);
+  };
+  const run = () => {
+    const p = P[f.product.value];
+    const [weeks, bps] = p.plans[f.plan.value];
+    let cost = Number(String(f.amount.value).replace(/[^0-9]/g, '')) || 0;
+    const ok = cost >= p.min && cost <= p.max;
+    if (!ok) { ['cost', 'deposit', 'fee', 'financed', 'markup', 'owed', 'weekly'].forEach((k) => out(k, '–')); out('weeks', ''); calc.querySelector('.range').classList.add('warn'); return; }
+    calc.querySelector('.range').classList.remove('warn');
+    const deposit = Math.round(cost * p.dep / 10000);
+    const financed = cost - deposit;
+    const markup = Math.round(financed * bps / 10000);
+    const owed = financed + markup;
+    const fee = BANDS.find((b) => financed <= b[0])[1];
+    out('cost', ksh(cost)); out('deposit', ksh(deposit)); out('fee', ksh(fee)); out('financed', ksh(financed));
+    out('markup', ksh(markup)); out('owed', ksh(owed));
+    out('weekly', ksh(Math.ceil(owed / weeks)));
+    out('weeks', L(` a week for ${weeks} weeks`, ` kwa wiki, wiki ${weeks}`));
+  };
+  f.product.addEventListener('change', () => {
+    fillPlans();
+    const p = P[f.product.value];
+    const n = Number(String(f.amount.value).replace(/[^0-9]/g, '')) || 0;
+    if (n < p.min || n > p.max) f.amount.value = String(Math.min(p.max, Math.max(p.min, p.code === 'boda' ? 200000 : n)));
+    run();
+  });
+  f.plan.addEventListener('change', run);
+  f.amount.addEventListener('input', run);
+  calc.addEventListener('submit', (e) => e.preventDefault());
+  fillPlans(); run();
+}

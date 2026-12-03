@@ -53,6 +53,35 @@
   </div>
 </div>
 
+<section id="calc" class="light">
+  <div class="wrap grid2">
+    <div>
+      <div class="eyebrow">Kikokotoo cha bei</div>
+      <h2>Ona bei yako kamili kabla ya kuomba</h2>
+      <p class="muted">Chagua huduma, mpango na kiasi. Hizi ni hesabu zile zile app inazotumia. Unachoona hapa ndicho unacholipa.</p>
+      <form id="calc-form" class="calc" novalidate>
+        <label>Huduma<select name="product"></select></label>
+        <label>Mpango<select name="plan"></select></label>
+        <label>Gharama ya bidhaa, kifaa au karo (KSh)<input name="amount" inputmode="numeric" value="15000"></label>
+        <p class="small muted range" aria-live="polite"></p>
+      </form>
+    </div>
+    <div class="card quote" aria-live="polite">
+      <h3>Bei yako, isiyobadilika tangu siku ya kwanza</h3>
+      <div class="table-wrap"><table class="table">
+        <tr><td>Inalipwa kwa msambazaji, muuzaji au shule</td><td class="num" data-k="cost"></td></tr>
+        <tr><td>Amana yako, inalipwa mwanzoni</td><td class="num" data-k="deposit"></td></tr>
+        <tr><td>Ada ya huduma, inalipwa mwanzoni</td><td class="num" data-k="fee"></td></tr>
+        <tr><td>Kiasi Pesara inafadhili</td><td class="num" data-k="financed"></td></tr>
+        <tr><td>Faida ya Pesara</td><td class="num" data-k="markup"></td></tr>
+        <tr><th>Unarudisha</th><th class="num" data-k="owed"></th></tr>
+      </table></div>
+      <p class="big"><span data-k="weekly"></span><small data-k="weeks"></small></p>
+      <p class="small muted">Hakuna riba. Hakuna kinachoongezwa ukichelewa. Masharti ya mwisho yanathibitishwa kwenye app kabla ya kukubali.</p>
+    </div>
+  </div>
+</section>
+
 <section id="duka">
   <div class="wrap grid2">
     <div>
@@ -167,6 +196,7 @@
         <p class="fh">Uaminifu</p>
         <a href="/sw/shariah">Usimamizi wa Shariah</a>
         <a href="/sw/fees">Ada na bei</a>
+        <a href="/sw/learn">Fedha za Kiislamu kwa urahisi</a>
         <a href="/sw/privacy">Faragha</a>
         <a href="/sw/faq">Maswali</a>
         <a href="/sw/contact#complaints">Malalamiko</a>

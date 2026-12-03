@@ -248,6 +248,19 @@ footer .base a { display: inline; margin: 0; }
 .grid2 > .card { overflow: hidden; }
 .card-photo { width: calc(100% + 64px); max-width: none; margin: -32px -32px 26px; aspect-ratio: 16 / 9; border-radius: 0; }
 
+/* Price calculator */
+.calc { display: grid; gap: 18px; margin-top: 28px; max-width: 440px; }
+.calc .range { margin: -6px 0 0; }
+.calc .range.warn { color: #9A3B1B; font-weight: 600; }
+.quote th { font-size: inherit; letter-spacing: 0; text-transform: none; color: var(--ink); font-weight: 700; }
+.quote .big { font-family: var(--serif); font-size: 40px; line-height: 1.1; margin: 22px 0 8px; color: var(--ink); }
+.quote .big small { font-family: var(--sans, inherit); font-size: 15px; color: var(--slate); margin-left: 6px; }
+
+/* Learn */
+.terms .term { padding: 26px 0; border-top: 1px solid var(--rule); }
+.terms .term h2 { font-size: 28px; margin: 0 0 8px; }
+.terms .term p { margin: 0; max-width: 40em; }
+
 @media (max-width: 960px) {
   nav.main { display: none; position: absolute; top: 76px; left: 0; right: 0; background: var(--porcelain); flex-direction: column; gap: 0; padding: 8px 28px 20px; border-bottom: 1px solid var(--rule); }
   nav.main.open { display: flex; }

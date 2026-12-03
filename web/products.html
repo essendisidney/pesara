@@ -53,6 +53,35 @@
   </div>
 </div>
 
+<section id="calc" class="light">
+  <div class="wrap grid2">
+    <div>
+      <div class="eyebrow">Price calculator</div>
+      <h2>See your full price before you ask</h2>
+      <p class="muted">Choose a product, a plan and an amount. These are the same numbers the app uses, worked out the same way. What you see here is what you pay.</p>
+      <form id="calc-form" class="calc" novalidate>
+        <label>Product<select name="product"></select></label>
+        <label>Plan<select name="plan"></select></label>
+        <label>Cost of the stock, item or fees (KSh)<input name="amount" inputmode="numeric" value="15000"></label>
+        <p class="small muted range" aria-live="polite"></p>
+      </form>
+    </div>
+    <div class="card quote" aria-live="polite">
+      <h3>Your price, fixed on day one</h3>
+      <div class="table-wrap"><table class="table">
+        <tr><td>Paid to your supplier, dealer or school</td><td class="num" data-k="cost"></td></tr>
+        <tr><td>Your deposit, paid upfront</td><td class="num" data-k="deposit"></td></tr>
+        <tr><td>Processing fee, paid upfront</td><td class="num" data-k="fee"></td></tr>
+        <tr><td>Amount Pesara finances</td><td class="num" data-k="financed"></td></tr>
+        <tr><td>Pesara's markup</td><td class="num" data-k="markup"></td></tr>
+        <tr><th>You pay back</th><th class="num" data-k="owed"></th></tr>
+      </table></div>
+      <p class="big"><span data-k="weekly"></span><small data-k="weeks"></small></p>
+      <p class="small muted">No interest. Nothing is added if you pay late. Final terms are confirmed in the app before you agree.</p>
+    </div>
+  </div>
+</section>
+
 <section id="duka">
   <div class="wrap grid2">
     <div>
@@ -167,6 +196,7 @@
         <p class="fh">Trust</p>
         <a href="shariah.html">Shariah governance</a>
         <a href="fees.html">Fees and pricing</a>
+        <a href="learn.html">Islamic finance explained</a>
         <a href="privacy.html">Privacy notice</a>
         <a href="faq.html">Questions</a>
         <a href="contact.html#complaints">Complaints</a>
