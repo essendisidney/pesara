@@ -29,3 +29,18 @@ export function FeeCard({ fee, intro, onPaid, client }: {
     </Card>
   );
 }
+
+// Everything a member owes in fees, as one amount and one M-Pesa payment.
+export function AllFeesCard({ fees, onPaid }: { fees: MemberFee[]; onPaid: () => void | Promise<void> }) {
+  const t = useT();
+  const total = fees.reduce((a, f) => a + f.amount_minor, 0);
+  return (
+    <Card style={{ borderWidth: 2, borderColor: colors.yellow }}>
+      <Heading>{t('Pay now')}</Heading>
+      <Body muted>{t('One M-Pesa payment covers all of this. No penalty is ever added.')}</Body>
+      {fees.map((f) => <Row key={f.id} label={t(TITLE[f.kind])} value={formatKsh(f.amount_minor)} />)}
+      <Row label={t('To pay now')} value={formatKsh(total)} strong />
+      <PayToBank target={{ fee_ids: fees.map((f) => f.id) }} amountMinor={total} fixedAmount onSubmitted={onPaid} />
+    </Card>
+  );
+}

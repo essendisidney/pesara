@@ -13,7 +13,7 @@ import { router } from 'expo-router';
 
 type Settings = { paybill: string; account_no: string | null; account_name: string; online_pay?: boolean };
 type Claim = { id: string; amount_minor: number; mpesa_ref: string; status: 'pending' | 'confirmed' | 'rejected'; submitted_at: string; review_note: string | null };
-type Target = { fee_id: string } | { request_id: string };
+type Target = { fee_id: string } | { request_id: string } | { fee_ids: string[] };
 
 // Members pay by M-Pesa into Pesara's KCB account, then enter the M-Pesa code so Pesara can match it.
 export function PayToBank({ target, amountMinor, fixedAmount, client = defaultClient, onSubmitted }: {
@@ -26,7 +26,8 @@ export function PayToBank({ target, amountMinor, fixedAmount, client = defaultCl
   const [ref, setRef] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const feeId = 'fee_id' in target ? target.fee_id : null;
+  const feeIds = 'fee_ids' in target ? target.fee_ids : null;
+  const feeId = 'fee_id' in target ? target.fee_id : feeIds ? feeIds[0] : null;
   const requestId = 'request_id' in target ? target.request_id : null;
 
   const load = useCallback(async () => {
@@ -50,7 +51,9 @@ export function PayToBank({ target, amountMinor, fixedAmount, client = defaultCl
     const code = ref.replace(/\s/g, '').toUpperCase();
     if (!/^[A-Z0-9]{10}$/.test(code)) return setError(t('The M-Pesa code has 10 letters and numbers, e.g. UKU754JAHB.'));
     setBusy(true);
-    const { error: e } = await client.rpc('submit_payment_claim', { p_fee: feeId, p_request: requestId, p_amount_minor: a, p_ref: code });
+    const { error: e } = feeIds
+      ? await client.rpc('submit_fees_claim', { p_fees: feeIds, p_amount_minor: a, p_ref: code })
+      : await client.rpc('submit_payment_claim', { p_fee: feeId, p_request: requestId, p_amount_minor: a, p_ref: code });
     setBusy(false);
     if (e) return setError(friendlyError(e));
     setRef('');

@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MemberHome } from '@/components/member-home';
 import { OfficerToday } from '@/components/officer-today';
-import { FeeCard } from '@/components/fee-card';
+import { AllFeesCard, FeeCard } from '@/components/fee-card';
 import { SavingsCard } from '@/components/savings-card';
 import { PullScrollView } from '@/components/refresh';
 import { Avatar, Button, Card, Heading, IconCircle, ListItem, Pill, type IconName } from '@/components/ui';
@@ -45,6 +45,7 @@ export default function Home() {
   const [reviewNote, setReviewNote] = useState<string | null>(null);
   const [starter, setStarter] = useState<MemberFee | null>(null);
   const [maint, setMaint] = useState<MemberFee[]>([]);
+  const [dueFees, setDueFees] = useState<MemberFee[]>([]);
   const [savings, setSavings] = useState(0);
   const staff = profile?.role === 'officer' || profile?.role === 'admin' || profile?.role === 'operations';
 
@@ -52,18 +53,22 @@ export default function Home() {
     if (!session) return;
     // Everything at once, not one after another.
     const uid = session.user.id;
-    const [, , rv, fee, mf, sv] = await Promise.all([
+    const [, , rv, fee, mf, sv, all] = await Promise.all([
       refreshProfile(),
       reload(),
       supabase.from('member_reviews').select('decision, note').eq('member_id', uid).order('created_at', { ascending: false }).limit(1),
       supabase.from('member_fees').select('*').eq('member_id', uid).eq('kind', 'registration').maybeSingle(),
       supabase.from('member_fees').select('*').eq('member_id', uid).eq('kind', 'maintenance').eq('status', 'due').order('period'),
       supabase.from('member_savings').select('balance_minor').eq('member_id', uid).maybeSingle(),
+      supabase.from('member_fees').select('*').eq('member_id', uid).eq('status', 'due').order('created_at'),
     ]);
     const last = rv.data?.[0] as { decision: string; note: string | null } | undefined;
     setReviewNote(last && last.decision !== 'approve' ? last.note : null);
     setStarter(fee.data as MemberFee | null);
     setMaint((mf.data as MemberFee[]) ?? []);
+    // Upfront first so the claim sits on the order; then registration, then the oldest maintenance.
+    const order = { upfront: 0, registration: 1, maintenance: 2 } as Record<string, number>;
+    setDueFees(((all.data as MemberFee[]) ?? []).sort((a, b) => (order[a.kind] ?? 3) - (order[b.kind] ?? 3)));
     setSavings(Number((sv.data as { balance_minor: number } | null)?.balance_minor ?? 0));
   }, [session, refreshProfile, reload, staff]);
 
@@ -170,10 +175,11 @@ export default function Home() {
           </Card>
         )}
         {savings > 0 && session && <SavingsCard memberId={session.user.id} balance={savings} onChanged={load} />}
-        {starter?.status === 'due' && (
+        {dueFees.length > 1 && <AllFeesCard fees={dueFees} onPaid={load} />}
+        {dueFees.length <= 1 && starter?.status === 'due' && (
           <FeeCard fee={starter} intro={t('A one-off KSh 600 to join Pesara.')} onPaid={load} />
         )}
-        {starter?.status !== 'due' && maint.length > 0 && (
+        {dueFees.length <= 1 && starter?.status !== 'due' && maint.length > 0 && (
           <FeeCard fee={maint[0]} onPaid={load}
             intro={`${t('KSh 200 a month keeps your Pesara account, records and SMS receipts running.')}${maint.length > 1 ? ` ${t('{n} months are due ({amount}). Pay the oldest first, or give your field officer the total.', { n: maint.length, amount: formatKsh(maint.length * 20000) })}` : ''} ${t('No penalty is ever added.')}`} />
         )}

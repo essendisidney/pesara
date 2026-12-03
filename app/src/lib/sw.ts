@@ -1350,4 +1350,5 @@ export const SW: Record<string, string> = {
   "Field work": "Kazi ya nyanjani",
   "My job": "Kazi yangu",
   "Contract, payslips, leave, my details and guides": "Mkataba, payslip, likizo, taarifa zangu na miongozo",
+  "One M-Pesa payment covers all of this. No penalty is ever added.": "Malipo moja ya M-Pesa yanalipia yote haya. Hakuna faini kamwe.",
 };
