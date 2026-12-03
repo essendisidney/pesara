@@ -1,5 +1,5 @@
-import { Redirect, router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 
 import { QuickAction } from '@/components/lux';
@@ -69,7 +69,10 @@ function AdminScreen() {
   }
   // Segregation of duties: only finance admins confirm money; operations oversees people.
   const finance = profile?.role === 'admin';
-  const [tab, setTab] = useState<Tab>('overview');
+  const { tab: startTab } = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<Tab>((startTab as Tab) || 'overview');
+  // Opening a job from Home lands on the right tab, even if this screen was already open.
+  useEffect(() => { if (startTab) setTab(startTab as Tab); }, [startTab]);
   const { width } = useWindowDimensions();
   const wide = width >= 1024;
   const [more, setMore] = useState<More>('officers');

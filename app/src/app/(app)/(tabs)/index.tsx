@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MemberHome } from '@/components/member-home';
+import { DeskHome } from '@/components/desk-home';
 import { OfficerToday } from '@/components/officer-today';
 import { AllFeesCard, FeeCard } from '@/components/fee-card';
 import { SavingsCard } from '@/components/savings-card';
@@ -119,9 +120,11 @@ export default function Home() {
           </Card>
         )}
 
-        {staff && <OfficerToday showOfficer={profile?.role !== 'officer'} />}
+        {staff && profile?.role !== 'officer' && <DeskHome />}
 
-        {staff && (
+        {profile?.role === 'officer' && <OfficerToday />}
+
+        {profile?.role === 'officer' && (
           <View style={styles.workGrid}>
             <WorkTile icon="repeat" label={t('Repeat order')} onPress={() => router.push('/officer/express')} />
             <WorkTile icon="calendar" label={t('Due & late')} onPress={() => router.push('/officer/repayments')} />

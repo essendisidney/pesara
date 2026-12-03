@@ -1,0 +1,96 @@
+// Home for heads of department (CEO, finance, operations, growth): only their jobs for today, each one
+// tap away, and the four numbers that matter to them. Everything else stays behind "All tools".
+import { Ionicons } from '@expo/vector-icons';
+import { router, useFocusEffect, type Href } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+
+import { SoftCard, TaskRow, shillings } from '@/components/premium';
+import { ErrorText } from '@/components/ui';
+import { friendlyError } from '@/lib/errors';
+import { useT } from '@/lib/i18n';
+import { supabase } from '@/lib/supabase';
+import { colors, fonts } from '@/theme';
+
+type Job = { key: string; label: string; count: number; amount_minor?: number | null; route: string };
+type Num = { label: string; value: number; of?: number; money?: boolean };
+type Desk = { desk: 'ceo' | 'finance' | 'operations' | 'growth' | 'owner'; jobs: Job[]; numbers: Num[] };
+
+const ICON: Record<string, React.ComponentProps<typeof Ionicons>['name']> = {
+  approve: 'checkmark-done', second: 'shield-checkmark', members: 'person-add', confirm: 'cash', payout: 'storefront',
+  sms: 'chatbox-ellipses', staff: 'people', unsigned: 'create', kyc: 'id-card', late: 'alarm', remits: 'wallet',
+  complaints: 'chatbubbles', leads: 'globe',
+};
+const TITLE: Record<Desk['desk'], string> = {
+  ceo: 'CEO', finance: 'Finance', operations: 'Operations', growth: 'Growth', owner: 'Owner',
+};
+
+export function DeskHome() {
+  const t = useT();
+  const [d, setD] = useState<Desk | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(() => {
+    supabase.rpc('desk_today').then(({ data, error: e }) => {
+      if (e) return setError(friendlyError(e));
+      setError(null);
+      setD(data as Desk);
+    });
+  }, []);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  if (error) return <ErrorText>{error}</ErrorText>;
+  if (!d) return null;
+  // Real jobs first (count > 0), then standing tasks (count -1). Jobs with nothing to do are hidden.
+  const due = d.jobs.filter((j) => j.count > 0);
+  const standing = d.jobs.filter((j) => j.count < 0);
+  const go = (route: string) => router.push(route as Href);
+
+  return (
+    <View style={{ gap: 14 }}>
+      <SoftCard>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 4 }}>
+          <Text style={{ fontFamily: fonts.displayMedium, fontSize: 20, color: colors.ink }}>{t('Your jobs today')}</Text>
+          <Text style={{ fontSize: 12, fontWeight: '700', color: colors.muted, letterSpacing: 0.5 }}>{t(TITLE[d.desk])}</Text>
+        </View>
+        {due.length === 0 && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14 }}>
+            <Ionicons name="checkmark-circle" size={22} color={colors.green} />
+            <Text style={{ color: colors.ink, fontSize: 14.5 }}>{t('All clear. Nothing is waiting for you.')}</Text>
+          </View>
+        )}
+        {[...due, ...standing].map((j, i, all) => (
+          <TaskRow key={j.key} icon={ICON[j.key] ?? 'ellipse'} tone={j.count > 0 ? (j.key === 'late' || j.key === 'unsigned' ? 'red' : 'gold') : 'grey'}
+            title={t(j.label)}
+            sub={j.amount_minor ? `KSh ${shillings(j.amount_minor)}` : undefined}
+            count={j.count > 0 ? j.count : undefined}
+            action={t('Open')} onPress={() => go(j.route)} last={i === all.length - 1} />
+        ))}
+      </SoftCard>
+
+      {d.numbers.length > 0 && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          {d.numbers.map((n) => (
+            <View key={n.label} style={{ flexGrow: 1, flexBasis: '45%', backgroundColor: colors.card, borderRadius: 16, padding: 14, gap: 4 }}>
+              <Text style={{ fontSize: 12.5, color: colors.muted, fontWeight: '600' }}>{t(n.label)}</Text>
+              <Text style={{ fontFamily: fonts.figure, fontSize: 24, color: colors.ink, fontVariant: ['tabular-nums'] }}>
+                {n.money ? `KSh ${shillings(n.value)}` : n.value.toLocaleString('en-KE')}
+                {n.of ? <Text style={{ fontSize: 14, color: colors.muted }}>{` / ${n.of}`}</Text> : null}
+              </Text>
+              {n.of ? (
+                <View style={{ height: 5, borderRadius: 3, backgroundColor: colors.line, overflow: 'hidden', marginTop: 4 }}>
+                  <View style={{ width: `${Math.min(100, Math.round((n.value / n.of) * 100))}%`, height: 5, backgroundColor: colors.green }} />
+                </View>
+              ) : null}
+            </View>
+          ))}
+        </View>
+      )}
+
+      <Pressable onPress={() => go('/admin')} accessibilityRole="button"
+        style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card }, pressed && { opacity: 0.85 }]}>
+        <Ionicons name="grid-outline" size={18} color={colors.ink} />
+        <Text style={{ fontWeight: '700', color: colors.ink }}>{t('All tools')}</Text>
+      </Pressable>
+    </View>
+  );
+}
