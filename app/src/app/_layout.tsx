@@ -133,7 +133,20 @@ function ThemedStatusBar() {
 // If a screen crashes, show a calm way back instead of a blank page, and tell staff where it happened.
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   const sent = useRef(false);
-  useEffect(() => { if (!sent.current) { sent.current = true; reportError('crash', error); } }, [error]);
+  // A screen from an older version of the app that is no longer on the server: reload once to get the new version.
+  const stale = Platform.OS === 'web' && /Loading module|AsyncRequireError|dynamically imported module|ChunkLoadError/i.test(String(error?.message ?? error));
+  useEffect(() => {
+    if (stale) {
+      let last = 0;
+      try { last = Number(sessionStorage.getItem('pesara-reload') || 0); } catch {}
+      if (Date.now() - last > 60000) {
+        try { sessionStorage.setItem('pesara-reload', String(Date.now())); } catch {}
+        window.location.reload();
+        return;
+      }
+    }
+    if (!sent.current) { sent.current = true; reportError('crash', error); }
+  }, [error, stale]);
   return (
     <View style={{ flex: 1, backgroundColor: '#0C3D38', alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 32 }}>
       <Mark size={64} />
