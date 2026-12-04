@@ -64,9 +64,8 @@ export default function Repayments() {
   }
 
   return (
-    <ScrollScreen title={t('Due and late')} onRefresh={load}>
-      <LinearGradient colors={['#11504A', '#0C3D38', '#072B27']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
-        <View pointerEvents="none" style={s.ring} />
+    <ScrollScreen title={t('Due and late')} onRefresh={load}
+      top={<View style={{ gap: 6 }}>
         <Text style={s.heroLabel}>{t('Still owed on open orders')}</Text>
         <Text style={s.heroAmount} numberOfLines={1} adjustsFontSizeToFit>{formatKsh(owed)}</Text>
         <Text style={s.heroSub}>{rows.length === 1 ? t('1 order being repaid') : t('{n} orders being repaid', { n: rows.length })}</Text>
@@ -79,7 +78,7 @@ export default function Repayments() {
             </Pressable>
           ))}
         </View>
-      </LinearGradient>
+      </View>}>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filters}>
         {(['all', ...order] as Filter[]).map((f) => {

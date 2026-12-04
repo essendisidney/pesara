@@ -97,8 +97,8 @@ export default function ReviewMember() {
   );
 
   return (
-    <ScrollScreen title="Review member">
-      <Hero>
+    <ScrollScreen title="Review member"
+      top={<View style={{ gap: 10 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={{ color: H.cream, fontSize: 24, fontWeight: '800' }} numberOfLines={2}>{m.full_name ?? 'No name'}</Text>
@@ -112,7 +112,7 @@ export default function ReviewMember() {
         </View>
         {m.member_no && <Text style={{ color: H.gold, fontSize: 22, fontWeight: '800', letterSpacing: 1 }}>{m.member_no}</Text>}
         <Text style={{ color: H.soft, fontSize: 13.5 }}>{officerName ? `Registered by field officer ${officerName}` : 'Registered themselves'}</Text>
-      </Hero>
+      </View>}>
 
       <Heading>Ready to approve?</Heading>
       <Card>

@@ -97,9 +97,8 @@ export default function FinanceDetail() {
   const stepIndex = ORDER.indexOf(req.status === 'delivered' ? 'supplier_paid' : req.status);
 
   return (
-    <ScrollScreen title={t(product.name)} onRefresh={load}>
-      {req.sale_price_minor != null && req.status !== 'offered' && !closed && req.status !== 'completed' && (
-        <Hero>
+    <ScrollScreen title={t(product.name)} onRefresh={load}
+      top={req.sale_price_minor != null && req.status !== 'offered' && !closed && req.status !== 'completed' ? <View style={{ gap: 14 }}>
           <Text style={{ color: H.soft, fontSize: 14 }}>{`${req.ref} · ${t(STATUS_LABEL[req.status])}`}</Text>
           <View style={{ gap: 4 }}>
             <Text style={{ color: H.soft, fontSize: 15 }}>{t('Left to pay')}</Text>
@@ -118,8 +117,7 @@ export default function FinanceDetail() {
               </Text>
             </View>
           )}
-        </Hero>
-      )}
+      </View> : undefined}>
       {!(repaying && req.sale_price_minor != null) && <Card>
         <ListItem icon={PRODUCT_ICON[product.code] ?? 'wallet'} tone={qard ? 'yellow' : 'green'} title={req.ref} subtitle={t(STATUS_LABEL[req.status])} />
         {!closed && (

@@ -131,10 +131,8 @@ export default function Calculator() {
   }
 
   return (
-    <ScrollScreen title={t('Price calculator')}>
-      {/* The answer first: what she pays today, then each week. */}
-      <LinearGradient colors={['#11504A', '#0C3D38', '#072B27']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
-        <View pointerEvents="none" style={s.ring} />
+    <ScrollScreen title={t('Price calculator')}
+      top={<View style={{ gap: 6 }}>
         <Text style={s.heroLabel}>{t('Pays now')}</Text>
         <Text style={s.heroAmount} adjustsFontSizeToFit numberOfLines={1}>{upfront == null ? (valid ? '…' : 'KSh 0') : formatKsh(upfront)}</Text>
         <Text style={s.heroSub}>
@@ -147,7 +145,7 @@ export default function Calculator() {
             {fee != null && <View style={s.chip}><Text style={s.chipText}>{t('Fee {amount}', { amount: formatKsh(fee) })}</Text></View>}
           </View>
         )}
-      </LinearGradient>
+      </View>}>
 
       {shownProducts.length > 1 && (
         <View style={s.quickRow}>

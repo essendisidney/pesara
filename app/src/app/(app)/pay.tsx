@@ -47,13 +47,13 @@ export default function Pay() {
   const waText = t('Pay Pesara: M-Pesa Paybill {p}, Account {a}. The name shows {n}. Keep the M-Pesa message as your receipt.', { p: pay.paybill, a: pay.account, n: pay.name });
 
   return (
-    <ScrollScreen title={t('How to pay')}>
-      <Hero>
+    <ScrollScreen title={t('How to pay')}
+      top={<View style={{ gap: 14 }}>
         {line(t('M-Pesa Paybill (business number)'), pay.paybill, pay.paybill.replace(/^(\d{3})(\d+)$/, '$1 $2'))}
         <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.12)' }} />
         {line(t('Account number'), pay.account)}
         <Text style={{ color: H.soft, fontSize: 14, lineHeight: 20 }}>{t('The name shows {name}. Check it before you enter your PIN.', { name: pay.name })}</Text>
-      </Hero>
+      </View>}>
       <SafetyCard />
 
       <Card style={{ gap: 6 }}>
