@@ -106,8 +106,7 @@ export default function Calculator() {
       '',
       t('The order'),
       L(t('Deposit ({pct}%), paid today', { pct: plan.deposit_bps / 100 }), q.deposit),
-      t('Then {n} weekly payments of {weekly}, every 7 days from {date}. Fixed price {price}.', { n: q.weeks, weekly: formatKsh(q.weekly[0]), date: formatDate(dates[0]), price: formatKsh(q.price) }),
-      L(t('Order total (deposit + weekly)'), q.deposit + q.price),
+      t('You repay {n} × {weekly} = {price}, every 7 days from {date}.', { n: q.weeks, weekly: formatKsh(q.weekly[0]), date: formatDate(dates[0]), price: formatKsh(q.price) }),
       '',
       t('The fees'),
       ...(reg ? [L(t('Registration (must be paid, once), today'), reg)] : []),
@@ -116,7 +115,6 @@ export default function Calculator() {
       L(t('Fees total'), fee + reg + monthly),
       '',
       L(t('Pay today'), upfront),
-      L(t('Everything together (order + fees)'), allIn),
       t('No extra charge for paying late. Pay to {to}.', { to: PAY_TO }),
     ].join('\n');
   }
@@ -217,7 +215,7 @@ export default function Calculator() {
             <Line label={t('Pesara pays the rest')} value={formatKsh(q.financed)} />
             <Line label={t('Pesara profit ({pct}%, fixed)', { pct: plan.markup_bps / 100 })} value={formatKsh(q.markup)} />
             <View style={s.rule} />
-            <Line label={t('Paid back weekly')} value={formatKsh(q.price)} strong />
+            <Line label={t('You repay ({n} × {w})', { n: q.weeks, w: formatKsh(q.weekly[0]) })} value={formatKsh(q.price)} strong />
             <View style={{ height: 10 }} />
             {(allWeeks ? q.weekly : q.weekly.slice(0, 6)).map((w, i) => (
               <View key={i} style={s.tl}>
@@ -237,8 +235,6 @@ export default function Calculator() {
                 <Text style={{ color: colors.green, fontWeight: '700', paddingBottom: 6 }}>{allWeeks ? t('Show fewer') : t('Show all {n} weeks', { n: q.weekly.length })}</Text>
               </Pressable>
             )}
-            <View style={s.rule} />
-            <Line label={t('Order total (deposit + weekly)')} value={formatKsh(q.deposit + q.price)} strong />
           </Card>
 
           <Heading>{t('The fees')}</Heading>
@@ -258,7 +254,6 @@ export default function Calculator() {
             <AllLine label={t('Processing fee (fee)')} value={fee == null ? '…' : formatKsh(fee)} />
             <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.15)', marginVertical: 6 }} />
             <AllLine label={t('Total today')} value={upfront == null ? '…' : formatKsh(upfront)} strong />
-            <AllLine label={t('Everything together (order + fees)')} value={allIn == null ? '…' : formatKsh(allIn)} />
           </Card>
           <Text style={s.foot}>{t('First payment 7 days after payout, then weekly. No late charges. Pay to {to}.', { to: PAY_TO })}</Text>
 

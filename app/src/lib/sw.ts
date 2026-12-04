@@ -1398,6 +1398,8 @@ export const SW: Record<string, string> = {
   "You must be 18 or older": "Lazima uwe na miaka 18 au zaidi",
   "You owe Pesara": "Deni lako kwa Pesara",
   "You pay after payout": "Utalipa baada ya malipo kutolewa",
+  "You repay ({n} × {w})": "Unarudisha ({n} × {w})",
+  "You repay {n} × {weekly} = {price}, every 7 days from {date}.": "Unarudisha {n} × {weekly} = {price}, kila siku 7 kuanzia {date}.",
   "You see the full price before anything is bought.": "Utaona bei kamili kabla ya kununua chochote.",
   "You will need an SMS code and a new PIN next time.": "Utahitaji nambari ya SMS na PIN mpya wakati ujao.",
   "You will sign in again with an SMS code and choose a new PIN.": "Utaingia tena kwa nambari ya SMS na uchague PIN mpya.",
