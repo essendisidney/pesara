@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Image, Linking, Platform, Pressable, Text, View } from 'react-native';
 
+import { H, Hero } from '@/components/premium';
 import { SafetyCard } from '@/components/safety-card';
 import { Body, Button, Card, Heading, ScrollScreen } from '@/components/ui';
 import { usePayTo } from '@/lib/pay-to';
@@ -19,35 +20,47 @@ export default function Pay() {
   const pay = usePayTo();
   const [copied, setCopied] = useState<string | null>(null);
 
-  const big = (label: string, value: string, spaced?: string) => (
-    <Card style={{ gap: 6 }}>
-      <Text style={{ color: colors.muted, fontWeight: '700', fontSize: 14 }}>{label}</Text>
+  // Both numbers on one green card, each big with its own Copy button.
+  const line = (label: string, value: string, spaced?: string) => (
+    <View style={{ gap: 4 }}>
+      <Text style={{ color: H.soft, fontSize: 14 }}>{label}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-        <Text style={{ fontFamily: fonts.figure, fontSize: 42, color: colors.green, letterSpacing: 2, fontVariant: ['lining-nums'] }} selectable>{spaced ?? value}</Text>
+        <Text style={{ fontFamily: fonts.figure, fontSize: 40, color: H.cream, letterSpacing: 1, fontVariant: ['lining-nums'] }} selectable>{spaced ?? value}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={t('Copy {what}', { what: label })} hitSlop={8}
           onPress={async () => { await copy(value); setCopied(value); setTimeout(() => setCopied(null), 1800); }}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.greenSoft, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10 }}>
-          <Ionicons name={copied === value ? 'checkmark' : 'copy-outline'} size={18} color={colors.green} />
-          <Text style={{ color: colors.green, fontWeight: '700' }}>{copied === value ? t('Copied') : t('Copy')}</Text>
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: H.gold, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10 }}>
+          <Ionicons name={copied === value ? 'checkmark' : 'copy-outline'} size={18} color={H.bg} />
+          <Text style={{ color: H.bg, fontWeight: '800' }}>{copied === value ? t('Copied') : t('Copy')}</Text>
         </Pressable>
       </View>
-    </Card>
+    </View>
+  );
+  const step = (n: number, text: string) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 }}>
+      <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ color: colors.green, fontWeight: '800' }}>{n}</Text>
+      </View>
+      <Text style={{ flex: 1, fontSize: 15.5, color: colors.ink, lineHeight: 21 }}>{text}</Text>
+    </View>
   );
 
   const waText = t('Pay Pesara: M-Pesa Paybill {p}, Account {a}. The name shows {n}. Keep the M-Pesa message as your receipt.', { p: pay.paybill, a: pay.account, n: pay.name });
 
   return (
     <ScrollScreen title={t('How to pay')}>
-      {big(t('M-Pesa Paybill (business number)'), pay.paybill, pay.paybill.replace(/^(\d{3})(\d+)$/, '$1 $2'))}
-      {big(t('Account number'), pay.account)}
-      <Body>{t('The name shows {name}. Check it before you enter your PIN.', { name: pay.name })}</Body>
+      <Hero>
+        {line(t('M-Pesa Paybill (business number)'), pay.paybill, pay.paybill.replace(/^(\d{3})(\d+)$/, '$1 $2'))}
+        <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.12)' }} />
+        {line(t('Account number'), pay.account)}
+        <Text style={{ color: H.soft, fontSize: 14, lineHeight: 20 }}>{t('The name shows {name}. Check it before you enter your PIN.', { name: pay.name })}</Text>
+      </Hero>
       <SafetyCard />
 
       <Card style={{ gap: 6 }}>
         <Heading>{t('On M-Pesa')}</Heading>
-        <Body>{t('1. Lipa na M-Pesa, then Pay Bill')}</Body>
-        <Body>{t('2. Business number {p}, account number {a}', { p: pay.paybill, a: pay.account })}</Body>
-        <Body>{t('3. Amount, then PIN. Keep the M-Pesa message as your receipt.')}</Body>
+        {step(1, t('1. Lipa na M-Pesa, then Pay Bill').replace(/^1\. /, ''))}
+        {step(2, t('2. Business number {p}, account number {a}', { p: pay.paybill, a: pay.account }).replace(/^2\. /, ''))}
+        {step(3, t('3. Amount, then PIN. Keep the M-Pesa message as your receipt.').replace(/^3\. /, ''))}
       </Card>
       <Card style={{ gap: 4, backgroundColor: colors.greenSoft }}>
         <Text style={{ fontWeight: '800', color: colors.ink }}>{t('Free from a KCB account')}</Text>

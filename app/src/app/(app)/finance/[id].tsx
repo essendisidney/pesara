@@ -8,8 +8,9 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { FeeCard } from '@/components/fee-card';
+import { H, Hero, Money } from '@/components/premium';
 import { PayToBank } from '@/components/pay-to-bank';
-import { Body, Button, Card, ErrorText, Heading, ListItem, Loading, Pill, ProgressBar, Row, ScrollScreen } from '@/components/ui';
+import { Body, Button, Card, ErrorText, Heading, ListItem, Loading, Pill, Row, ScrollScreen } from '@/components/ui';
 import { confirmAction } from '@/lib/confirm';
 import { useAuth } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
@@ -97,7 +98,29 @@ export default function FinanceDetail() {
 
   return (
     <ScrollScreen title={t(product.name)} onRefresh={load}>
-      <Card>
+      {req.sale_price_minor != null && req.status !== 'offered' && !closed && req.status !== 'completed' && (
+        <Hero>
+          <Text style={{ color: H.soft, fontSize: 14 }}>{`${req.ref} · ${t(STATUS_LABEL[req.status])}`}</Text>
+          <View style={{ gap: 4 }}>
+            <Text style={{ color: H.soft, fontSize: 15 }}>{t('Left to pay')}</Text>
+            <Money minor={outstanding} size={56} />
+          </View>
+          {inst.length > 1 && (
+            <View style={{ gap: 8 }}>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {inst.slice(0, 12).map((i) => {
+                  const st = instalmentState(i, today);
+                  return <View key={i.id} style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: st === 'paid' ? H.gold : st === 'overdue' ? '#F28B82' : 'rgba(255,255,255,0.18)' }} />;
+                })}
+              </View>
+              <Text style={{ color: H.soft, fontSize: 13.5 }}>
+                {t('{n} of {total} weeks paid · {paid} paid of {price}', { n: inst.filter((i) => instalmentState(i, today) === 'paid').length, total: inst.length, paid: formatKsh(req.paid_minor), price: formatKsh(req.sale_price_minor) })}
+              </Text>
+            </View>
+          )}
+        </Hero>
+      )}
+      {!(repaying && req.sale_price_minor != null) && <Card>
         <ListItem icon={PRODUCT_ICON[product.code] ?? 'wallet'} tone={qard ? 'yellow' : 'green'} title={req.ref} subtitle={t(STATUS_LABEL[req.status])} />
         {!closed && (
           <View style={styles.steps}>
@@ -119,7 +142,7 @@ export default function FinanceDetail() {
           <Body>{t('We sent {amount} back to you on {date}, ref {ref}.', { amount: formatKsh(refund.deposit_minor + refund.fee_minor), date: formatDate(refund.created_at), ref: refund.reference ?? '' })}</Body>
         )}
         {req.status === 'requested' && <Body muted>{t('We are checking with the wholesaler. You will get the price by SMS.')}</Body>}
-      </Card>
+      </Card>}
 
       {req.status === 'completed' && (
         <Card style={{ borderWidth: 1, borderColor: BRASS, alignItems: 'center', paddingVertical: 24 }}>
@@ -168,14 +191,6 @@ export default function FinanceDetail() {
 
       {['accepted', 'supplier_paid', 'delivered'].includes(req.status) && <ContractsCard requestId={req.id} />}
 
-      {req.sale_price_minor != null && req.status !== 'offered' && !closed && (
-        <Card style={{ backgroundColor: colors.green }}>
-          <Text style={styles.cardLabel}>{t('Left to pay')}</Text>
-          <Text style={styles.cardAmount}>{formatKsh(outstanding)}</Text>
-          <ProgressBar value={req.sale_price_minor ? req.paid_minor / req.sale_price_minor : 0} light />
-          <Text style={styles.cardSmall}>{t('{paid} paid of {total}', { paid: formatKsh(req.paid_minor), total: formatKsh(req.sale_price_minor) })}</Text>
-        </Card>
-      )}
 
       {req.status === 'accepted' && upfront && (
         <FeeCard
@@ -209,17 +224,25 @@ export default function FinanceDetail() {
         <>
           <Heading>{t('Payment plan')}</Heading>
           <Card>
-            {inst.map((i) => {
-              const s = instalmentState(i, today);
+            {inst.map((i, k) => {
+              const st = instalmentState(i, today);
+              const nextOne = st !== 'paid' && inst.findIndex((x) => instalmentState(x, today) !== 'paid') === k;
               return (
-                <ListItem
-                  key={i.id}
-                  icon={s === 'paid' ? 'checkmark-circle' : s === 'overdue' ? 'alert-circle-outline' : 'time-outline'}
-                  tone={s === 'paid' ? 'green' : s === 'overdue' ? 'red' : 'yellow'}
-                  title={formatDate(i.due_date)}
-                  subtitle={{ paid: t('Paid'), part: t('{amount} paid', { amount: formatKsh(i.paid_minor) }), overdue: t('Overdue'), due: t('Due') }[s]}
-                  right={formatKsh(i.amount_minor)}
-                />
+                <View key={i.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, borderBottomWidth: k === inst.length - 1 ? 0 : 1, borderBottomColor: colors.line }}>
+                  <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center',
+                    backgroundColor: st === 'paid' ? colors.yellow : st === 'overdue' ? colors.danger : 'transparent',
+                    borderWidth: st === 'paid' || st === 'overdue' ? 0 : 2, borderColor: nextOne ? colors.green : colors.line }}>
+                    {st === 'paid' && <Ionicons name="checkmark" size={16} color={colors.green} />}
+                    {st === 'overdue' && <Ionicons name="alert" size={15} color="#fff" />}
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 15.5, fontWeight: '600', color: colors.ink }}>{formatDate(i.due_date)}</Text>
+                    <Text style={{ fontSize: 13, color: st === 'overdue' ? colors.danger : colors.muted }}>
+                      {{ paid: t('Paid'), part: t('{amount} paid', { amount: formatKsh(i.paid_minor) }), overdue: t('Overdue'), due: nextOne ? t('Next') : t('Due') }[st]}
+                    </Text>
+                  </View>
+                  <Text style={{ fontSize: 15.5, fontWeight: '700', color: st === 'paid' ? colors.muted : colors.ink, fontVariant: ['tabular-nums'] }}>{formatKsh(i.amount_minor)}</Text>
+                </View>
               );
             })}
           </Card>

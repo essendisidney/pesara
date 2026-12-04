@@ -1486,6 +1486,7 @@ export const SW: Record<string, string> = {
   "{n} of about {amount}": "{n} ya takriban {amount}",
   "{n} of {m} registered": "{n} kati ya {m} wamesajiliwa",
   "{n} of {total} weeks done.": "Wiki {n} kati ya {total} zimekamilika.",
+  "{n} of {total} weeks paid · {paid} paid of {price}": "Wiki {n} kati ya {total} zimelipwa · {paid} kati ya {price}",
   "{n} on the app": "{n} kwenye app",
   "{n} orders being repaid": "Oda {n} zinalipwa",
   "{n} orders need their agreement or receipt": "Oda {n} zinahitaji mkataba au risiti",
