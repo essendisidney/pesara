@@ -33,6 +33,9 @@ const as = async (uid, sql, params) => {
   try { return await db.query(sql, params); } finally { await db.exec(`reset role; select set_config('request.jwt.uid','',false);`); }
 };
 const service = (sql, params) => db.query(sql, params); // no user = service key
+// Test set-up only: money tables refuse deletes in the app (access_rules), so lift that guard
+// for the one table being cleaned up.
+const purge = (table, where) => db.exec(`alter table ${table} disable trigger ${table}_no_delete; delete from ${table} where ${where}; alter table ${table} enable trigger ${table}_no_delete;`);
 async function denied(uid, sql, msg, match) {
   try { await as(uid, sql); fail(msg + ' (was allowed)'); }
   catch (e) { (!match || e.message.includes(match)) ? pass(msg) : fail(`${msg}: unexpected error ${e.message}`); }
@@ -411,7 +414,7 @@ let ar = (await one(admin, `select admin_add_receipts('[{"mpesa_ref":"QWE333DDDD
 ar.added === 1 && ar.collections_confirmed === 0 ? pass('one of two payments seen: collection stays for checking') : fail('partial ' + JSON.stringify(ar));
 ar = (await one(admin, `select admin_add_receipts('[{"mpesa_ref":"QWE333EEEE","amount_minor":10000,"account":"kcb"}]'::jsonb) v`)).v;
 ar.collections_confirmed === 0 ? pass('wrong account (KCB vs GAB) does not match') : fail('account mismatch ' + JSON.stringify(ar));
-await service(`delete from bank_receipts where mpesa_ref='QWE333EEEE'`);
+await purge('bank_receipts', `mpesa_ref='QWE333EEEE'`);
 ar = (await one(admin, `select admin_add_receipts('[{"mpesa_ref":"QWE333EEEE","amount_minor":10000,"account":"gab"},{"mpesa_ref":"QWE333DDDD","amount_minor":60000,"account":"kcb"}]'::jsonb) v`)).v;
 ar.collections_confirmed === 1 && ar.already_had === 1 ? pass('all payments matched: collection confirmed automatically') : fail('match ' + JSON.stringify(ar));
 (await service(`select status from remittances where id='${qc2}'`)).rows[0].status === 'confirmed' ? pass('and it is marked confirmed') : fail('not confirmed');
@@ -560,7 +563,7 @@ await service(`update stock_instalments set due_date = (now() at time zone 'Afri
 await service(`update express_settings set maintenance_freeze_from = '2000-01-01'`);
 const late = await newUser('254711700002');
 await service(`update profiles set status='active' where id='${late}'`);
-await service(`delete from member_fees where member_id='${late}' and kind='maintenance'`);
+await purge('member_fees', `member_id='${late}' and kind='maintenance'`);
 await service(`insert into member_fees (member_id, kind, amount_minor, period, breakdown) values ('${late}','maintenance',20000,(date_trunc('month', current_date) - interval '1 month')::date,'[]'::jsonb)`);
 (await one(late, `select member_hold_reason('${late}') h`)).h?.includes('maintenance') ? pass('freeze: unpaid maintenance blocks new orders (no extra charge)') : fail('freeze maint');
 
@@ -935,7 +938,7 @@ await service(`update express_settings set contracts_required_from = null`);
   const sc = (await service(`select kind, percent_bps from fee_credits where member_id = '${zid}'`)).rows;
   sc.length === 1 && sc[0].kind === 'streak' && sc[0].percent_bps === 5000 ? pass('rewards: 8 on time in a row earns half off the next processing fee (one reward even when several weeks are paid at once)') : fail('streak credit ' + JSON.stringify(sc));
   const mr = (await one(zid, `select my_rewards() r`)).r;
-  await service(`delete from stock_instalments where request_id = '${req}' and seq between 5 and 8`);
+  await purge('stock_instalments', `request_id = '${req}' and seq between 5 and 8`);
   mr.streak === 8 && mr.credits.length === 1 && mr.to_next === 8 ? pass('rewards: the member sees their streak and the reward waiting') : fail('my rewards ' + JSON.stringify(mr));
   const nc2 = (await one(mary, `select officer_new_client('Zawadi Achieng Otieno', '${PH}', 'Mitumba', 'Kongowea', 600000, 'duka_30', 'Second order') r`)).r;
   await as(admin2, `select approve_client_order('${nc2.request_id}')`);
@@ -1113,7 +1116,7 @@ await service(`update express_settings set contracts_required_from = null`);
   await denied(sm, `select officer_request_for_member('${sm}','boda','Kiri','Till 1','[{"name":"Bike","qty":1,"unit_cost_minor":20000000}]'::jsonb,'[]'::jsonb,null)`, 'officers: members cannot use the officer request', 'Field officers only');
   await denied(mary, `select officer_request_for_member('${sm}','duka_stock','Bidco','Till 1','[{"name":"Unga","qty":1,"unit_cost_minor":500000}]'::jsonb,'[]'::jsonb,null)`, 'officers: Duka Stock goes through Express, not this form', 'Choose Asset Finance');
   await service(`set session_replication_role = replica`);
-  await service(`delete from stock_requests where member_id='${sm}'`);
+  await purge('stock_requests', `member_id='${sm}'`);
   await service(`set session_replication_role = origin`);
 
   await service(`update stock_instalments set paid_at = paid_at + interval '9 days' where seq = 2 and request_id in (select id from stock_requests where member_id='${dm}' and status='completed')`);
@@ -1121,9 +1124,9 @@ await service(`update express_settings set contracts_required_from = null`);
   !el2.eligible && el2.reasons.includes('A weekly payment was more than 7 days late') ? pass('3-month: a payment over 7 days late removes it') : fail('duka90 late ' + JSON.stringify(el2));
   // The history above is made up; remove it so the books checks only see real orders.
   await service(`set session_replication_role = replica`);
-  await service(`delete from stock_instalments where request_id in (select id from stock_requests where member_id='${dm}')`);
-  await service(`delete from member_fees where member_id='${dm}' and request_id is not null`);
-  await service(`delete from stock_requests where member_id='${dm}'`);
+  await purge('stock_instalments', `request_id in (select id from stock_requests where member_id='${dm}')`);
+  await purge('member_fees', `member_id='${dm}' and request_id is not null`);
+  await purge('stock_requests', `member_id='${dm}'`);
   await service(`set session_replication_role = origin`);
 }
 
@@ -1459,6 +1462,19 @@ tb.d === tb.c ? pass('books still balance') : fail('trial balance ' + JSON.strin
   const f = (await one(admin, `select lead_funnel(30) v`)).v;
   Array.isArray(f) && f.some((x) => x.source === 'fb' && x.leads === 1 && x.called === 1) ? pass('leads: funnel by source') : fail('funnel ' + JSON.stringify(f));
   (await one(wanjiku, `select lead_funnel(30) v`)).v === null ? pass('leads: members cannot see the funnel') : fail('funnel member');
+}
+
+// Security watch 4 Dec: helpers members must not reach, and officers still read their clients' order notes.
+{
+  await denied(wanjiku, `select pay_calc('stipend', 3000000, 0)`, 'security: members cannot run payroll maths', 'Only admin');
+  await denied(wanjiku, `select payroll_pay_date('2026-12-01')`, 'security: members cannot read payroll dates', 'Only staff');
+  (await one(officer, `select payroll_pay_date('2026-12-01')::text r`)).r === '2027-01-05' ? pass('security: officers still see their pay date') : fail('officer pay date');
+  await denied(wanjiku, `select same_person('${wanjiku}', '${otieno}')`, 'security: members cannot compare accounts', 'permission denied');
+  await denied(null, `select same_person('${wanjiku}', '${otieno}')`, 'security: visitors cannot compare accounts', 'permission denied');
+  const grants = (await service(`select count(*)::int n from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+    where s.nspname = 'public' and p.prorettype = 'trigger'::regtype
+      and (has_function_privilege('anon', p.oid, 'EXECUTE') or has_function_privilege('authenticated', p.oid, 'EXECUTE'))`)).rows[0].n;
+  grants === 0 ? pass('security: no trigger function is callable by members or visitors') : fail('trigger grants ' + grants);
 }
 
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');

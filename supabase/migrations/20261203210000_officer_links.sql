@@ -11,11 +11,15 @@ create policy officer_links_staff_read on public.officer_links for select to aut
   using (public.is_admin() or public.is_operations() or officer_id = auth.uid());
 revoke insert, update, delete on public.officer_links from anon, authenticated;
 
-insert into public.officer_links (slug, officer_id) values
+-- Only link officers whose profile exists (a fresh test database has none).
+insert into public.officer_links (slug, officer_id)
+select v.slug, v.officer_id::uuid from (values
   ('mary', '9ac0998c-1e00-4e17-b7af-ecd23208b624'),
   ('irene', '7ca67001-6ca0-4bab-8591-eff27dc97d68'),
   ('hafsa', 'c36aaa81-56f1-43a2-b6eb-5f73ab0e467a'),
   ('fredrick', '6ea28a46-18c7-4c1e-bd5d-9f5b8865e632')
+) v(slug, officer_id)
+where exists (select 1 from public.profiles p where p.id = v.officer_id::uuid)
 on conflict do nothing;
 
 create or replace function public.my_link() returns text
