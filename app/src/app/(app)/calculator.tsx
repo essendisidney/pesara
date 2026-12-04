@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Linking, Platform, Pressable, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { Button, Card, Heading, ScrollScreen } from '@/components/ui';
-import { EXPRESS_PLANS, expressQuote, type ExpressPlan } from '@/lib/express';
+import { planQuote, type PlanTerms } from '@/lib/express';
 import { formatDate, formatKsh } from '@/lib/money';
 import { supabase } from '@/lib/supabase';
 import { colors, fonts, radius, shadow } from '@/theme';
@@ -13,11 +13,17 @@ import { usePayTo } from '@/lib/pay-to';
 import { dateLocale } from '@/lib/lang-state';
 
 const REGISTRATION = 60000;
-const QUICK = [5000, 10000, 15000, 20000, 30000, 50000];
-const PLAN_TEXT: Record<'duka_14' | 'duka_30', { title: string; sub: string }> = {
-  duka_30: { title: '1 month', sub: '4 weekly · 12%' },
-  duka_14: { title: '2 weeks', sub: '2 weekly · 10%' },
+// Quick amounts that make sense for each product.
+const QUICK: Record<string, number[]> = {
+  duka_stock: [5000, 10000, 15000, 20000, 30000, 50000],
+  school_fees: [5000, 10000, 20000, 30000, 50000],
+  asset: [20000, 30000, 50000, 100000],
+  boda: [200000, 250000, 280000, 350000],
 };
+type Plan = PlanTerms & { code: string; product_code: string; name: string };
+type Product = { code: string; name: string };
+// Until the plans load, the usual 30-day Duka Stock plan.
+const FALLBACK: Plan = { code: 'duka_30', product_code: 'duka_stock', name: '30 days · 4 weekly payments · 12%', weeks: 4, markup_bps: 1200, deposit_bps: 1500 };
 
 // Same rule as the server: the first payment 7 days after the stock is paid for, then every 7 days.
 function paymentDates(weeks: number, from = new Date()) {
@@ -32,30 +38,50 @@ export default function Calculator() {
   const PAY_TO = usePayTo().text;
   const [shillings, setShillings] = useState(15000);
   const [text, setText] = useState('15,000');
-  const [plan, setPlan] = useState<ExpressPlan>('duka_30');
+  const [plans, setPlans] = useState<Plan[]>([FALLBACK]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [product, setProduct] = useState('duka_stock');
+  const [planCode, setPlanCode] = useState('duka_30');
+  useEffect(() => {
+    supabase.from('financing_plans').select('code, product_code, name, weeks, markup_bps, deposit_bps').eq('active', true).eq('staff_only', false).order('sort')
+      .then(({ data }) => { if (data?.length) setPlans(data as Plan[]); });
+    supabase.from('financing_products').select('code, name').eq('active', true).order('sort')
+      .then(({ data }) => setProducts((data as Product[]) ?? []));
+  }, []);
+  const productPlans = plans.filter((p) => p.product_code === product);
+  const plan = productPlans.find((p) => p.code === planCode) ?? productPlans[0] ?? FALLBACK;
+  const productName = products.find((p) => p.code === plan.product_code)?.name ?? 'Duka Stock';
+  const shownProducts = products.filter((p) => plans.some((x) => x.product_code === p.code));
+  function pickProduct(code: string) {
+    setProduct(code);
+    const first = plans.find((p) => p.product_code === code);
+    if (first) setPlanCode(first.code);
+    const amounts = QUICK[code] ?? QUICK.duka_stock;
+    if (!amounts.includes(shillings)) setAmount(amounts[Math.min(1, amounts.length - 1)]);
+  }
   const [firstOrder, setFirstOrder] = useState(true);
   const [fee, setFee] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
 
   const cost = shillings * 100;
   const valid = shillings >= 1000;
-  const q = valid ? expressQuote(cost, plan) : null;
-  const other = valid ? expressQuote(cost, plan === 'duka_30' ? 'duka_14' : 'duka_30') : null;
-  const dates = useMemo(() => paymentDates(EXPRESS_PLANS[plan].weeks), [plan]);
+  const q = valid ? planQuote(cost, plan) : null;
+  const dates = useMemo(() => paymentDates(plan.weeks), [plan.weeks]);
+  const [allWeeks, setAllWeeks] = useState(false);
 
   useEffect(() => {
     if (!q) { setFee(null); return; }
     let live = true;
-    supabase.rpc('processing_fee_quote', { p_amount_minor: q.financed }).then(({ data }) => { if (live) setFee(data == null ? null : Number(data)); });
+    supabase.rpc('processing_fee_for', { p_product: plan.product_code, p_amount_minor: q.financed }).then(({ data }) => { if (live) setFee(data == null ? null : Number(data)); });
     return () => { live = false; };
-  }, [q?.financed]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [q?.financed, plan.product_code]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const reg = firstOrder ? REGISTRATION : 0;
   const upfront = q && fee != null ? q.deposit + fee + reg : null;
   const sameWeekly = q ? q.weekly.every((w) => w === q.weekly[0]) : true;
 
   function setAmount(sh: number) {
-    const v = Math.max(0, Math.min(200000, Math.round(sh)));
+    const v = Math.max(0, Math.min(1000000, Math.round(sh)));
     setShillings(v);
     setText(v ? v.toLocaleString('en-KE') : '');
     setCopied(false);
@@ -70,7 +96,7 @@ export default function Calculator() {
   function message() {
     if (!q || upfront == null || fee == null) return '';
     return [
-      t('Pesara Duka Stock: {cost} of stock for your duka', { cost: formatKsh(cost) }),
+      t('Pesara {product}: {cost}', { product: t(productName), cost: formatKsh(cost) }),
       `${t('Pay now: {upfront} (deposit {deposit} + processing fee {fee}', { upfront: formatKsh(upfront), deposit: formatKsh(q.deposit), fee: formatKsh(fee) })}${reg ? ` + ${t('registration {reg}', { reg: formatKsh(reg) })}` : ''})`,
       t('Then {n} weekly payments of {weekly}, every 7 days from {date}. Fixed price {price}.', { n: q.weeks, weekly: formatKsh(q.weekly[0]), date: formatDate(dates[0]), price: formatKsh(q.price) }),
       t('No extra charge for paying late. Pay to {to}.', { to: PAY_TO }),
@@ -106,8 +132,17 @@ export default function Calculator() {
         )}
       </LinearGradient>
 
+      {shownProducts.length > 1 && (
+        <View style={s.quickRow}>
+          {shownProducts.map((p) => (
+            <Pressable key={p.code} onPress={() => pickProduct(p.code)} style={[s.quick, product === p.code && s.quickOn]} accessibilityRole="button" accessibilityState={{ selected: product === p.code }}>
+              <Text style={[s.quickText, product === p.code && { color: '#fff' }]}>{t(p.name)}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
       <Card>
-        <Text style={s.label}>{t('Stock amount')}</Text>
+        <Text style={s.label}>{product === 'duka_stock' ? t('Stock amount') : t('Amount')}</Text>
         <View style={s.amountRow}>
           <Pressable onPress={() => setAmount(shillings - 1000)} style={s.step} accessibilityLabel={t('Less 1,000')} hitSlop={6}>
             <Ionicons name="remove" size={22} color={colors.green} />
@@ -121,7 +156,7 @@ export default function Calculator() {
           </Pressable>
         </View>
         <View style={s.quickRow}>
-          {QUICK.map((v) => (
+          {(QUICK[product] ?? QUICK.duka_stock).map((v) => (
             <Pressable key={v} onPress={() => setAmount(v)} style={[s.quick, shillings === v && s.quickOn]} accessibilityRole="button">
               <Text style={[s.quickText, shillings === v && { color: '#fff' }]}>{v >= 1000 ? `${v / 1000}k` : v}</Text>
             </Pressable>
@@ -129,17 +164,17 @@ export default function Calculator() {
         </View>
       </Card>
 
-      <View style={s.planRow}>
-        {(['duka_30', 'duka_14'] as ('duka_14' | 'duka_30')[]).map((p) => {
-          const on = plan === p;
-          const preview = p === plan ? q : other;
+      <View style={[s.planRow, { flexWrap: 'wrap' }]}>
+        {productPlans.map((p) => {
+          const on = p.code === plan.code;
+          const preview = valid ? planQuote(cost, p) : null;
           return (
-            <Pressable key={p} onPress={() => setPlan(p)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={[s.plan, on && s.planOn]}>
+            <Pressable key={p.code} onPress={() => { setPlanCode(p.code); setCopied(false); }} accessibilityRole="radio" accessibilityState={{ selected: on }} style={[s.plan, on && s.planOn, { minWidth: '46%' }]}>
               <View style={s.planTop}>
-                <Text style={[s.planTitle, on && { color: '#fff' }]}>{t(PLAN_TEXT[p].title)}</Text>
+                <Text style={[s.planTitle, on && { color: '#fff' }]}>{t('{n} weeks', { n: p.weeks })}</Text>
                 <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={20} color={on ? colors.yellow : colors.muted} />
               </View>
-              <Text style={[s.planSub, on && { color: 'rgba(255,255,255,0.7)' }]}>{t(PLAN_TEXT[p].sub)}</Text>
+              <Text style={[s.planSub, on && { color: 'rgba(255,255,255,0.7)' }]}>{t('{pct}% markup · {dep}% deposit', { pct: p.markup_bps / 100, dep: p.deposit_bps / 100 })}</Text>
               {preview && <Text style={[s.planWeekly, on && { color: '#fff' }]}>{t('{amount}/wk', { amount: formatKsh(preview.weekly[0]) })}</Text>}
             </Pressable>
           );
@@ -159,7 +194,7 @@ export default function Calculator() {
         <>
           <Heading>{t('Pay now')}</Heading>
           <Card>
-            <Line label={t('Deposit (15% of stock)')} value={formatKsh(q.deposit)} />
+            <Line label={t('Deposit ({pct}%)', { pct: plan.deposit_bps / 100 })} value={formatKsh(q.deposit)} />
             <Line label={t('Processing fee')} value={fee == null ? '…' : formatKsh(fee)} />
             {reg > 0 && <Line label={t('Registration (first order only)')} value={formatKsh(reg)} />}
             <View style={s.rule} />
@@ -168,22 +203,27 @@ export default function Calculator() {
 
           <Heading>{t('Every week')}</Heading>
           <Card>
-            {q.weekly.map((w, i) => (
+            {(allWeeks ? q.weekly : q.weekly.slice(0, 6)).map((w, i) => (
               <View key={i} style={s.tl}>
                 <View style={s.tlDotCol}>
                   <View style={[s.tlDot, i === 0 && { backgroundColor: colors.yellow }]} />
-                  {i < q.weekly.length - 1 && <View style={s.tlLine} />}
+                  {i < (allWeeks ? q.weekly.length : Math.min(6, q.weekly.length)) - 1 && <View style={s.tlLine} />}
                 </View>
-                <View style={{ flex: 1, paddingBottom: i < q.weekly.length - 1 ? 14 : 0 }}>
+                <View style={{ flex: 1, paddingBottom: 14 }}>
                   <Text style={s.rowTitle}>{t('Week {n}', { n: i + 1 })}</Text>
                   <Text style={s.rowSub}>{new Date(dates[i] + 'T00:00').toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</Text>
                 </View>
                 <Text style={s.tlAmount}>{formatKsh(w)}</Text>
               </View>
             ))}
+            {q.weekly.length > 6 && (
+              <Pressable onPress={() => setAllWeeks(!allWeeks)} accessibilityRole="button">
+                <Text style={{ color: colors.green, fontWeight: '700', paddingBottom: 6 }}>{allWeeks ? t('Show fewer') : t('Show all {n} weeks', { n: q.weekly.length })}</Text>
+              </Pressable>
+            )}
             <View style={s.rule} />
             <Line label={t('Pesara finances')} value={formatKsh(q.financed)} />
-            <Line label={t('Markup ({pct}%)', { pct: EXPRESS_PLANS[plan].markupBps / 100 })} value={formatKsh(q.markup)} />
+            <Line label={t('Markup ({pct}%)', { pct: plan.markup_bps / 100 })} value={formatKsh(q.markup)} />
             <Line label={t('Fixed price, never more')} value={formatKsh(q.price)} strong />
           </Card>
           <Text style={s.foot}>{t('First payment 7 days after payout, then weekly. No late charges. Pay to {to}.', { to: PAY_TO })}</Text>

@@ -30,6 +30,20 @@ export const DEPOSIT_BPS = 1500;
 
 const roundShilling = (minor: number) => Math.round(minor / 100) * 100;
 
+/** The same sum for any plan from financing_plans: deposit, then markup on what Pesara finances, split into weekly payments. */
+export type PlanTerms = { weeks: number; markup_bps: number; deposit_bps: number };
+export function planQuote(costMinor: number, p: PlanTerms) {
+  const deposit = roundShilling((costMinor * p.deposit_bps) / 10000);
+  const financed = costMinor - deposit;
+  const markup = roundShilling((financed * p.markup_bps) / 10000);
+  const price = financed + markup;
+  const sh = price / 100;
+  const base = Math.floor(sh / p.weeks);
+  const extra = sh % p.weeks;
+  const weekly = Array.from({ length: p.weeks }, (_, i) => (base + (i < extra ? 1 : 0)) * 100);
+  return { deposit, financed, markup, price, weekly, weeks: p.weeks };
+}
+
 export function expressQuote(costMinor: number, plan: ExpressPlan) {
   const p = EXPRESS_PLANS[plan];
   const deposit = roundShilling((costMinor * DEPOSIT_BPS) / 10000);
