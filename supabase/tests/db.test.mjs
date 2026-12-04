@@ -592,7 +592,8 @@ const yc = (await one(mary, `select officer_submit_claim('${ex2}','${yfee}',null
 await as(admin2, `select review_payment_claim('${yc}', true, null)`);
 await as(admin2, `select mark_supplier_paid('${yo}','BANKREF002')`);
 await as(admin2, `select record_stock_payment('${yo}', 1428000, 'FULLPAY001', 'bank')`);
-(await service(`select count(*)::int n from sms_outbox where source_type='order_completed' and source_id='${yo}'`)).rows[0].n === 1 ? pass('paid-off order sends an SMS') : fail('completed sms');
+(await service(`select count(*)::int n from sms_outbox where source_type='payment_receipt' and message like '%paid in full%' and source_id in (select id::text from stock_payments where request_id='${yo}')`)).rows[0].n === 1
+  && (await service(`select count(*)::int n from sms_outbox where source_type='order_completed' and source_id='${yo}'`)).rows[0].n === 0 ? pass('paid-off order sends one SMS') : fail('completed sms');
 (await one(mary, `select officer_find_member('0711700003') m`)).m.express.cap_minor === 1500000 ? pass('express: after one order paid off the cap rises to KSh 15,000') : fail('cap rise');
 // ---------- no-chama route: business check and a personal guarantor
 const bz = await newUser('254711700004');
@@ -1634,6 +1635,29 @@ tb.d === tb.c ? pass('books still balance') : fail('trial balance ' + JSON.strin
   const after = (await service(`select (select sum(amount_minor)::int from savings_deposits where member_id='${sv}') b, (select paid_minor::int from stock_requests where id='${po}') p`)).rows[0];
   t.taken === 1 && after.b === 0 && after.p === 75000 ? pass('savings: 7 days after the warning, only what is overdue is taken (all KSh 750 of KSh 1,120 late), nothing more') : fail('take ' + JSON.stringify({ t, after }));
   await service(`update stock_requests set status='cancelled' where id='${po}'`);
+}
+
+// ---------- one "paid in full" SMS, and the public track record
+{
+  await service(`update join_settings set mode = 'open'`);
+  const tm = await newUser('254733900111');
+  await service(`update profiles set status='active', full_name='Track Record' where id='${tm}'`);
+  await service(`select open_member_account('${tm}')`);
+  const td = (await service(`insert into dukas (owner_id, name, business_type, county, town, years_operating, daily_sales_minor)
+    values ('${tm}','Track Shop','Retail','Mombasa','Likoni',1,500000) returning id`)).rows[0].id;
+  const to = (await service(`insert into stock_requests (member_id, duka_id, product_code, plan_code, supplier_name, supplier_payment, items, requested_total_minor,
+      status, cost_minor, markup_minor, instalment_count)
+    values ('${tm}','${td}','duka_stock','duka_14','Bidco','Till 1','[{"name":"Unga","qty":1,"unit_cost_minor":100000}]'::jsonb, 100000,
+      'delivered', 100000, 10000, 1) returning id`)).rows[0].id;
+  await service(`insert into stock_instalments (request_id, seq, due_date, amount_minor) values ('${to}',1,current_date + 3,110000)`);
+  await service(`select record_stock_payment('${to}', 110000, 'TRACKPAID1', 'mpesa')`);
+  const msgs = (await service(`select source_type, message from sms_outbox where (source_type='order_completed' and source_id='${to}')
+      or (source_type='payment_receipt' and source_id in (select id::text from stock_payments where request_id='${to}'))`)).rows;
+  msgs.length === 1 && msgs[0].source_type === 'payment_receipt' && msgs[0].message.includes('paid in full')
+    ? pass('sms: paying an order off sends one message, not two') : fail('paid sms ' + JSON.stringify(msgs));
+  const tr = (await service(`set local role anon; select public_track_record() r`).catch(async () => (await service(`select public_track_record() r`)))) ;
+  const rec = (await service(`select public_track_record() r`)).rows[0].r;
+  rec && rec.paid_in_full >= 1 && rec.shops >= 1 && !JSON.stringify(rec).includes('Track') ? pass('website: track record shows totals only, once a client has paid in full') : fail('track ' + JSON.stringify(rec));
 }
 
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');

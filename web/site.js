@@ -272,3 +272,23 @@ if (qual) {
     new IntersectionObserver((es) => es.forEach((e) => bar.classList.toggle('away', e.isIntersecting))).observe(form);
   }
 })();
+
+// Our record so far: live totals from the app (clients only, no names). Stays hidden until the first client has paid in full.
+const record = document.getElementById('record');
+if (record) {
+  fetch(SUPABASE_URL + '/rest/v1/rpc/public_track_record', {
+    method: 'POST',
+    headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
+    body: '{}',
+  }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+    if (!d || !d.paid_in_full) return;
+    record.querySelectorAll('[data-k]').forEach((el) => {
+      const v = d[el.dataset.k];
+      if (v == null) { el.closest('.card').remove(); return; }
+      el.textContent = Number(v).toLocaleString('en-KE') + (el.hasAttribute('data-pct') ? '%' : '');
+    });
+    const asof = record.querySelector('[data-asof]');
+    if (asof) asof.textContent = L('Updated daily from Pesara\'s own books.', 'Inasasishwa kila siku kutoka kwa vitabu vya Pesara.');
+    record.hidden = false;
+  }).catch(() => {});
+}

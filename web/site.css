@@ -398,3 +398,7 @@ header .btn { border-radius: 3px; }
 }
 @media (prefers-reduced-motion: reduce) { .quickbar { transition: none; } }
 @media (max-width: 380px) { .quickbar { gap: 6px; padding-left: 8px; padding-right: 8px; } .quickbar a { font-size: 14px; gap: 4px; } .quickbar svg { width: 16px; height: 16px; } }
+
+/* Our record so far */
+.record .num { font-family: var(--serif); font-size: 44px; line-height: 1; color: var(--ink); margin-bottom: 8px; }
+[data-asof] { margin-top: 18px; }
