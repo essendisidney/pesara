@@ -1175,8 +1175,25 @@ await service(`update express_settings set contracts_required_from = null`);
 
 const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coalesce(sum(credit_minor),0)::bigint c from journal_lines`)).rows[0];
   tb.d === tb.c ? pass('payroll: books still balance after approval') : fail('payroll tb');
+  // Pay one person: part now (KCB), part booked earlier straight in the books (linked, not paid twice), the rest with the payroll.
+  {
+    const net = Number(slip.net_minor) || Number((await service(`select net_minor from payslips where id=$1`, [slip.id])).rows[0].net_minor);
+    const s2 = (await service(`select net_minor from payslips where id=$1`, [slip.id])).rows[0];
+    const n = Number(s2.net_minor);
+    await one(admin2, `select pay_payslip('${slip.id}', 300000, 'BAGTESTKCB1', 'kcb') r`);
+    await denied(admin2, `select pay_payslip('${slip.id}', ${n}, 'BAGTESTKCB2', 'kcb')`, 'payroll: cannot pay one person more than their take-home', 'still to pay');
+    await denied(admin2, `select pay_payslip('${slip.id}', 100000, 'BAGTESTKCB1', 'kcb')`, 'payroll: a reference is used once', 'already recorded');
+    await service(`select post_journal_entry('salary_payment','BAGTESTOLD1','paid before payroll','[{"account_code":"5300","debit_minor":200000},{"account_code":"1100","credit_minor":200000}]'::jsonb)`);
+    const kcbBefore = (await service(`select coalesce(sum(l.debit_minor - l.credit_minor),0)::bigint b from journal_lines l join ledger_accounts a on a.id=l.account_id where a.code='1100'`)).rows[0].b;
+    await one(admin2, `select pay_payslip('${slip.id}', 200000, 'BAGTESTOLD1', 'kcb') r`);
+    const kcbAfter = (await service(`select coalesce(sum(l.debit_minor - l.credit_minor),0)::bigint b from journal_lines l join ledger_accounts a on a.id=l.account_id where a.code='1100'`)).rows[0].b;
+    kcbBefore === kcbAfter ? pass('payroll: a salary booked earlier with the same reference is linked, not taken from KCB again') : fail('linked ' + kcbBefore + ' ' + kcbAfter);
+    (await as(emp, `select count(*)::int n from payslip_payments`)).rows[0].n === 2 ? pass('payroll: staff see what has been paid on their payslip') : fail('own payments');
+  }
   await one(admin2, `select mark_payroll_paid('${run}', 'staff', 'UL1PAYROLL1') r`);
   (await service(`select status from payroll_runs where id = $1`, [run])).rows[0].status === 'paid' ? pass('payroll: marked paid') : fail('paid');
+  { const owed = (await service(`select coalesce(sum(l.credit_minor - l.debit_minor),0)::bigint b from journal_lines l join ledger_accounts a on a.id=l.account_id where a.code='2500'`)).rows[0].b;
+    Number(owed) === 0 ? pass('payroll: after one-person payments and the payroll, nothing is left owed in net salaries') : fail('2500 left ' + owed); }
   (await service(`select count(*)::int n from sms_outbox where source_type = 'payslip'`)).rows[0].n >= 1 ? pass('payroll: staff get an SMS when the payslip is ready') : fail('slip sms');
 
   // Targets and scorecard

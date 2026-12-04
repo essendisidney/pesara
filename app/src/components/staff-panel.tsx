@@ -259,6 +259,8 @@ function PayrollSection({ staff }: { staff: Employee[] }) {
   const [paidFrom, setPaidFrom] = useState<'kcb' | 'staff'>('staff');
   const [ref, setRef] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  const [paidBy, setPaidBy] = useState<Record<string, number>>({});
+  const [one, setOne] = useState<{ amount: string; ref: string; from: 'kcb' | 'staff' }>({ amount: '', ref: '', from: 'kcb' });
 
   const load = useCallback(async () => {
     const { data: r } = await supabase.from('payroll_runs').select('*').eq('period', period).maybeSingle();
@@ -266,7 +268,12 @@ function PayrollSection({ staff }: { staff: Employee[] }) {
     if (r) {
       const { data: s } = await supabase.from('payslips').select('*').eq('run_id', (r as Run).id);
       setSlips((s as Slip[]) ?? []);
-    } else setSlips([]);
+      const ids = ((s as Slip[]) ?? []).map((x) => x.id);
+      const { data: pp } = ids.length ? await supabase.from('payslip_payments').select('payslip_id, amount_minor').in('payslip_id', ids) : { data: [] };
+      const m: Record<string, number> = {};
+      for (const x of (pp as { payslip_id: string; amount_minor: number }[] | null) ?? []) m[x.payslip_id] = (m[x.payslip_id] ?? 0) + Number(x.amount_minor);
+      setPaidBy(m);
+    } else { setSlips([]); setPaidBy({}); }
   }, [period]);
   useEffect(() => { load(); }, [load]);
 
@@ -319,7 +326,7 @@ function PayrollSection({ staff }: { staff: Employee[] }) {
                 return {
                   key: s.id,
                   cells: [name(s.employee_id), `${s.days_worked}`, formatAmount(ded), formatAmount(s.net_minor)],
-                  sub: s.pay_basis === 'stipend' ? 'Stipend' : s.pay_basis === 'net' ? 'Take-home pay' : 'Gross salary',
+                  sub: `${s.pay_basis === 'stipend' ? 'Stipend' : s.pay_basis === 'net' ? 'Take-home pay' : 'Gross salary'}${paidBy[s.id] ? ` · paid ${formatKsh(paidBy[s.id])}` : ''}`,
                   onPress: () => setOpen(open === s.id ? null : s.id),
                   children: open === s.id ? (
                     <View style={{ paddingBottom: 10 }}>
@@ -332,6 +339,24 @@ function PayrollSection({ staff }: { staff: Employee[] }) {
                       {s.deductions.map((d, i) => <Row key={i} label={d.label} value={`− ${formatKsh(d.amount_minor)}`} />)}
                       <Row label="Take-home" value={formatKsh(s.net_minor)} strong />
                       {run.status !== 'draft' && <DownloadButton label="Download payslip (PDF)" run={() => downloadPayslip(s.id)} />}
+                      {run.status === 'approved' && Number(s.net_minor) - (paidBy[s.id] ?? 0) > 0 && (
+                        <View style={{ gap: 8, marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.line }}>
+                          <Text style={{ fontWeight: '800', color: colors.ink }}>{`Pay ${name(s.employee_id)} now`}</Text>
+                          <Body muted>{`Still to pay: ${formatKsh(Number(s.net_minor) - (paidBy[s.id] ?? 0))}`}</Body>
+                          <Field label="Amount (KSh)" value={one.amount} onChangeText={(v) => setOne({ ...one, amount: v })} keyboardType="numeric"
+                            placeholder={String(Math.floor((Number(s.net_minor) - (paidBy[s.id] ?? 0)) / 100))} />
+                          <Field label="KCB or M-Pesa reference" value={one.ref} onChangeText={(v) => setOne({ ...one, ref: v })} autoCapitalize="characters" />
+                          <Segmented<'kcb' | 'staff'> label="Paid from" value={one.from} onChange={(v) => setOne({ ...one, from: v })}
+                            options={[{ value: 'kcb', label: 'Pesara KCB' }, { value: 'staff', label: 'My own M-Pesa' }]} />
+                          <Button label="Pay this person" variant="accent" loading={busy} onPress={async () => {
+                            const left = Number(s.net_minor) - (paidBy[s.id] ?? 0);
+                            const amt = one.amount.trim() ? Math.round(Number(one.amount.replace(/,/g, '')) * 100) : left;
+                            if (!(amt > 0)) return setError('Enter the amount.');
+                            await call('pay_payslip', { p_slip: s.id, p_amount_minor: amt, p_ref: one.ref, p_paid_from: one.from });
+                            setOne({ amount: '', ref: '', from: one.from });
+                          }} />
+                        </View>
+                      )}
                     </View>
                   ) : undefined,
                 };
@@ -358,6 +383,7 @@ function PayrollSection({ staff }: { staff: Employee[] }) {
               <Segmented<'kcb' | 'staff'> label="Paid from" value={paidFrom} onChange={setPaidFrom}
                 options={[{ value: 'staff', label: 'My own M-Pesa' }, { value: 'kcb', label: 'Pesara KCB' }]} />
               <Field label="M-Pesa or bank reference" value={ref} onChangeText={setRef} autoCapitalize="characters" />
+              {Object.keys(paidBy).length > 0 && <Body muted>{`Already paid person by person: ${formatKsh(Object.values(paidBy).reduce((a, b) => a + b, 0))}. This pays the rest: ${formatKsh(sum('net_minor') - Object.values(paidBy).reduce((a, b) => a + b, 0))}.`}</Body>}
               <Button label="Mark salaries paid" variant="accent" onPress={() => call('mark_payroll_paid', { p_run: run.id, p_paid_from: paidFrom, p_ref: ref })} loading={busy} />
               <Body muted>Staff Duka Stock deductions are then applied to their orders as payments.</Body>
             </Card>

@@ -30,6 +30,7 @@ export default function MyWork() {
   const [emp, setEmp] = useState<Emp | null | undefined>(undefined);
   const [contract, setContract] = useState<EmpContract | null>(null);
   const [slips, setSlips] = useState<Slip[]>([]);
+  const [slipPaid, setSlipPaid] = useState<Record<string, number>>({});
   const [score, setScore] = useState<Score | null>(null);
   const [leave, setLeave] = useState<Leave[]>([]);
   const [bal, setBal] = useState<Balance | null>(null);
@@ -55,6 +56,10 @@ export default function MyWork() {
     setBal((b as Balance) ?? null);
     setContract(c as EmpContract | null);
     setSlips((s as Slip[]) ?? []);
+    const { data: pp } = await supabase.from('payslip_payments').select('payslip_id, amount_minor');
+    const m: Record<string, number> = {};
+    for (const x of (pp as { payslip_id: string; amount_minor: number }[] | null) ?? []) m[x.payslip_id] = (m[x.payslip_id] ?? 0) + Number(x.amount_minor);
+    setSlipPaid(m);
     setScore(((sc as Score[]) ?? [])[0] ?? null);
   }, [session]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -160,6 +165,7 @@ export default function MyWork() {
           <Row label="PAYE" value={`− ${formatKsh(s.paye_minor)}`} />
           {s.deductions.map((d, i) => <Row key={i} label={d.label} value={`− ${formatKsh(d.amount_minor)}`} />)}
           <Row label={t('Take-home')} value={formatKsh(s.net_minor)} strong />
+          {!!slipPaid[s.id] && slipPaid[s.id] < s.net_minor && <Row label={t('Paid so far')} value={formatKsh(slipPaid[s.id])} />}
           <DownloadButton label={t('Download payslip (PDF)')} run={() => downloadPayslip(s.id)} />
         </Card>
       ))}
