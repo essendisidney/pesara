@@ -5,6 +5,7 @@ import { Linking, Platform, Pressable, Share, StyleSheet, Switch, Text, TextInpu
 
 import { Button, Card, Heading, ScrollScreen } from '@/components/ui';
 import { planQuote, type PlanTerms } from '@/lib/express';
+import { MAINTENANCE_MINOR, PASSBOOK_MINOR, REGISTRATION_MINOR } from '@/lib/joining-fees';
 import { formatDate, formatKsh } from '@/lib/money';
 import { supabase } from '@/lib/supabase';
 import { colors, fonts, radius, shadow } from '@/theme';
@@ -12,7 +13,7 @@ import { useT } from '@/lib/i18n';
 import { usePayTo } from '@/lib/pay-to';
 import { dateLocale } from '@/lib/lang-state';
 
-const REGISTRATION = 60000;
+const REGISTRATION = REGISTRATION_MINOR;
 // Quick amounts that make sense for each product.
 const QUICK: Record<string, number[]> = {
   duka_stock: [5000, 10000, 15000, 20000, 30000, 50000],
@@ -79,6 +80,10 @@ export default function Calculator() {
   const reg = firstOrder ? REGISTRATION : 0;
   const upfront = q && fee != null ? q.deposit + fee + reg : null;
   const sameWeekly = q ? q.weekly.every((w) => w === q.weekly[0]) : true;
+  // The monthly membership fee runs while the order runs: one per started month.
+  const months = Math.max(1, Math.ceil((plan.weeks * 7) / 30));
+  const monthly = months * MAINTENANCE_MINOR;
+  const allIn = q && upfront != null ? upfront + q.price + monthly : null;
 
   function setAmount(sh: number) {
     const v = Math.max(0, Math.min(1000000, Math.round(sh)));
@@ -94,11 +99,21 @@ export default function Calculator() {
   }
 
   function message() {
-    if (!q || upfront == null || fee == null) return '';
+    if (!q || upfront == null || fee == null || allIn == null) return '';
+    const L = (label: string, v: number) => `${label}: ${formatKsh(v)}`;
     return [
       t('Pesara {product}: {cost}', { product: t(productName), cost: formatKsh(cost) }),
-      `${t('Pay now: {upfront} (deposit {deposit} + processing fee {fee}', { upfront: formatKsh(upfront), deposit: formatKsh(q.deposit), fee: formatKsh(fee) })}${reg ? ` + ${t('registration {reg}', { reg: formatKsh(reg) })}` : ''})`,
+      '',
+      t('Today'),
+      ...(reg ? [L(t('Registration (once)'), reg)] : []),
+      L(t('Deposit ({pct}%)', { pct: plan.deposit_bps / 100 }), q.deposit),
+      L(t('Processing fee'), fee),
+      L(t('Total today'), upfront),
+      '',
       t('Then {n} weekly payments of {weekly}, every 7 days from {date}. Fixed price {price}.', { n: q.weeks, weekly: formatKsh(q.weekly[0]), date: formatDate(dates[0]), price: formatKsh(q.price) }),
+      L(t('Monthly membership fee ({n} × KSh 200)', { n: months }), monthly),
+      '',
+      L(t('Everything together'), allIn),
       t('No extra charge for paying late. Pay to {to}.', { to: PAY_TO }),
     ].join('\n');
   }
@@ -192,16 +207,17 @@ export default function Calculator() {
 
       {q && (
         <>
-          <Heading>{t('Pay now')}</Heading>
+          <Heading>{t('1. Today, before the stock is bought')}</Heading>
           <Card>
+            {reg > 0 && <Line label={t('Registration (first order only)')} value={formatKsh(reg)} />}
             <Line label={t('Deposit ({pct}%)', { pct: plan.deposit_bps / 100 })} value={formatKsh(q.deposit)} />
             <Line label={t('Processing fee')} value={fee == null ? '…' : formatKsh(fee)} />
-            {reg > 0 && <Line label={t('Registration (first order only)')} value={formatKsh(reg)} />}
             <View style={s.rule} />
             <Line label={t('Total today')} value={upfront == null ? '…' : formatKsh(upfront)} strong />
           </Card>
 
-          <Heading>{t('Every week')}</Heading>
+          <Text style={s.foot}>{t('Passbook KSh {n}, only if they want one.', { n: PASSBOOK_MINOR / 100 })}</Text>
+          <Heading>{t('2. Every week, after the stock is bought')}</Heading>
           <Card>
             {(allWeeks ? q.weekly : q.weekly.slice(0, 6)).map((w, i) => (
               <View key={i} style={s.tl}>
@@ -226,6 +242,28 @@ export default function Calculator() {
             <Line label={t('Markup ({pct}%)', { pct: plan.markup_bps / 100 })} value={formatKsh(q.markup)} />
             <Line label={t('Fixed price, never more')} value={formatKsh(q.price)} strong />
           </Card>
+
+          <Heading>{t('3. Every month while they are a member')}</Heading>
+          <Card>
+            <Line label={t('Monthly membership fee')} value={t('KSh 200 a month')} />
+            <Line label={months === 1 ? t('During this order (1 month)') : t('During this order ({n} months)', { n: months })} value={formatKsh(monthly)} />
+          </Card>
+
+          <Heading>{t('Everything together')}</Heading>
+          <Card style={{ backgroundColor: colors.green }}>
+            <AllLine label={t('For stock worth')} value={formatKsh(cost)} />
+            <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.15)', marginVertical: 6 }} />
+            <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 13, fontWeight: '700' }}>{t('The client pays')}</Text>
+            {reg > 0 && <AllLine label={t('Registration')} value={formatKsh(reg)} />}
+            <AllLine label={t('Deposit')} value={formatKsh(q.deposit)} />
+            <AllLine label={t('Processing fee')} value={fee == null ? '…' : formatKsh(fee)} />
+            <AllLine label={t('Weekly payments ({n} × {w})', { n: q.weeks, w: formatKsh(q.weekly[0]) })} value={formatKsh(q.price)} />
+            <AllLine label={t('Monthly fees')} value={formatKsh(monthly)} />
+            <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.15)', marginVertical: 6 }} />
+            <AllLine label={t('Client pays in all')} value={allIn == null ? '…' : formatKsh(allIn)} strong />
+            <AllLine label={t('of which Pesara profit')} value={formatKsh(q.markup)} />
+            <AllLine label={t('and fees')} value={fee == null ? '…' : formatKsh(fee + reg + monthly)} />
+          </Card>
           <Text style={s.foot}>{t('First payment 7 days after payout, then weekly. No late charges. Pay to {to}.', { to: PAY_TO })}</Text>
 
           <Button label={t('Send on WhatsApp')} icon="logo-whatsapp" onPress={share} disabled={upfront == null} />
@@ -233,6 +271,15 @@ export default function Calculator() {
         </>
       )}
     </ScrollScreen>
+  );
+}
+
+function AllLine({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 4 }}>
+      <Text style={{ color: strong ? '#fff' : 'rgba(255,255,255,0.75)', fontSize: strong ? 16 : 14.5, fontWeight: strong ? '800' : '500', flex: 1 }}>{label}</Text>
+      <Text style={{ color: strong ? colors.yellow : '#fff', fontSize: strong ? 20 : 15, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{value}</Text>
+    </View>
   );
 }
 
