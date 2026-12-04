@@ -172,7 +172,7 @@ export function OverviewPanel({ finance = true }: { finance?: boolean }) {
         <Stat dark icon="business" label="KCB account (per books)" value={formatKsh(o.kcb_minor)} />
         <Stat icon="cube" label="Stock still to be paid back" value={formatKsh(o.stock_outstanding_minor)} note={`${o.stock_open} open orders`} />
         {Number(o.gab_minor) > 0 && <Stat icon="swap-horizontal" label="Still in the old GAB account" value={formatKsh(o.gab_minor)} note="Collected before the move to KCB" />}
-        {Number(o.savings_minor) > 0 && <Stat icon="return-down-back" label="Old savings to refund" value={formatKsh(o.savings_minor)} note="Pesara no longer holds savings" />}
+        {Number(o.savings_minor) > 0 && <Stat icon="wallet" label="Members' savings held" value={formatKsh(o.savings_minor)} note="Members can withdraw to M-Pesa any time" />}
       </View>
       <Card>
         <Row label="Registration fees" value={formatKsh(o.registration_minor)} />

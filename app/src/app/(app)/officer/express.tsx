@@ -382,9 +382,9 @@ export default function Express() {
       )}
       {found && sv && refundable > 0 && (
         <Card>
-          <Heading>{t('Refund old savings')}</Heading>
-          <Body muted>{t('{amount} of old savings goes back to her M-Pesa.', { amount: formatKsh(refundable) })}</Body>
-          <Button label={t('Ask finance to refund {amount}', { amount: formatKsh(refundable) })} variant="ghost" onPress={() => requestRefund(refundable)} loading={busy} />
+          <Heading>{t('Withdraw savings')}</Heading>
+          <Body muted>{t('{amount} of her savings goes to her M-Pesa.', { amount: formatKsh(refundable) })}</Body>
+          <Button label={t('Ask finance to send {amount}', { amount: formatKsh(refundable) })} variant="ghost" onPress={() => requestRefund(refundable)} loading={busy} />
         </Card>
       )}
       {error && !found && <ErrorText>{error}</ErrorText>}

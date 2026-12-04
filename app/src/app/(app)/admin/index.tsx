@@ -458,12 +458,12 @@ function AdminScreen() {
       {v === 'out' && finance && (
         <>
           <NewClients finance stage="out" title="New clients to pay out" />
-          <Heading>{withdrawals.length ? `Savings refunds (${withdrawals.length})` : 'Savings refunds'}</Heading>
+          <Heading>{withdrawals.length ? `Savings withdrawals (${withdrawals.length})` : 'Savings withdrawals'}</Heading>
           {withdrawals.length === 0 && <Body muted>Nothing waiting.</Body>}
           {finance && withdrawals.map((w) => (
             <Card key={w.id}>
               <Text style={{ fontWeight: '800', color: colors.ink }}>{w.profiles?.full_name ?? (w.profiles ? formatKenyanPhone(w.profiles.phone) : 'Member')}</Text>
-              <Body>{`Refund of old savings: ${formatKsh(w.amount_minor)} to ${w.profiles ? formatKenyanPhone(w.profiles.phone) : 'their M-Pesa'}`}</Body>
+              <Body>{`Savings withdrawal: ${formatKsh(w.amount_minor)} to ${w.profiles ? formatKenyanPhone(w.profiles.phone) : 'their M-Pesa'}`}</Body>
               <Body muted>{`Asked ${formatDate(w.requested_at)}. Send it from KCB to their M-Pesa, then enter the reference.`}</Body>
               <Field label="Payout reference" value={payoutRef[w.id] ?? ''} onChangeText={(v) => setPayoutRef((n) => ({ ...n, [w.id]: v }))} autoCapitalize="characters" />
               <Button label="Paid out" onPress={() => decideWithdrawal(w, true)} loading={claimBusy === w.id + 'true'} />
