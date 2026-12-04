@@ -1,5 +1,7 @@
 // New client and order, in the same order as the WhatsApp message officers send today:
 // name, phone, business, amount, location. Shows what the client pays before anything is saved.
+import { H, Hero, Money } from '@/components/premium';
+import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
@@ -73,13 +75,23 @@ export default function NewClient() {
   if (done) {
     return (
       <ScrollScreen title={t('New client')}>
-        <Card>
-          <Text style={{ fontWeight: '800', color: colors.ink, fontSize: 18 }}>{`${done.name}: ${done.ref}`}</Text>
-          <Body>{done.queued ? t('No signal. Saved on this phone; it sends itself later.') : t('Sent to finance. The client gets the price and a signing link by SMS.')}</Body>
-          {q && <Row label={t('Client pays now')} value={formatKsh(q.deposit + fee + (done.registration_unpaid ? REGISTRATION : 0))} strong />}
-          <Body muted>{t('Paybill {p}, Account {a}.', { p: pay.paybill, a: pay.account })}</Body>
+        <View style={{ backgroundColor: H.gold, borderRadius: 32, padding: 24, gap: 14, alignItems: 'center' }}>
+          <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: H.bg, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name={done.queued ? 'cloud-upload-outline' : 'checkmark'} size={38} color={H.gold} />
+          </View>
+          <Text style={{ fontWeight: '800', color: H.bg, fontSize: 22, textAlign: 'center' }}>{done.queued ? t('Saved on this phone') : t('Sent to finance')}</Text>
+          <Text style={{ color: H.bg, fontSize: 15, opacity: 0.8, textAlign: 'center' }}>{`${done.name} · ${done.ref}`}</Text>
+          {q && (
+            <View style={{ alignItems: 'center', gap: 2, paddingTop: 4 }}>
+              <Text style={{ color: H.bg, fontSize: 14, opacity: 0.8 }}>{t('Client pays now')}</Text>
+              <Money minor={q.deposit + fee + (done.registration_unpaid ? REGISTRATION : 0)} size={44} color={H.bg} ksh={H.bg} />
+            </View>
+          )}
+          <Text style={{ color: H.bg, fontSize: 15, textAlign: 'center', lineHeight: 21 }}>
+            {`${t('Paybill {p}, Account {a}.', { p: pay.paybill, a: pay.account })} ${done.queued ? t('No signal. Saved on this phone; it sends itself later.') : t('The client gets the price and a signing link by SMS.')}`}
+          </Text>
           {done.refNote && <ErrorText>{done.refNote}</ErrorText>}
-        </Card>
+        </View>
         <Button label={t('Enter another client')} icon="person-add-outline" onPress={() => { setDone(null); setName(''); setPhone(''); setBusiness(''); setAmount(''); setNote(''); setMpesa(''); }} />
         <Button label={t('Back to field officer')} variant="ghost" onPress={() => router.back()} />
       </ScrollScreen>
@@ -115,16 +127,19 @@ export default function NewClient() {
       </Card>
 
       {q && (
-        <View style={{ backgroundColor: colors.green, borderRadius: 18, padding: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <View>
-            <Text style={{ color: '#C9D6D2', fontSize: 13 }}>{t('Pays today, new client')}</Text>
-            <Text style={{ color: colors.yellow, fontSize: 22, fontWeight: '800' }}>{formatKsh(q.deposit + fee + REGISTRATION)}</Text>
+        <Hero>
+          <View style={{ gap: 2 }}>
+            <Text style={{ color: H.soft, fontSize: 14 }}>{t('Pays today, new client')}</Text>
+            <Money minor={q.deposit + fee + REGISTRATION} size={48} />
           </View>
-          <View style={{ alignItems: 'flex-end' }}>
-            <Text style={{ color: '#C9D6D2', fontSize: 13 }}>{t('Then weekly')}</Text>
-            <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>{`${q.weeks} × ${formatKsh(q.weekly[q.weekly.length - 1])}`}</Text>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {Array.from({ length: Math.min(q.weeks, 12) }).map((_, k) => <View key={k} style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.18)' }} />)}
           </View>
-        </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Text style={{ color: H.soft, fontSize: 14 }}>{t('Then weekly')}</Text>
+            <Text style={{ color: H.cream, fontSize: 17, fontWeight: '800' }}>{`${q.weeks} × ${formatKsh(q.weekly[q.weekly.length - 1])}`}</Text>
+          </View>
+        </Hero>
       )}
       {q && <Body muted>{t('Deposit {d} + fee {f} + registration {r}. No interest, no late charges.', { d: formatKsh(q.deposit), f: formatKsh(fee), r: formatKsh(REGISTRATION) })}</Body>}
       {error && <ErrorText>{error}</ErrorText>}
