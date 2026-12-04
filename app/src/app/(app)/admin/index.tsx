@@ -10,6 +10,7 @@ import { ComplaintsPanel } from '@/components/complaints';
 import { InvestorsAdmin } from '@/components/investors-admin';
 import { NewClients } from '@/components/new-clients';
 import { OpsCollections } from '@/components/ops-collections';
+import { OwnerRisks, OwnerToday, riskCount, useOwnerBoard } from '@/components/owner-board';
 import { FinanceHome, FinanceInsights } from '@/components/finance-home';
 import { PerformancePanel } from '@/components/performance-panel';
 import { AppProblems } from '@/components/app-problems';
@@ -27,7 +28,9 @@ import { StaffPanel } from '@/components/staff-panel';
 
 type Member = { id: string; phone: string; full_name: string | null; submitted_at: string | null };
 // Finance: Money in, Money out, Books, More. Operations: Collections, Officers, Complaints, Results.
-type Tab = 'in' | 'out' | 'books' | 'more' | 'collections' | 'officers' | 'complaints' | 'results' | 'members';
+type Tab = 'in' | 'out' | 'books' | 'more' | 'collections' | 'officers' | 'complaints' | 'results' | 'members' | 'today' | 'money' | 'people' | 'risks';
+type MoneySub = 'in' | 'out';
+type PeopleSub = 'staff' | 'officers' | 'members' | 'team';
 type More = 'today' | 'performance' | 'investors' | 'staff' | 'members' | 'officers' | 'team' | 'complaints' | 'enquiries' | 'security' | 'settings';
 // Old links (/admin?tab=payments and so on) still land in the right place.
 function place(t: string | undefined, finance: boolean): { tab: Tab; more?: More } {
@@ -64,6 +67,9 @@ function AdminScreen() {
   const me = session?.user.id;
   const [dualMin, setDualMin] = useState(1000000);
   const [owner, setOwner] = useState(false);
+  const [moneySub, setMoneySub] = useState<MoneySub>('in');
+  const [peopleSub, setPeopleSub] = useState<PeopleSub>('staff');
+  const board = useOwnerBoard(owner);
   const [late, setLate] = useState(0);
   type Withdrawal = { id: string; amount_minor: number; requested_at: string; profiles: { full_name: string | null; phone: string } | null };
   const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
@@ -254,8 +260,13 @@ function AdminScreen() {
   // New-client orders already show in their own cards above, so Other open orders leaves them out (same rule as new_client_queue).
   const inQueue = (o: (typeof orders)[number]) => !!o.express && (o.status === 'requested' || o.status === 'accepted')
     && ((o as { eligibility?: { source?: string } }).eligibility?.source === 'new_client' || Date.parse(o.created_at) > Date.now() - 14 * 86400000);
-  const v: string = finance && tab === 'more' ? more : tab;
-  const adminTabs: { value: Tab; label: string; count?: number }[] = finance ? [
+  const v: string = owner && (tab === 'today' || tab === 'risks') ? `owner-${tab}` : owner && tab === 'money' ? moneySub : owner && tab === 'people' ? peopleSub : finance && tab === 'more' ? more : tab;
+  const adminTabs: { value: Tab; label: string; count?: number }[] = owner ? [
+    { value: 'today', label: 'Today' },
+    { value: 'money', label: 'Money', count: claims.length + remits.length + orders.filter((o) => o.status === 'requested').length },
+    { value: 'people', label: 'People' },
+    { value: 'risks', label: 'Risks', count: riskCount(board.b) },
+  ] : finance ? [
     { value: 'in', label: 'Money in', count: claims.length + remits.length + orders.filter((o) => o.status === 'requested').length },
     { value: 'out', label: 'Money out', count: orders.filter((o) => o.status === 'accepted').length + withdrawals.length },
     { value: 'books', label: 'Books' },
@@ -267,7 +278,16 @@ function AdminScreen() {
     { value: 'results', label: 'Results' },
   ];
   // Books is its own screen; the tab just opens it.
-  const go = (t: string) => { const p = place(t, finance); setTab(p.tab); if (p.more) setMore(p.more); };
+  // The owner sees Today, Money, People, Risks. Anything else still opens under More.
+  const goOwner = (t: string) => {
+    if (t === 'today' || t === 'risks') return setTab(t);
+    if (t === 'in' || t === 'payments' || t === 'out' || t === 'stock') { setTab('money'); return setMoneySub(t === 'out' || t === 'stock' ? 'out' : 'in'); }
+    if (t === 'staff' || t === 'officers' || t === 'members' || t === 'team') { setTab('people'); return setPeopleSub(t); }
+    if (t === 'overview') return setTab('today');
+    const p = place(t, true); setTab(p.tab); if (p.more) setMore(p.more);
+  };
+  const go = (t: string) => { if (owner) return goOwner(t); const p = place(t, finance); setTab(p.tab); if (p.more) setMore(p.more); };
+  useEffect(() => { if (owner) goOwner(startTab ?? 'today'); }, [owner]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (t: Tab) => (t === 'books' ? router.push('/admin/books') : setTab(t));
   const body = (
     <>
@@ -276,6 +296,13 @@ function AdminScreen() {
         onChange={pick}
         tabs={adminTabs}
       />}
+      {owner && tab === 'today' && <OwnerToday b={board.b} err={board.err} go={go} />}
+      {owner && tab === 'today' && <QuickAction label="The books: KCB statement, corrections, month end" icon="book-outline" onPress={() => router.push('/admin/books')} />}
+      {owner && tab === 'today' && <QuickAction label="More tools: investors, performance, security" icon="apps-outline" onPress={() => { setTab('more'); setMore('performance'); }} />}
+      {owner && tab === 'risks' && <OwnerRisks b={board.b} err={board.err} go={go} />}
+      {owner && tab === 'money' && <Segmented<MoneySub> label="" value={moneySub} onChange={setMoneySub} options={[{ value: 'in', label: 'Money in' }, { value: 'out', label: 'Money out' }]} />}
+      {owner && tab === 'people' && <Segmented<PeopleSub> label="" value={peopleSub} onChange={setPeopleSub}
+        options={[{ value: 'staff', label: 'Staff and pay' }, { value: 'officers', label: 'Officers' }, { value: 'members', label: `Members${members.length ? ` (${members.length})` : ''}` }, { value: 'team', label: 'Team' }]} />}
       {(v === 'in' || v === 'collections') && <QuickAction label="New client and order" icon="person-add-outline" onPress={() => router.push('/officer/new-client')} />}
       {v === 'today' && <QuickAction label="The books: KCB statement, corrections, month end" icon="book-outline" onPress={() => router.push('/admin/books')} />}
       {v === 'today' && (
@@ -473,5 +500,5 @@ function AdminScreen() {
   );
   return wide
     ? <AdminDesk tabs={adminTabs} value={tab} onChange={pick} name={profile?.full_name ?? 'Pesara'} role={owner ? 'Owner' : finance ? 'Finance' : 'Operations'} onRefresh={loadAll}>{body}</AdminDesk>
-    : <ScrollScreen title={finance ? 'Finance' : 'Operations'} onRefresh={loadAll}>{body}</ScrollScreen>;
+    : <ScrollScreen title={owner ? 'Pesara' : finance ? 'Finance' : 'Operations'} onRefresh={() => { board.load(); return loadAll(); }}>{body}</ScrollScreen>;
 }

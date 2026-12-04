@@ -1335,6 +1335,9 @@ const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coales
     const ft = (await one(admin, `select finance_today() r`)).r;
     ft && 'approve' in ft && 'in_minor' in ft && 'late_minor' in ft ? pass('home: finance_today returns money and what is waiting') : fail('finance_today ' + JSON.stringify(ft));
     await denied(rq.member_id, `select finance_today()`, 'home: members cannot see finance_today', 'Admin or operations');
+    const ob = (await one(admin, `select owner_board() r`)).r;
+    ob && 'second' in ob && 'unsigned_paid' in ob && 'signins' in ob && 'in_minor' in ob ? pass('owner: owner_board returns numbers, waiting and risks') : fail('owner_board ' + JSON.stringify(ob));
+    await denied(admin2, `select owner_board()`, 'owner: other admins cannot open the owner board', 'Owner only');
     (await one(rq.member_id, `select count(*)::int n from payment_promises`)).n >= 1 ? pass('home: a member sees their own promise') : fail('own promise hidden');
   }
 }
