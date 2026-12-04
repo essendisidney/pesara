@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Text, View } from 'react-native';
+import { colors } from '@/theme';
+import { expressQuote, processingFee } from '@/lib/express';
 
 import { Body, Card, Heading, Loading, Pill, Row, ScrollScreen } from '@/components/ui';
 import { GROUP_BOOK_MINOR, MAINTENANCE_MINOR, PASSBOOK_MINOR, REGISTRATION_MINOR } from '@/lib/joining-fees';
@@ -55,17 +58,44 @@ export default function FeeGuide() {
   const exFee = ex && bands ? feeFor(bands, ex.financed) : null;
 
   return (
-    <ScrollScreen title={t('Fee guide')}>
-      <Body muted>{t('What each member pays and how to explain it. These amounts come from the same place the app charges from.')}</Body>
-
+    <ScrollScreen title={t('Fee guide')} top={(() => {
+      // A new client's first order (KSh 5,000, 30 days): what they pay on day one, from the same sums the app uses.
+      const q = expressQuote(500000, 'duka_30'); const fee = processingFee(q.financed);
+      return (
+        <View style={{ gap: 10 }}>
+          <Text style={{ color: '#C9D6D2', fontSize: 13 }}>{t('A new client pays on day one')}</Text>
+          <Text style={{ color: '#fff', fontSize: 40, fontWeight: '800', lineHeight: 44 }}>{formatKsh(q.deposit + fee + REGISTRATION_MINOR)}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            {[t('Deposit {amount}', { amount: formatKsh(q.deposit) }), t('Registration {amount}', { amount: formatKsh(REGISTRATION_MINOR) }), t('Fee {amount}', { amount: formatKsh(fee) })].map((x) => (
+              <Text key={x} style={{ color: '#fff', fontSize: 12.5, backgroundColor: 'rgba(200,241,105,0.16)', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5, overflow: 'hidden' }}>{x}</Text>
+            ))}
+          </View>
+          <Text style={{ color: '#C9D6D2', fontSize: 12.5 }}>{t('For a first order of KSh 5,000 over 30 days, then 4 × {w} a week.', { w: formatKsh(q.weekly[0]) })}</Text>
+        </View>
+      );
+    })()}>
       <Heading>{t('1. Joining')}</Heading>
-      <Card>
-        <Row label={t('Registration (every member, once)')} value={formatKsh(REGISTRATION_MINOR)} strong />
-        <Row label={t('Passbook (only if they want one)')} value={formatKsh(PASSBOOK_MINOR)} />
-        <Row label={t('Group Book (chamas only)')} value={formatKsh(GROUP_BOOK_MINOR)} />
-        <Row label={t('Maintenance, every month (each chama member too)')} value={formatKsh(MAINTENANCE_MINOR)} />
-        <Body muted>{t('Registration, Passbook and Group Book are paid once when they join and are not refundable. Maintenance is KSh 200 every month from the month they joined. Unpaid months add up, with no penalty. Staff do not pay it. Savings are separate and stay the member’s.')}</Body>
-      </Card>
+      {[
+        { icon: 'id-card-outline', title: t('Registration'), sub: t('Every member, once'), amount: REGISTRATION_MINOR, when: t('Day one, a must') },
+        { icon: 'book-outline', title: t('Passbook'), sub: t('Only if they want one'), amount: PASSBOOK_MINOR, when: t('Optional') },
+        { icon: 'people-outline', title: t('Group Book'), sub: t('Chamas only'), amount: GROUP_BOOK_MINOR, when: t('Once') },
+        { icon: 'calendar-outline', title: t('Monthly fee'), sub: t('Every member, every month'), amount: MAINTENANCE_MINOR, when: t('Within the month') },
+      ].map((f) => (
+        <View key={f.title} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: 20, padding: 14 }}>
+          <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: colors.yellowSoft, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name={f.icon as React.ComponentProps<typeof Ionicons>['name']} size={20} color={colors.green} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: '800', color: colors.ink, fontSize: 15 }}>{f.title}</Text>
+            <Text style={{ color: colors.muted, fontSize: 12.5 }}>{f.sub}</Text>
+          </View>
+          <View style={{ alignItems: 'flex-end' }}>
+            <Text style={{ fontWeight: '800', color: colors.ink, fontSize: 16 }}>{formatKsh(f.amount)}</Text>
+            <Text style={{ color: colors.muted, fontSize: 11.5 }}>{f.when}</Text>
+          </View>
+        </View>
+      ))}
+      <Body muted>{t('Joining fees are not refundable. Unpaid monthly fees add up, with no penalty. Staff do not pay the monthly fee. No interest, no late charges, nothing added later.')}</Body>
 
       <Heading>{t('2. Duka Stock (Murabaha)')}</Heading>
       <Card>

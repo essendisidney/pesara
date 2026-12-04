@@ -108,25 +108,26 @@ export function Mark({ size = 56 }: { size?: number }) {
   const ox = size / 2 - 65 * k; // mark spans x 22..108, centre 65
   const oy = size / 2 - 60 * k; // mark spans y 12..108, centre 60
   const box = (x: number, y: number, w: number, h: number) => ({ position: 'absolute' as const, left: ox + x * k, top: oy + y * k, width: w * k, height: h * k });
-  const ivory = '#F8F6EF';
+  // Logo B (4 Dec 2026): green tile, cream stem, lime ring. 'ivory' is the tile colour the cut-outs show.
+  const ivory = '#0C3D38';
   return (
     <View style={{ width: size, height: size, borderRadius: size / 4, ...styles.markShadow }}>
       <View style={[styles.mark, { width: size, height: size, borderRadius: size / 4, backgroundColor: ivory }]}>
         {/* ring: gold-leaf gradient disc with the ivory centre cut out */}
-        <LinearGradient colors={['#FFD47A', '#FFB530', '#E2930F']} start={{ x: 0.15, y: 0 }} end={{ x: 0.85, y: 1 }}
+        <LinearGradient colors={['#DDF99A', '#C8F169', '#A6D447']} start={{ x: 0.15, y: 0 }} end={{ x: 0.85, y: 1 }}
           style={[box(40, 12, 68, 68), { borderRadius: 34 * k }]} />
         <View style={[box(60, 32, 28, 28), { borderRadius: 14 * k, backgroundColor: ivory }]} />
         {/* cream gap around the stem */}
         <View style={[box(18, 8, 32, 104), { borderRadius: 16 * k, backgroundColor: ivory }]} />
         {/* stem: lacquered emerald with a light left edge */}
-        <LinearGradient colors={['#1A5E56', '#0C3D38', '#062420']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+        <LinearGradient colors={['#FFFFFF', '#F8F5EA', '#E6E3D6']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
           style={[box(22, 12, 24, 96), { borderRadius: 12 * k, overflow: 'hidden' }]}>
           <View style={{ position: 'absolute', left: 3 * k, top: 8 * k, bottom: 8 * k, width: 2.5 * k, borderRadius: 2 * k, backgroundColor: 'rgba(255,255,255,0.22)' }} />
         </LinearGradient>
         {/* glass sheen and brass hairline */}
-        <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 0.55 }}
+        <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0.14)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 0.55 }}
           style={[StyleSheet.absoluteFill, { borderRadius: size / 4 }]} />
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: size / 4, borderWidth: Math.max(1, size / 64), borderColor: 'rgba(176,141,87,0.45)' }]} />
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: size / 4, borderWidth: Math.max(1, size / 64), borderColor: 'rgba(200,241,105,0.35)' }]} />
       </View>
     </View>
   );

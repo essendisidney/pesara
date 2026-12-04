@@ -1,7 +1,8 @@
 // Complaints: anyone can log one (members for themselves, staff for a member); admin and operations close them.
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Pressable, Text, View } from 'react-native';
 
 import { Body, Button, Card, ErrorText, Field, Heading, Pill, Segmented } from '@/components/ui';
 import { formatDate } from '@/lib/money';
@@ -18,6 +19,10 @@ type Complaint = {
 
 export const CATEGORY_LABEL: Record<Category, string> = {
   payment: 'A payment', officer: 'A field officer', order: 'Stock order', fees: 'Fees', sms: 'SMS messages', app: 'The app', other: 'Something else',
+};
+
+const CATEGORY_ICON: Record<Category, React.ComponentProps<typeof Ionicons>['name']> = {
+  payment: 'card-outline', officer: 'person-outline', order: 'cube-outline', fees: 'receipt-outline', sms: 'chatbubble-outline', app: 'phone-portrait-outline', other: 'ellipsis-horizontal',
 };
 
 /** mode: 'member' logs for yourself; 'staff' logs for a member by phone; resolve lets admin/operations close complaints. */
@@ -72,8 +77,29 @@ export function ComplaintsPanel({ mode, resolve = false }: { mode: 'member' | 's
       <Card>
         {mode === 'staff' && <Field label={t('Member’s phone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="0712 345 678" />}
         {mode === 'staff' && <Field label={t('Name (if not on the app)')} value={name} onChangeText={setName} />}
-        <Segmented label={t('What is it about?')} value={category} onChange={setCategory}
-          options={(Object.keys(CATEGORY_LABEL) as Category[]).map((k) => ({ value: k, label: t(CATEGORY_LABEL[k]) }))} />
+        {mode === 'member' ? (
+          // Members pick with picture tiles: bigger to tap, quicker to read.
+          <View style={{ gap: 6 }}>
+            <Text style={{ fontSize: 13, fontWeight: '700', color: colors.muted }}>{t('What is it about?')}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {(Object.keys(CATEGORY_LABEL) as Category[]).map((k) => {
+                const on = category === k;
+                return (
+                  <Pressable key={k} onPress={() => setCategory(k)} accessibilityRole="radio" accessibilityState={{ selected: on }}
+                    style={{ width: '31%', flexGrow: 1, borderRadius: 18, padding: 12, gap: 8, backgroundColor: on ? colors.yellowSoft : colors.fill, borderWidth: 2, borderColor: on ? colors.green : 'transparent' }}>
+                    <View style={{ width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.yellow : colors.card }}>
+                      <Ionicons name={CATEGORY_ICON[k]} size={18} color={colors.green} />
+                    </View>
+                    <Text style={{ fontWeight: '700', color: colors.ink, fontSize: 13.5 }}>{t(CATEGORY_LABEL[k])}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        ) : (
+          <Segmented label={t('What is it about?')} value={category} onChange={setCategory}
+            options={(Object.keys(CATEGORY_LABEL) as Category[]).map((k) => ({ value: k, label: t(CATEGORY_LABEL[k]) }))} />
+        )}
         <Field label={t('What happened?')} value={details} onChangeText={setDetails} multiline numberOfLines={3} />
         {error && <ErrorText>{error}</ErrorText>}
         {saved && <Body>{saved}</Body>}

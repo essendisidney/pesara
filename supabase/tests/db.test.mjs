@@ -1360,6 +1360,9 @@ const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coales
     const ob = (await one(admin, `select owner_board() r`)).r;
     ob && 'second' in ob && 'unsigned_paid' in ob && 'signins' in ob && 'in_minor' in ob ? pass('owner: owner_board returns numbers, waiting and risks') : fail('owner_board ' + JSON.stringify(ob));
     await denied(admin2, `select owner_board()`, 'owner: other admins cannot open the owner board', 'Owner only');
+    const mb = (await one(admin, `select money_in_by_day() r`)).r;
+    Array.isArray(mb) && mb.length === 7 && 'in_minor' in mb[0] ? pass('glance: money in for each of the last 7 days') : fail('money_in_by_day ' + JSON.stringify(mb));
+    (await one(rq.member_id, `select money_in_by_day() r`)).r === null ? pass('glance: members get no money by day') : fail('money_in_by_day member');
     (await one(rq.member_id, `select count(*)::int n from payment_promises`)).n >= 1 ? pass('home: a member sees their own promise') : fail('own promise hidden');
   }
 }
