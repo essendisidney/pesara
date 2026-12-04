@@ -101,6 +101,8 @@ function AdminScreen() {
   const [orders, setOrders] = useState<(StockRequest & { express?: boolean; profiles: { full_name: string | null } | null; member_fees?: { kind: string; status: string }[] })[]>([]);
   const [claims, setClaims] = useState<Claim[]>([]);
   const [rejectNote, setRejectNote] = useState<Record<string, string>>({});
+  const [rejecting, setRejecting] = useState<string | null>(null);
+  const [showOthers, setShowOthers] = useState(false);
   const [claimBusy, setClaimBusy] = useState<string | null>(null);
   const [claimError, setClaimError] = useState<string | null>(null);
   type Remit = { id: string; mpesa_ref: string; amount_minor: number; submitted_at: string; officer_phone: string | null; entered_by: string | null; first_approved_by: string | null;
@@ -296,6 +298,28 @@ function AdminScreen() {
   const go = (t: string) => { if (owner) return goOwner(t); const p = place(t, finance); setTab(p.tab); if (p.more) setMore(p.more); };
   useEffect(() => { if (owner) goOwner(startTab ?? 'today'); }, [owner]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (t: Tab) => (t === 'books' ? router.push('/admin/books') : setTab(t));
+  // One order row, the same in Money in and Money out.
+  const upReady = (o: (typeof orders)[number]) => { const up = o.member_fees?.find((f) => f.kind === 'upfront'); return !up || up.status === 'paid' || up.status === 'waived'; };
+  const orderCard = (o: (typeof orders)[number]) => (
+    <Pressable key={o.id} onPress={() => router.push({ pathname: '/admin/stock/[id]', params: { id: o.id } })}>
+      <Card>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Text style={{ fontWeight: '800', color: colors.ink }}>{o.profiles?.full_name ?? 'Member'}</Text>
+          <Text style={{ color: colors.muted }}>{o.ref}</Text>
+        </View>
+        <Body muted>{({ duka_stock: 'Duka Stock', asset: 'Asset Finance', boda: 'Boda Finance', school_fees: 'School Fees', qard: 'Qard Hassan' } as Record<string, string>)[o.product_code] ?? o.product_code} · {o.supplier_name} · {formatKsh(o.sale_price_minor ?? o.requested_total_minor)}</Body>
+        {o.status === 'requested' && <Pill label="Make the offer" tone="warn" />}
+        {o.express && <Pill label="Express" tone="good" />}
+        {o.status === 'accepted' && <Pill label={upReady(o) ? (o.express ? 'Upfront confirmed: pay the wholesaler today' : 'Pay the supplier') : 'Waiting for the upfront payment'} tone={upReady(o) ? 'warn' : 'neutral'} />}
+      </Card>
+    </Pressable>
+  );
+  const sortX = (l: typeof orders) => [...l].sort((a, b) => Number(!!b.express) - Number(!!a.express));
+  const needOffer = sortX(orders.filter((o) => o.status === 'requested' && !inQueue(o)));
+  const toPay = sortX(orders.filter((o) => o.status === 'accepted' && !inQueue(o) && upReady(o)));
+  const waitUp = sortX(orders.filter((o) => o.status === 'accepted' && !inQueue(o) && !upReady(o)));
+  const others = orders.filter((o) => !['requested', 'accepted'].includes(o.status) && !inQueue(o));
+
   const body = (
     <>
       {!wide && <AdminTabs<Tab>
@@ -374,14 +398,16 @@ function AdminScreen() {
           {!finance && remits.length > 0 && <Heading>{`Officer collections waiting for finance (${remits.length})`}</Heading>}
           {finance && <Card>
             <Heading>Paste bank SMS</Heading>
-            <Body muted>{`Paste KCB or M-Pesa messages, as many as you like. Collections and payments whose codes and amounts all match are confirmed automatically. From ${formatKsh(dualMin)}, a second admin must also approve.`}</Body>
-            <Field label="Messages" value={smsText} onChangeText={setSmsText} multiline numberOfLines={5}
-              placeholder="Ksh 2000.00 received in a/c PESARA LIMITED … M-PESA Ref UKU754JAHB …" />
+            <Body muted>{`Payments whose code and amount match are confirmed at once. From ${formatKsh(dualMin)}, a second admin also approves.`}</Body>
+            <Field label="" value={smsText} onChangeText={setSmsText} multiline numberOfLines={smsText ? 5 : 2}
+              placeholder="Paste KCB or M-Pesa messages here" />
             {parsed.map((r) => <Row key={r.mpesa_ref} label={`${r.mpesa_ref} · ${r.account === 'gab' ? 'old GAB account' : 'KCB'}`} value={formatKsh(r.amount_minor)} />)}
             {smsMsg && <Body>{smsMsg}</Body>}
-            <Button label={parsed.length ? `Save ${parsed.length} and match` : 'Save and match'} onPress={saveReceipts} loading={smsBusy} disabled={parsed.length === 0} />
+            {parsed.length > 0 && <Button label={`Save ${parsed.length} and match`} onPress={saveReceipts} loading={smsBusy} />}
           </Card>}
           {finance && <NewClients finance stage="in" title="New clients to approve" />}
+          {finance && needOffer.length > 0 && <Heading>{`Make the offer (${needOffer.length})`}</Heading>}
+          {finance && needOffer.map(orderCard)}
           {finance && (claims.length > 0 || remits.length > 0) && <Heading>{`Not matched yet (${claims.length + remits.length})`}</Heading>}
           {finance && (claims.length > 0 || remits.length > 0) && <Body muted>Confirm each one after finding it on the KCB statement.</Body>}
           {finance && pickable.length > 1 && (
@@ -418,10 +444,12 @@ function AdminScreen() {
                   onPress={() => reviewRemit(r, true)} loading={claimBusy === r.id + 'true'} />
               )}
               {finance ? (
+<>{rejecting === r.id ? (
                 <>
-                  <Field label="Reason (to reject)" value={rejectNote[r.id] ?? ''} onChangeText={(v) => setRejectNote((n) => ({ ...n, [r.id]: v }))} />
+                  <Field label="Why reject?" value={rejectNote[r.id] ?? ''} onChangeText={(v) => setRejectNote((n) => ({ ...n, [r.id]: v }))} placeholder="e.g. not found on the KCB statement" />
                   <Button label="Reject" variant="ghost" onPress={() => reviewRemit(r, false)} loading={claimBusy === r.id + 'false'} />
                 </>
+              ) : <Button label="Reject…" variant="ghost" onPress={() => setRejecting(r.id)} />}</>
               ) : <Pill label="Waiting for finance to confirm" tone="warn" />}
             </Card>
           ))}
@@ -436,8 +464,12 @@ function AdminScreen() {
                 <Button label={c.amount_minor >= dualMin && !c.first_approved_by && !owner ? 'Approve (1 of 2): it is on the KCB statement' : 'Confirm, it is on the KCB statement'}
                   onPress={() => reviewClaim(c, true)} loading={claimBusy === c.id + 'true'} />
               )}
-              <Field label="Reason (to reject)" value={rejectNote[c.id] ?? ''} onChangeText={(v) => setRejectNote((n) => ({ ...n, [c.id]: v }))} placeholder="e.g. not found on the KCB statement" />
-              <Button label="Reject" variant="ghost" onPress={() => reviewClaim(c, false)} loading={claimBusy === c.id + 'false'} />
+              {rejecting === c.id ? (
+                <>
+                  <Field label="Why reject?" value={rejectNote[c.id] ?? ''} onChangeText={(v) => setRejectNote((n) => ({ ...n, [c.id]: v }))} placeholder="e.g. not found on the KCB statement" />
+                  <Button label="Reject" variant="ghost" onPress={() => reviewClaim(c, false)} loading={claimBusy === c.id + 'false'} />
+                </>
+              ) : <Button label="Reject…" variant="ghost" onPress={() => setRejecting(c.id)} />}
             </Card>
           ))}
           {claimError && <ErrorText>{claimError}</ErrorText>}
@@ -458,8 +490,9 @@ function AdminScreen() {
       {v === 'out' && finance && (
         <>
           <NewClients finance stage="out" title="New clients to pay out" />
-          <Heading>{withdrawals.length ? `Savings withdrawals (${withdrawals.length})` : 'Savings withdrawals'}</Heading>
-          {withdrawals.length === 0 && <Body muted>Nothing waiting.</Body>}
+          {toPay.length > 0 && <Heading>{`Pay the supplier (${toPay.length})`}</Heading>}
+          {toPay.map(orderCard)}
+          {withdrawals.length > 0 && <Heading>{`Savings withdrawals (${withdrawals.length})`}</Heading>}
           {finance && withdrawals.map((w) => (
             <Card key={w.id}>
               <Text style={{ fontWeight: '800', color: colors.ink }}>{w.profiles?.full_name ?? (w.profiles ? formatKenyanPhone(w.profiles.phone) : 'Member')}</Text>
@@ -467,39 +500,27 @@ function AdminScreen() {
               <Body muted>{`Asked ${formatDate(w.requested_at)}. Send it from KCB to their M-Pesa, then enter the reference.`}</Body>
               <Field label="Payout reference" value={payoutRef[w.id] ?? ''} onChangeText={(v) => setPayoutRef((n) => ({ ...n, [w.id]: v }))} autoCapitalize="characters" />
               <Button label="Paid out" onPress={() => decideWithdrawal(w, true)} loading={claimBusy === w.id + 'true'} />
-              <Field label="Reason (to reject)" value={rejectNote[w.id] ?? ''} onChangeText={(v) => setRejectNote((n) => ({ ...n, [w.id]: v }))} />
-              <Button label="Reject" variant="ghost" onPress={() => decideWithdrawal(w, false)} loading={claimBusy === w.id + 'false'} />
+              {rejecting === w.id ? (
+                <>
+                  <Field label="Why reject?" value={rejectNote[w.id] ?? ''} onChangeText={(v) => setRejectNote((n) => ({ ...n, [w.id]: v }))} placeholder="e.g. not found on the KCB statement" />
+                  <Button label="Reject" variant="ghost" onPress={() => decideWithdrawal(w, false)} loading={claimBusy === w.id + 'false'} />
+                </>
+              ) : <Button label="Reject…" variant="ghost" onPress={() => setRejecting(w.id)} />}
             </Card>
           ))}
           {claimError && <ErrorText>{claimError}</ErrorText>}
-          <Heading>Other open orders</Heading>
-          {orders.filter((o) => !inQueue(o)).length === 0 && <Body muted>No other open orders.</Body>}
-          {STOCK_QUEUE.map((s) => {
-            const list = orders.filter((o) => o.status === s && !inQueue(o)).sort((a, b) => Number(!!b.express) - Number(!!a.express));
+          {toPay.length === 0 && withdrawals.length === 0 && <Body muted>Nothing to pay out right now.</Body>}
+          {waitUp.length > 0 && <Heading>{`Waiting for the client's upfront (${waitUp.length})`}</Heading>}
+          {waitUp.map(orderCard)}
+          {others.length > 0 && (
+            <Pressable onPress={() => setShowOthers(!showOthers)} accessibilityRole="button" style={{ paddingVertical: 8 }}>
+              <Text style={{ color: colors.green, fontWeight: '700' }}>{showOthers ? 'Hide other open orders' : `Other open orders (${others.length})`}</Text>
+            </Pressable>
+          )}
+          {showOthers && STOCK_QUEUE.filter((x) => !['requested', 'accepted'].includes(x)).map((st) => {
+            const list = sortX(others.filter((o) => o.status === st));
             if (!list.length) return null;
-            return (
-              <View key={s} style={{ gap: 12 }}>
-                <Heading>{STATUS_LABEL[s]}</Heading>
-                {list.map((o) => (
-                  <Pressable key={o.id} onPress={() => router.push({ pathname: '/admin/stock/[id]', params: { id: o.id } })}>
-                    <Card>
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                        <Text style={{ fontWeight: '800', color: colors.ink }}>{o.profiles?.full_name ?? 'Member'}</Text>
-                        <Text style={{ color: colors.muted }}>{o.ref}</Text>
-                      </View>
-                      <Body muted>{({ duka_stock: 'Duka Stock', asset: 'Asset Finance', qard: 'Qard Hassan' } as Record<string, string>)[o.product_code] ?? o.product_code} · {o.supplier_name} · {formatKsh(o.sale_price_minor ?? o.requested_total_minor)}</Body>
-                      {s === 'requested' && <Pill label="Needs an offer" tone="warn" />}
-                      {o.express && <Pill label="Express" tone="good" />}
-                      {s === 'accepted' && (() => {
-                        const up = o.member_fees?.find((f) => f.kind === 'upfront');
-                        const ready = !up || up.status === 'paid' || up.status === 'waived';
-                        return <Pill label={ready ? (o.express ? 'Upfront confirmed: pay the wholesaler today' : 'Pay the supplier') : 'Waiting for the upfront payment'} tone={ready ? 'warn' : 'neutral'} />;
-                      })()}
-                    </Card>
-                  </Pressable>
-                ))}
-              </View>
-            );
+            return <View key={st} style={{ gap: 12 }}><Heading>{STATUS_LABEL[st]}</Heading>{list.map(orderCard)}</View>;
           })}
         </>
       )}

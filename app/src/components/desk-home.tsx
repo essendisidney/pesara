@@ -1,3 +1,4 @@
+import { TopSkeleton } from '@/components/top';
 // Home for heads of department (CEO, finance, operations, growth): only their jobs for today, each one
 // tap away, and the four numbers that matter to them. Everything else stays behind "All tools".
 import { Ionicons } from '@expo/vector-icons';
@@ -6,7 +7,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { H, SoftCard, TaskRow, shillings } from '@/components/premium';
-import { ErrorText } from '@/components/ui';
+import { ErrorText, Loading } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
 import { useT } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
@@ -39,7 +40,8 @@ export function DeskHome({ part }: { part?: 'top' | 'rest' } = {}) {
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   if (error) return <ErrorText>{error}</ErrorText>;
-  if (!d) return null;
+  // While loading, the same shapes as the real page, so nothing jumps when the numbers arrive.
+  if (!d) return part === 'top' ? <TopSkeleton lines={1} /> : <Loading />;
   // Real jobs first (count > 0), then standing tasks (count -1). Jobs with nothing to do are hidden.
   const due = d.jobs.filter((j) => j.count > 0);
   const standing = d.jobs.filter((j) => j.count < 0);
