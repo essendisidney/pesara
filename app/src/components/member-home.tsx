@@ -2,7 +2,8 @@
 // four picture buttons and the latest activity.
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { Linking, Modal, Pressable, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 import { RewardsCard } from '@/components/rewards-card';
 import { GoldButton, H, Hero, Money, PayTrack, SoftCard, StatusPill, TaskRow, Tile, shillings } from '@/components/premium';
@@ -45,9 +46,52 @@ export function MemberHome({ summary, requests, instalments, savingsMinor, today
   const late = !!next?.overdue;
   const pay = () => next && router.push({ pathname: '/finance/[id]', params: { id: next.requestId } });
   const officerName = officer?.name?.trim() || t('my officer');
+  // Same figure as My orders below, so the two never disagree.
+  const leftMinor = order?.sale_price_minor != null ? Math.max(0, order.sale_price_minor - order.paid_minor) : 0;
+  const weeksPaid = own.filter((i) => i.paid_minor >= i.amount_minor).length;
+
+  // A payment that landed since the member last looked gets a full screen: amount, thanks, and what is left.
+  const [celebrate, setCelebrate] = useState(false);
+  const seenKey = 'pesara.paidSeen';
+  useEffect(() => {
+    if (!last) return;
+    let seen: string | null = null;
+    try { seen = window.localStorage.getItem(seenKey); } catch { /* storage off: show nothing */ return; }
+    // First open after this update only remembers the latest payment, so nobody gets an old one celebrated.
+    if (seen === null) { try { window.localStorage.setItem(seenKey, last.received_at); } catch { /* fine */ } return; }
+    if (last.received_at > seen) setCelebrate(true);
+  }, [last]);
+  const closeCelebrate = () => {
+    setCelebrate(false);
+    try { if (last) window.localStorage.setItem(seenKey, last.received_at); } catch { /* fine */ }
+  };
+
 
   return (
     <>
+      <Modal visible={celebrate && !!last} animationType="fade" onRequestClose={closeCelebrate}>
+        <View style={{ flex: 1, backgroundColor: H.gold, alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 30, paddingTop: 120, paddingBottom: 48 }}>
+          <View style={{ alignItems: 'center', gap: 14 }}>
+            <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: H.bg, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="checkmark" size={52} color={H.gold} />
+            </View>
+            {last && <Money minor={last.amount_minor} size={52} color={H.bg} ksh={H.bg} />}
+            <Text style={{ fontSize: 22, fontWeight: '800', color: H.bg, textAlign: 'center' }}>{t('Paid. Asante!')}</Text>
+            <Text style={{ fontSize: 16, color: H.bg, opacity: 0.8, textAlign: 'center', lineHeight: 23 }}>
+              {next ? (own.length > 1 ? `${t('{n} of {total} weeks done.', { n: weeksPaid, total: own.length })} ` : '')
+                + t('Next payment · {date}', { date: day(next.dueDate, { weekday: 'long', day: 'numeric', month: 'long' }) })
+                : t('Your order is fully paid. You can get more stock.')}
+            </Text>
+          </View>
+          <View style={{ alignSelf: 'stretch', gap: 10 }}>
+            <Pressable accessibilityRole="button" onPress={closeCelebrate}
+              style={({ pressed }) => ({ height: 58, borderRadius: 29, backgroundColor: H.bg, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.9 : 1 })}>
+              <Text style={{ color: '#fff', fontSize: 17, fontWeight: '800' }}>{t('Done')}</Text>
+            </Pressable>
+            {last?.reference && <Text style={{ textAlign: 'center', fontSize: 13, color: H.bg, opacity: 0.75 }}>{last.reference}</Text>}
+          </View>
+        </View>
+      </Modal>
       <Hero>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <StatusPill tone={late ? 'bad' : next ? 'good' : 'warn'} label={late ? t('Payment late') : next ? t('On track') : t('No payment due')} />
@@ -61,6 +105,7 @@ export function MemberHome({ summary, requests, instalments, savingsMinor, today
                   : t('Next payment · {date}', { date: day(next.dueDate, { weekday: 'long', day: 'numeric', month: 'long' }) })}
               </Text>
               <Money minor={next.amountMinor} size={58} />
+              {leftMinor > next.amountMinor && <Text style={{ fontSize: 14, color: H.soft }}>{t('KSh {amount} left on this order', { amount: shillings(leftMinor) })}</Text>}
             </View>
             {steps.length > 1 && <PayTrack steps={steps} />}
             <GoldButton label={t('Pay KSh {amount}', { amount: shillings(next.amountMinor) })} onPress={pay} />
