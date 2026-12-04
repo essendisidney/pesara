@@ -9,8 +9,8 @@ import { colors, fonts } from '@/theme';
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
 /** Brass for hairlines and small accents; saffron stays for the things you act on. */
-export const BRASS = 'rgba(210,178,124,0.55)';
-export const BRASS_SOFT = 'rgba(210,178,124,0.22)';
+export const BRASS = 'rgba(94,143,31,0.30)';
+export const BRASS_SOFT = 'rgba(255,255,255,0.12)';
 
 /** A size that keeps the whole figure on one line in a half-width tile on a phone. */
 export function fitSize(text: string, base = 28) {

@@ -13,7 +13,7 @@ export const palettes = {
     greenSoft: '#E3F0EA', // mint tint for icon tiles and selected states
     yellow: '#C8F169', // lime: the action colour (name kept so every screen picks it up)
     yellowSoft: '#EEF8D8',
-    brass: '#B08D57',
+    brass: '#5E8F1F', // was gold; now a deep lime-green for small accents
     ink: '#0B1714',
     muted: '#66756F',
     paper: '#F2F5EE', // cool off-white canvas
@@ -31,7 +31,7 @@ export const palettes = {
     greenSoft: '#16302B',
     yellow: '#C8F169',
     yellowSoft: '#2B3A16',
-    brass: '#C9A770',
+    brass: '#C8F169',
     ink: '#E8EFEC',
     muted: '#93A29C',
     paper: '#0D1412',

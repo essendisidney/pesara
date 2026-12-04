@@ -57,7 +57,7 @@ export default function CreatePin() {
       <Screen dark>
         <StatusBar style="light" />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 12 }}>
-          <View style={{ width: 96, height: 96, borderRadius: 48, borderWidth: 1, borderColor: 'rgba(210,178,124,0.55)', alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 96, height: 96, borderRadius: 48, borderWidth: 1, borderColor: 'rgba(200,241,105,0.45)', alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="finger-print" size={52} color={colors.yellow} />
           </View>
           <Text style={{ color: '#fff', fontFamily: fonts.figure, fontSize: 27, textAlign: 'center' }}>{t('PIN set. One more thing')}</Text>

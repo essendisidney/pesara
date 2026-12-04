@@ -117,8 +117,8 @@ export default function Profile() {
               <Pressable accessibilityRole="button" accessibilityLabel={t('Copy {what}', { what: t('Member number') })}
                 onPress={async () => { await copy(profile.member_no!); setCopied(true); setTimeout(() => setCopied(false), 1600); }}
                 style={styles.copy} hitSlop={8}>
-                <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={15} color="#D2B27C" />
-                <Text style={{ color: '#D2B27C', fontWeight: '700', fontSize: 12.5 }}>{copied ? t('Copied') : t('Copy')}</Text>
+                <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={15} color={H.bg} />
+                <Text style={{ color: H.bg, fontWeight: '800', fontSize: 13 }}>{copied ? t('Copied') : t('Copy')}</Text>
               </Pressable>
             )}
           </View>
@@ -155,7 +155,7 @@ export default function Profile() {
         )}
 
         {(profile?.status === 'pending_kyc') && (
-          <Card style={{ borderWidth: 1, borderColor: BRASS }}>
+          <Card style={{ borderWidth: 2, borderColor: colors.yellow }}>
             <ListItem icon="id-card-outline" tone="yellow" title={t('Finish opening your account')} subtitle={t('Add your ID, photos and shop details')} onPress={() => router.push('/onboarding')} />
           </Card>
         )}
@@ -214,21 +214,21 @@ export default function Profile() {
 }
 
 const styles = StyleSheet.create({
-  hero: { backgroundColor: H.bg, borderRadius: 26, padding: 20, gap: 16, overflow: 'hidden', borderWidth: 1, borderColor: BRASS },
-  ring: { position: 'absolute', right: -70, top: -70, width: 190, height: 190, borderRadius: 95, borderWidth: 1, borderColor: 'rgba(210,178,124,0.38)' },
-  ring2: { position: 'absolute', right: -40, top: -40, width: 130, height: 130, borderRadius: 65, borderWidth: 1, borderColor: 'rgba(210,178,124,0.22)' },
+  hero: { backgroundColor: H.bg, borderRadius: 32, padding: 24, gap: 16, overflow: 'hidden' },
+  ring: { position: 'absolute', right: -70, top: -70, width: 190, height: 190, borderRadius: 95, borderWidth: 1, borderColor: 'rgba(200,241,105,0.16)' },
+  ring2: { position: 'absolute', right: -40, top: -40, width: 130, height: 130, borderRadius: 65, borderWidth: 1, borderColor: 'rgba(200,241,105,0.10)' },
   name: { color: H.cream, fontSize: 22, fontFamily: fonts.figure, letterSpacing: -0.2 },
   light: { color: H.soft, fontSize: 14 },
   cardRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderTopColor: BRASS_SOFT, paddingTop: 14 },
   small: { color: H.soft, fontSize: 12, fontWeight: '600', letterSpacing: 0.3 },
-  memberNo: { color: '#D2B27C', fontSize: 24, fontFamily: fonts.figure, letterSpacing: 1.5, fontVariant: ['lining-nums'] },
-  copy: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: BRASS, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
+  memberNo: { color: H.gold, fontSize: 26, fontFamily: fonts.figure, letterSpacing: 1.5, fontVariant: ['lining-nums'] },
+  copy: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: H.gold, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.07)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
   chipText: { color: H.cream, fontSize: 12.5, fontWeight: '600' },
-  record: { flexDirection: 'row', backgroundColor: colors.card, borderRadius: 20, borderWidth: 1, borderColor: colors.line, paddingVertical: 16 },
-  recordFig: { fontFamily: fonts.figure, fontSize: 26, color: colors.ink, fontVariant: ['lining-nums', 'tabular-nums'] },
+  record: { flexDirection: 'row', backgroundColor: colors.card, borderRadius: 24, paddingVertical: 18 },
+  recordFig: { fontFamily: fonts.figure, fontSize: 30, color: colors.ink, fontVariant: ['lining-nums', 'tabular-nums'] },
   recordLabel: { fontSize: 12, color: colors.muted, fontWeight: '600' },
   groupTitle: { fontSize: 13, fontWeight: '700', color: colors.muted, letterSpacing: 0.3, paddingHorizontal: 4 },
-  signOut: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 50, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
+  signOut: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 54, borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
   footer: { textAlign: 'center', color: colors.muted, fontSize: 12 },
 });

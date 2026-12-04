@@ -8,7 +8,7 @@ import { Body, Button, Mark, Title } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useLang } from '@/lib/i18n';
 import { clearLastPhone, getLastPhone } from '@/lib/last-phone';
-import { colors } from '@/theme';
+import { colors, fonts } from '@/theme';
 
 // One screen to start: the brand, then the phone number right away. On a phone that has signed in
 // before, the number is already filled in, so it is one tap to get a code.
@@ -44,7 +44,7 @@ export default function Welcome() {
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Mark size={40} />
-            <Text style={{ color: '#D2B27C', fontWeight: '600', letterSpacing: 5, fontSize: 13 }}>PESARA</Text>
+            <Text style={{ color: '#F8F6EF', fontWeight: '700', letterSpacing: 5, fontSize: 13 }}>PESARA</Text>
           </View>
           <View style={{ flexDirection: 'row', gap: 6 }}>
             {(['en', 'sw'] as const).map((l) => (
@@ -57,8 +57,16 @@ export default function Welcome() {
         </View>
 
         <View style={{ flex: 1, justifyContent: 'center', gap: 12, minHeight: 180 }}>
-          <Title light>{t('Stock for your shop. A fixed price. No interest.')}</Title>
+          <Text style={{ color: '#fff', fontFamily: fonts.display, fontSize: 42, lineHeight: 46, letterSpacing: -1 }}>{t('Stock for your shop. A fixed price. No interest.')}</Text>
           <Body light>{t('Pesara buys your stock at a fixed price. Pay weekly on M-Pesa.')}</Body>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 6 }}>
+            {[t('Fixed price'), t('Weekly on M-Pesa'), t('No late charges')].map((x) => (
+              <View key={x} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(200,241,105,0.12)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
+                <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.yellow }} />
+                <Text style={{ color: '#fff', fontSize: 13, fontWeight: '600' }}>{x}</Text>
+              </View>
+            ))}
+          </View>
         </View>
 
         <View style={{ gap: 12 }}>
