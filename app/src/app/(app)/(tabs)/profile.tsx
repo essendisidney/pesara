@@ -195,6 +195,7 @@ export default function Profile() {
         </Group>
 
         <Group title={t('Help')}>
+          <ListItem icon="chatbubble-ellipses-outline" title={t('Suggest a change')} subtitle={t('Tell us what to fix or add in the app')} onPress={() => router.push('/feedback')} />
           <ListItem icon="call-outline" title={t('Call Pesara')} subtitle={SUPPORT_PHONE_LABEL} onPress={() => Linking.openURL(supportTel)} />
           <ListItem icon="logo-whatsapp" title={t('WhatsApp Pesara')} subtitle={SUPPORT_PHONE_LABEL} onPress={() => Linking.openURL(supportWhatsApp)} />
           {member && <ListItem icon="help-buoy-outline" title={t('Report a problem')} subtitle={t('Payments, your officer, orders or fees')} onPress={() => router.push('/help')} />}

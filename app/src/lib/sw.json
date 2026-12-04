@@ -1461,5 +1461,22 @@
   "{n} tries · last {time}": "Mara {n} · mwisho {time}",
   "Not known to Pesara": "Haijulikani na Pesara",
   "Ignore": "Puuza",
-  "Unknown numbers trying to sign in": "Nambari zisizojulikana zinajaribu kuingia"
+  "Unknown numbers trying to sign in": "Nambari zisizojulikana zinajaribu kuingia",
+  "Suggest a change": "Pendekeza mabadiliko",
+  "Tell us what to fix or add in the app": "Tuambie cha kurekebisha au kuongeza kwenye app",
+  "Thank you. The team reads every suggestion.": "Asante. Timu inasoma kila pendekezo.",
+  "Send another": "Tuma lingine",
+  "How easy is the app to use?": "App ni rahisi kutumia kiasi gani?",
+  "Hard": "Ngumu",
+  "Okay": "Sawa",
+  "Easy": "Rahisi",
+  "What should we change or add?": "Tubadilishe au tuongeze nini?",
+  "Send": "Tuma",
+  "Suggestions": "Mapendekezo",
+  "None yet.": "Bado hakuna.",
+  "Staff": "Mfanyakazi",
+  "new": "mpya",
+  "New suggestions about the app": "Mapendekezo mapya kuhusu app",
+  "Say what we should change": "Sema tunachopaswa kubadilisha",
+  "Thanks. That is plenty for today": "Asante. Inatosha kwa leo"
 }

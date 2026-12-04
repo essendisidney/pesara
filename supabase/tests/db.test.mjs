@@ -1509,5 +1509,18 @@ tb.d === tb.c ? pass('books still balance') : fail('trial balance ' + JSON.strin
   n === 2 ? pass('books: a payment re-recorded after a reversal is booked once more, and only once') : fail('rebook entries ' + n);
 }
 
+// ---------- suggestions
+{
+  await as(alex, `select send_feedback('hard','The pay screen is confusing',null)`);
+  await denied(alex, `select feedback_list()`, 'feedback: members cannot read suggestions', 'Staff only');
+  await denied(alex, `select * from app_feedback`, 'feedback: the table is closed');
+  const fl = (await one(admin, `select feedback_list() l`)).l;
+  fl.length === 1 && fl[0].body === 'The pay screen is confusing' && fl[0].role === 'Member' ? pass('feedback: a member suggestion reaches staff') : fail('feedback ' + JSON.stringify(fl));
+  const fj = (await one(admin, `select desk_today() d`)).d.jobs.find((j) => j.key === 'feedback');
+  fj?.count === 1 ? pass('feedback: flagged on the owner Home until read') : fail('feedback job ' + JSON.stringify(fj));
+  await as(admin, `select mark_feedback_read()`);
+  (await one(admin, `select desk_today() d`)).d.jobs.find((j) => j.key === 'feedback').count === 0 ? pass('feedback: reading clears the flag') : fail('feedback read');
+}
+
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
