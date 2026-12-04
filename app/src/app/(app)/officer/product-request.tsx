@@ -12,7 +12,8 @@ import { TopChips, TopFigure, TopTitle } from '@/components/top';
 
 type Product = 'asset' | 'boda' | 'school_fees';
 type Found = { member_id: string; full_name: string | null; phone: string; status: string; is_self: boolean;
-  chama: { chama_name: string; treasurer_name: string; treasurer_phone: string } | null };
+  chama: { chama_name: string; treasurer_name: string; treasurer_phone: string } | null;
+  duka: { daily_sales_minor?: number } | null };
 type Item = { name: string; qty: string; price: string };
 const EMPTY: Item = { name: '', qty: '1', price: '' };
 
@@ -30,6 +31,7 @@ export default function ProductRequest() {
   const [gPhone, setGPhone] = useState('');
   const [note, setNote] = useState('');
   const [income, setIncome] = useState('');
+  const [sales, setSales] = useState('');
   const [proof, setProof] = useState<'payslip' | 'mpesa_statement' | 'till'>('payslip');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,9 +65,16 @@ export default function ProductRequest() {
     }
     const gp = normalizeKenyanPhone(gPhone);
     if (gName.trim().length < 3 || !gp) return setError(t('Add the chama guarantor’s full name and phone number.'));
+    const needSales = !school && !!found.duka && !Number(found.duka.daily_sales_minor);
+    const daily = needSales ? shillingsToMinor(sales) : null;
+    if (needSales && (!daily || daily < 10000)) return setError(t('Enter what they sell on a normal day, in shillings.'));
     const incomeMinor = school && income.trim() ? shillingsToMinor(income) : null;
     if (school && income.trim() && !incomeMinor) return setError(t('Enter the monthly income in shillings.'));
     setBusy(true);
+    if (daily) {
+      const { error: se } = await supabase.rpc('set_daily_sales', { p_member: found.member_id, p_daily_minor: daily });
+      if (se) { setBusy(false); return setError(friendlyError(se)); }
+    }
     if (incomeMinor) {
       // A parent with no shop: the income check decides how much they can carry each week.
       const { error: ie } = await supabase.rpc('record_business_check', { p_member: found.member_id, p_monthly_takings_minor: incomeMinor,
@@ -119,6 +128,9 @@ export default function ProductRequest() {
             placeholder={school ? t('e.g. Bamburi Junior Academy') : product === 'boda' ? t('e.g. Kiri EV, Mombasa') : t('e.g. Hotpoint, Moi Avenue')} />
           <Field label={school ? t('School paybill and the student’s admission number') : t('How Pesara pays them')} value={pay} onChangeText={setPay}
             placeholder={school ? 'Paybill 222222 acc ADM 1234' : t('Till 123456, or Paybill and account, or phone')} />
+          {!school && found.duka && !Number(found.duka.daily_sales_minor) && (
+            <Field label={t('Sales a day (KSh)')} value={sales} onChangeText={setSales} keyboardType="numeric" placeholder="3,000" hint={t('What they sell on a normal day. A rough figure is fine.')} />
+          )}
           {school && (
             <>
               <Field label={t('Parent’s monthly income (KSh)')} value={income} onChangeText={setIncome} keyboardType="number-pad"

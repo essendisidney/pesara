@@ -872,7 +872,7 @@ await service(`update express_settings set contracts_required_from = null`);
 // repayments handed in through collections, order fully paid
 {
   const PH = '254755000444';
-  const nc = (await one(mary, `select officer_new_client('Zawadi Achieng Otieno', '${PH}', 'Mitumba', 'Kongowea', 600000, 'duka_30', 'Journey test') r`)).r;
+  const nc = (await one(mary, `select officer_new_client('Zawadi Achieng Otieno', '${PH}', 'Mitumba', 'Kongowea', 600000, 'duka_30', 'Journey test', 500000) r`)).r;
   const req = nc.request_id;
   req ? pass('journey 1: officer enters a new client and a KSh 6,000 order') : fail('journey new client ' + JSON.stringify(nc));
   const zid = (await service(`select id from profiles where phone = '${PH}'`)).rows[0].id;
@@ -944,7 +944,7 @@ await service(`update express_settings set contracts_required_from = null`);
   const mr = (await one(zid, `select my_rewards() r`)).r;
   await purge('stock_instalments', `request_id = '${req}' and seq between 5 and 8`);
   mr.streak === 8 && mr.credits.length === 1 && mr.to_next === 8 ? pass('rewards: the member sees their streak and the reward waiting') : fail('my rewards ' + JSON.stringify(mr));
-  const nc2 = (await one(mary, `select officer_new_client('Zawadi Achieng Otieno', '${PH}', 'Mitumba', 'Kongowea', 600000, 'duka_30', 'Second order') r`)).r;
+  const nc2 = (await one(mary, `select officer_new_client('Zawadi Achieng Otieno', '${PH}', 'Mitumba', 'Kongowea', 600000, 'duka_30', 'Second order', 500000) r`)).r;
   await as(admin2, `select approve_client_order('${nc2.request_id}')`);
   const f2 = (await service(`select processing_fee_minor f from stock_requests where id = '${nc2.request_id}'`)).rows[0].f;
   const full = (await service(`select processing_fee_for('duka_stock', 510000) f`)).rows[0].f;
@@ -1296,12 +1296,18 @@ const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coales
 
 // ---------- new client and order in one screen; approval; signing by SMS link
 {
-  const nc = (await one(mary, `select officer_new_client('Halima Said Omar', '254755000111', 'Welding', 'Approved ground', 1000000, 'duka_30', 'From WhatsApp') r`)).r;
+  const nc = (await one(mary, `select officer_new_client('Halima Said Omar', '254755000111', 'Welding', 'Approved ground', 1000000, 'duka_30', 'From WhatsApp', 800000) r`)).r;
   const np = (await service(`select p.id, p.role::text role, p.registered_by, p.member_no, r.status::text st, r.requested_total_minor amt from profiles p join stock_requests r on r.member_id = p.id where p.phone = '254755000111'`)).rows[0];
   np && np.role === 'member' && np.registered_by === mary && np.st === 'requested' && Number(np.amt) === 1000000 && np.member_no ? pass('new client: officer enters client and order in one go, waiting for finance') : fail('new client ' + JSON.stringify({ nc, np }));
   await denied(bz, `select officer_new_client('Someone Else', '254755000222', 'Shop', 'Town', 500000, 'duka_30')`, 'new client: members cannot enter clients', 'Field officers only');
   await denied(mary, `select officer_new_client('Halima Said Omar', '254755000111', 'Welding', 'Approved ground', 500000, 'duka_30')`, 'new client: one open order per client', 'already has an order');
   await denied(mary, `select officer_new_client('Halima', '254755000333', 'Welding', 'Town', 500000, 'duka_30')`, 'new client: needs a full name', 'full name');
+  await denied(mary, `select officer_new_client('Juma Bakari Ali', '254755000334', 'Shop', 'Town', 500000, 'duka_30')`, 'sales a day: a new client order needs it', 'sales a day');
+  await denied(mary, `select officer_new_client('Juma Bakari Ali', '254755000334', 'Shop', 'Town', 500000, 'duka_30', null, 5000)`, 'sales a day: KSh 50 is refused', 'KSh 100 or more');
+  { const z = (await service(`select id from profiles where phone='254755000111'`)).rows[0].id;
+    await as(mary, `select set_daily_sales('${z}', 450000)`);
+    (await service(`select daily_sales_minor s from dukas where owner_id='${z}'`)).rows[0].s == 450000 ? pass('sales a day: the officer can update it') : fail('set sales');
+    await denied(bz, `select set_daily_sales('${z}', 450000)`, 'sales a day: a member cannot change someone else\'s', 'Field officers only'); }
   await denied(mary, `select approve_client_order('${nc.request_id}')`, 'new client: officers cannot approve', 'Only finance');
   const ap = (await one(admin2, `select approve_client_order('${nc.request_id}') r`)).r;
   const after = (await service(`select r.status::text st, r.sale_price_minor sp, (select sum(amount_minor) from stock_instalments i where i.request_id = r.id)::bigint inst,

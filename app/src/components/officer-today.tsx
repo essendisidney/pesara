@@ -19,7 +19,7 @@ type Visit = {
   request_id: string; ref: string; member_name: string | null; member_phone: string; officer_name: string | null;
   next_due_date: string | null; days_late: number; amount_minor: number; late: boolean; promised_for: string | null;
 };
-type Loc = { member_id: string; phone: string; lat: number | null; lng: number | null };
+type Loc = { member_id: string; phone: string; lat: number | null; lng: number | null; daily_sales_minor?: number; no_shop?: boolean };
 type Day = { today: string; collected_today_minor: number; to_collect_minor: number; late: number; due_today: number; visits: Visit[] };
 
 // Straight-line distance in km between two points (good enough to order a walking or boda route).
@@ -155,6 +155,19 @@ export function OfficerToday({ showOfficer = false, part }: { showOfficer?: bool
           <Text style={{ color: colors.green, fontWeight: '800' }}>{t('Fix')}</Text>
         </Pressable>
       )}
+      {(() => {
+        const n = Object.values(locs).filter((l) => !l.no_shop && !Number(l.daily_sales_minor)).length;
+        return n > 0 && (
+          <Pressable onPress={() => router.push('/officer/sales')} accessibilityRole="button"
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, backgroundColor: colors.yellowSoft, opacity: pressed ? 0.85 : 1 })}>
+            <Ionicons name="storefront-outline" size={22} color={colors.warnText} />
+            <Text style={{ flex: 1, color: colors.ink, fontWeight: '700' }}>
+              {n === 1 ? t('1 client needs their sales a day') : t('{n} clients need their sales a day', { n })}
+            </Text>
+            <Text style={{ color: colors.green, fontWeight: '800' }}>{t('Add')}</Text>
+          </Pressable>
+        );
+      })()}
       {leads > 0 && (
         <Pressable onPress={() => router.push('/officer/leads')} accessibilityRole="button"
           style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, backgroundColor: colors.greenSoft, opacity: pressed ? 0.85 : 1 })}>

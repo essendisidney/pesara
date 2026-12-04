@@ -40,7 +40,14 @@ export default function Apply() {
   const [guarantors, setGuarantors] = useState<Partial<Record<GuarantorRole, GuarantorInput>>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [ownSales, setOwnSales] = useState<number | null>(null);
+  const [sales, setSales] = useState('');
 
+  useEffect(() => {
+    if (!profile?.id) return;
+    supabase.from('dukas').select('daily_sales_minor').eq('owner_id', profile.id).maybeSingle()
+      .then(({ data }) => setOwnSales(data ? Number((data as { daily_sales_minor: number }).daily_sales_minor) : null));
+  }, [profile?.id]);
   useEffect(() => {
     supabase.from('financing_products').select('*').eq('code', code).single().then(({ data }) => setProduct(data as FinancingProduct));
   }, [code]);
@@ -81,7 +88,14 @@ export default function Apply() {
       if (x.full_name.trim().length < 3 || !phone) return setError(t('Add a full name and phone number for {who}.', { who: t(GUARANTOR_LABEL[role]).toLowerCase() }));
       guarantorList.push({ role, full_name: x.full_name.trim(), phone, relationship: x.relationship.trim() || null });
     }
+    const needSales = !staff && !qard && !school && ownSales === 0;
+    const daily = needSales ? shillingsToMinor(sales) : null;
+    if (needSales && (!daily || daily < 10000)) return setError(t('Enter what you sell on a normal day, in shillings.'));
     setBusy(true);
+    if (daily) {
+      const { error: se } = await supabase.rpc('set_daily_sales', { p_member: profile!.id, p_daily_minor: daily });
+      if (se) { setBusy(false); return setError(friendlyError(se)); }
+    }
     const { data, error: e } = await supabase.rpc('create_financing_request', {
       p_product: product!.code,
       p_supplier_name: supplierName,
@@ -156,6 +170,10 @@ export default function Apply() {
         </Card>
       ))}
 
+      {!staff && !qard && !school && ownSales === 0 && (
+        <Field label={t('Your sales a day (KSh)')} value={sales} onChangeText={setSales} keyboardType="number-pad" placeholder="3,000"
+          hint={t('What you sell on a normal day. A rough figure is fine.')} />
+      )}
       <Field label={t('Anything else? (optional)')} value={note} onChangeText={setNote} multiline />
 
       <Card style={{ backgroundColor: inRange || total === 0 ? colors.card : colors.dangerSoft }}>

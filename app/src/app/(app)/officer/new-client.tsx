@@ -34,6 +34,7 @@ export default function NewClient() {
   const [amount, setAmount] = useState(lead.amount ?? '');
   const [town, setTown] = useState(lead.town ?? lastTown());
   const [mpesa, setMpesa] = useState('');
+  const [sales, setSales] = useState('');
   const [extra, setExtra] = useState(false);
   // Optional chama: the new client is added to the officer's group so the group's payments show together.
   const [groups, setGroups] = useState<{ id: string; name: string }[]>([]);
@@ -55,12 +56,14 @@ export default function NewClient() {
     const p = normalizeKenyanPhone(phone);
     if (!p) return setError(t('Enter the client’s phone number, e.g. 0712 345 678.'));
     if (!q) return setError(t('Enter the amount of stock, from KSh 1,000.'));
+    const daily = shillingsToMinor(sales);
+    if (!daily || daily < 10000) return setError(t('Enter what they sell on a normal day, in shillings.'));
     const code = mpesa.trim().toUpperCase();
     if (code && !/^[A-Z0-9]{10}$/.test(code)) return setError(t('The M-Pesa code has 10 letters and numbers, e.g. UL4JA54H0Q.'));
     try { window.localStorage.setItem('pesara.lastTown', town.trim()); } catch { /* fine */ }
     setBusy(true);
     const res = await callOrQueue('officer_new_client', {
-      p_name: name, p_phone: p, p_business: business, p_town: town, p_amount_minor: cost, p_plan: plan,
+      p_name: name, p_phone: p, p_business: business, p_town: town, p_amount_minor: cost, p_plan: plan, p_daily_sales_minor: daily,
       p_note: [code && `Paid: M-Pesa ${code}`, note.trim()].filter(Boolean).join('. '),
     }, `${name.trim()} · ${formatKsh(cost)}`);
     setBusy(false);
@@ -122,6 +125,7 @@ export default function NewClient() {
         {!KINDS.includes(business) && <Field label={t('Business (what they sell)')} value={business} onChangeText={setBusiness} placeholder={t('Chemist, kuku, samaki, welding…')} />}
         <Segmented<ExpressPlan> label={t('Pay back in')} value={plan} onChange={setPlan}
           options={OPEN_PLANS.map((k) => ({ value: k, label: t(EXPRESS_PLANS[k].label) }))} />
+        <Field label={t('Sales a day (KSh)')} value={sales} onChangeText={setSales} keyboardType="numeric" placeholder="3,000" hint={t('What they sell on a normal day. A rough figure is fine.')} />
         <Field label={t('Location')} value={town} onChangeText={setTown} placeholder="Bilal" />
         <Field label={t('Already paid? M-Pesa code (optional)')} value={mpesa} onChangeText={setMpesa} autoCapitalize="characters" placeholder="UL4JA54H0Q" />
         {groups.length > 0 && (

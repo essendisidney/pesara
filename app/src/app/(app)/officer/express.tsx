@@ -23,7 +23,7 @@ type Order = {
 };
 type Found = {
   member_id: string; full_name: string | null; phone: string; status: string; is_self: boolean;
-  duka: { name: string; town: string; main_supplier: string | null } | null;
+  duka: { name: string; town: string; main_supplier: string | null; daily_sales_minor?: number } | null;
   express: { limit_minor: number; savings_minor: number; orders_completed: number; cap_minor: number; hold: string | null; route: 'chama' | 'business' | null; takings_minor: number | null; registration_due_minor?: number };
   business: { monthly_takings_minor: number; evidence: string; guarantor_name: string; guarantor_phone: string; guarantor_relationship: string; checked_at: string } | null;
   chama: { chama_name: string; treasurer_name: string; treasurer_phone: string; amount_minor: number; checked_at: string } | null;
@@ -44,6 +44,8 @@ export default function Express() {
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const [sales, setSales] = useState('');
 
   const [supplier, setSupplier] = useState('');
   const [supplierPay, setSupplierPay] = useState('');
@@ -115,7 +117,14 @@ export default function Express() {
       return setError(t('Each item needs a name, a quantity and a price.'));
     }
     const g = gName.trim() || gPhone.trim() ? { full_name: gName.trim(), phone: normalizeKenyanPhone(gPhone) ?? '' } : null;
+    const needSales = !!found.duka && !Number(found.duka.daily_sales_minor);
+    const daily = needSales ? shillingsToMinor(sales) : null;
+    if (needSales && (!daily || daily < 10000)) return setError(t('Enter what they sell on a normal day, in shillings.'));
     setBusy(true);
+    if (daily) {
+      const { error: se } = await supabase.rpc('set_daily_sales', { p_member: found.member_id, p_daily_minor: daily });
+      if (se) { setBusy(false); return setError(friendlyError(se)); }
+    }
     const { error: e } = await supabase.rpc('officer_express_order', {
       p_member: found.member_id, p_supplier_name: supplier, p_supplier_payment: supplierPay,
       p_items: list.map((x) => ({ name: x.name.trim(), qty: Number(x.qty), unit_cost_minor: shillingsToMinor(x.price) })),
@@ -278,6 +287,9 @@ export default function Express() {
       {found && !o && !found.express.hold && (
         <Card>
           <Heading>{t('New order')}</Heading>
+          {found.duka && !Number(found.duka.daily_sales_minor) && (
+            <Field label={t('Sales a day (KSh)')} value={sales} onChangeText={setSales} keyboardType="numeric" placeholder="3,000" hint={t('What they sell on a normal day. A rough figure is fine.')} />
+          )}
           <Field label={t('Wholesaler')} value={supplier} onChangeText={setSupplier} placeholder={t('e.g. Bidco Eastleigh')} />
           <Field label={t('How Pesara pays them')} value={supplierPay} onChangeText={setSupplierPay} placeholder={t('Till 123456, or Paybill and account, or phone')} />
           {items.map((x, i) => (
