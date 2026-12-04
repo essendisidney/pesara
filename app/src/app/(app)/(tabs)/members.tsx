@@ -8,7 +8,7 @@ import { Body, Card, Field, ListItem, Pill, ScrollScreen } from '@/components/ui
 import { useT } from '@/lib/i18n';
 import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
-import { colors } from '@/theme';
+import { colors, fonts } from '@/theme';
 
 type M = { id: string; full_name: string | null; phone: string; member_no: string | null; status: string; created_at: string };
 
@@ -31,7 +31,8 @@ export default function MembersTab() {
     || (m.member_no ?? '').toLowerCase().includes(s));
 
   return (
-    <ScrollScreen title={t('Members')} back={false} onRefresh={load}>
+    <ScrollScreen title={t('Members')} back={false} onRefresh={load}
+      top={<View style={{ gap: 2 }}><Text style={{ color: '#F8F6EF', fontFamily: fonts.figure, fontSize: 56, lineHeight: 60 }}>{rows ? String(rows.length) : '…'}</Text><Text style={{ color: '#9FC4B9', fontSize: 15 }}>{t('members on Pesara')}</Text></View>}>
       <View style={{ gap: 8 }}>
         <ListItem icon="time-outline" tone="yellow" title={t('Waiting for review')} onPress={() => router.push('/admin?tab=members')} />
         <ListItem icon="create-outline" tone="red" title={t('Not signed, missing ID')} onPress={() => router.push('/officer/paperwork')} />

@@ -150,6 +150,7 @@ export function PullScrollView({ onRefresh, children, contentContainerStyle, sty
       </Animated.View>
       <ScrollView
         style={{ flex: 1, overscrollBehaviorY: 'contain' } as ViewStyle}
+        contentContainerStyle={{ flexGrow: 1 }}
         keyboardShouldPersistTaps="handled"
         scrollEventThrottle={16}
         onScroll={onScroll}

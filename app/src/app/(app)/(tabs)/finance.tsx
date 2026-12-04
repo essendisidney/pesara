@@ -10,7 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BRASS, BRASS_SOFT } from '@/components/lux';
 import { H } from '@/components/premium';
 import { PullScrollView } from '@/components/refresh';
-import { Card, Empty, Heading, ListItem, Pill, Title } from '@/components/ui';
+import { Card, Empty, GreenTop, Heading, ListItem, Pill, TOP_GREEN } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { isOpen, useFinancing } from '@/lib/financing';
 import { useT } from '@/lib/i18n';
@@ -77,19 +77,16 @@ export default function Finance() {
   const current = open[0];
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.paper }} edges={['top']}>
-      <PullScrollView contentContainerStyle={{ padding: space.lg, gap: 16, paddingBottom: 130 }} onRefresh={reload}>
-        <Title>{t('Finance')}</Title>
-
-        <View style={styles.hero}>
-          <View pointerEvents="none" style={styles.ring} />
-          <View pointerEvents="none" style={styles.ring2} />
+    <SafeAreaView style={{ flex: 1, backgroundColor: TOP_GREEN }} edges={['top']}>
+      <PullScrollView contentContainerStyle={{ padding: space.lg, gap: 16, paddingBottom: 130, flexGrow: 1, backgroundColor: colors.paper }} onRefresh={reload}>
+        <GreenTop>
+          <Text style={styles.topTitle}>{t('Finance')}</Text>
           <Text style={styles.heroTitle}>{t('What can Pesara buy for you?')}</Text>
           <Text style={styles.heroBody}>{t('Pesara buys it and sells it to you at one fixed price. Pay weekly.')}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {[t('No interest'), t('No late fees'), t('Price fixed upfront')].map((x) => (
               <View key={x} style={styles.chip}>
-                <Ionicons name="checkmark" size={13} color="#D2B27C" />
+                <Ionicons name="checkmark" size={13} color={H.gold} />
                 <Text style={styles.chipText}>{x}</Text>
               </View>
             ))}
@@ -98,7 +95,7 @@ export default function Finance() {
             <Ionicons name="calculator-outline" size={17} color={H.gold} />
             <Text style={{ color: H.gold, fontWeight: '700', fontSize: 14 }}>{t('Work out a price first')}</Text>
           </Pressable>
-        </View>
+        </GreenTop>
 
         {current && (
           <Card onPress={() => router.push({ pathname: '/finance/[id]', params: { id: current.id } })} style={{ borderWidth: 1, borderColor: BRASS }}>
@@ -166,12 +163,13 @@ export default function Finance() {
 }
 
 const styles = StyleSheet.create({
+  topTitle: { color: H.cream, fontFamily: fonts.display, fontSize: 26, letterSpacing: -0.6 },
   hero: { backgroundColor: H.bg, borderRadius: 26, padding: 22, gap: 12, overflow: 'hidden', borderWidth: 1, borderColor: BRASS },
   ring: { position: 'absolute', right: -70, top: -70, width: 190, height: 190, borderRadius: 95, borderWidth: 1, borderColor: 'rgba(210,178,124,0.38)' },
   ring2: { position: 'absolute', right: -40, top: -40, width: 130, height: 130, borderRadius: 65, borderWidth: 1, borderColor: 'rgba(210,178,124,0.22)' },
   heroTitle: { color: H.cream, fontFamily: fonts.figure, fontSize: 26, lineHeight: 31, letterSpacing: -0.3, maxWidth: 300 },
   heroBody: { color: H.soft, fontSize: 14.5, lineHeight: 21 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderColor: BRASS_SOFT, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(200,241,105,0.12)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
   chipText: { color: H.cream, fontSize: 12.5, fontWeight: '600' },
   heroLink: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingTop: 4 },
   product: { backgroundColor: colors.card, borderRadius: 22, padding: 18, gap: 12, borderWidth: 1, borderColor: colors.line },

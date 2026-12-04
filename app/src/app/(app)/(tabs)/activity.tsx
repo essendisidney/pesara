@@ -4,11 +4,11 @@ import { StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PullScrollView } from '@/components/refresh';
-import { Card, Empty, ListItem, Title, type IconName } from '@/components/ui';
+import { Card, Empty, GreenTop, ListItem, TOP_GREEN, type IconName } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { formatKsh } from '@/lib/money';
 import { supabase } from '@/lib/supabase';
-import { colors, space } from '@/theme';
+import { colors, fonts, space } from '@/theme';
 import { useT } from '@/lib/i18n';
 import { dateLocale } from '@/lib/lang-state';
 
@@ -69,10 +69,12 @@ export default function Activity() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.paper }} edges={['top']}>
-      <PullScrollView contentContainerStyle={{ padding: space.lg, gap: 14, paddingBottom: 120 }} onRefresh={load}>
-        <Title>{t('Activity')}</Title>
-        {profile?.member_no && <Text style={styles.sub}>{t('Statement for member {no}. This matches your account in Pesara’s books.', { no: profile.member_no })}</Text>}
+    <SafeAreaView style={{ flex: 1, backgroundColor: TOP_GREEN }} edges={['top']}>
+      <PullScrollView contentContainerStyle={{ padding: space.lg, gap: 14, paddingBottom: 120, flexGrow: 1, backgroundColor: colors.paper }} onRefresh={load}>
+        <GreenTop>
+          <Text style={{ color: '#F8F6EF', fontFamily: fonts.display, fontSize: 26, letterSpacing: -0.6 }}>{t('Activity')}</Text>
+          {profile?.member_no && <Text style={{ color: '#9FC4B9', fontSize: 14.5, lineHeight: 20 }}>{t('Statement for member {no}. This matches your account in Pesara’s books.', { no: profile.member_no })}</Text>}
+        </GreenTop>
         {entries.length === 0 && (
           <Card>
             <Empty icon="receipt-outline" title={t('No activity yet')} body={t('Payouts and your payments will show here.')} />

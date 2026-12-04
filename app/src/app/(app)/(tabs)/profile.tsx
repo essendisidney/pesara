@@ -10,7 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BRASS, BRASS_SOFT } from '@/components/lux';
 import { AdminMark, H } from '@/components/premium';
 import { ToggleRow } from '@/components/toggle';
-import { Avatar, Card, ListItem, Pill, Title } from '@/components/ui';
+import { Avatar, Card, GreenTop, ListItem, Pill, TOP_GREEN } from '@/components/ui';
 import { Segmented } from '@/components/ui';
 import { useAppearance, type AppearancePref } from '@/lib/appearance';
 import { useAuth } from '@/lib/auth';
@@ -91,14 +91,11 @@ export default function Profile() {
   const onTime = rec && rec.payments > 0 ? `${Math.round((rec.on_time / rec.payments) * 100)}%` : '—';
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.paper }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: space.lg, gap: 18, paddingBottom: 130 }}>
-        <Title>{t('Profile')}</Title>
-
-        {/* Who you are */}
-        <View style={styles.hero}>
-          <View pointerEvents="none" style={styles.ring} />
-          <View pointerEvents="none" style={styles.ring2} />
+    <SafeAreaView style={{ flex: 1, backgroundColor: TOP_GREEN }} edges={['top']}>
+      <ScrollView contentContainerStyle={{ padding: space.lg, gap: 18, paddingBottom: 130, flexGrow: 1, backgroundColor: colors.paper }}>
+        {/* Who you are, on the full-green top */}
+        <GreenTop>
+          <Text style={{ color: H.cream, fontFamily: fonts.display, fontSize: 26, letterSpacing: -0.6 }}>{t('Profile')}</Text>
           <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
             <Avatar name={profile?.full_name ?? profile?.phone} size={58} />
             <View style={{ flex: 1, gap: 2 }}>
@@ -135,7 +132,7 @@ export default function Profile() {
               </View>
             )}
           </View>
-        </View>
+        </GreenTop>
 
         {/* Your record, at a glance */}
         {member && rec && (

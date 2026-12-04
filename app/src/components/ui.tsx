@@ -38,23 +38,42 @@ export function Screen({ children, dark }: { children: ReactNode; dark?: boolean
   );
 }
 
-export function ScrollScreen({ children, title, back = true, onRefresh }: {
+// Direction C: the dark green that fills the top of a screen (same as the home cards).
+export const TOP_GREEN = '#0A322E';
+
+/** The full-green top of a screen with the light sheet curving over its bottom edge. Put it first inside a screen with padding space.lg. */
+export function GreenTop({ children, offsetTop = space.lg }: { children: ReactNode; offsetTop?: number }) {
+  return (
+    <>
+      <View style={{ backgroundColor: TOP_GREEN, marginHorizontal: -space.lg, marginTop: -offsetTop, paddingHorizontal: space.lg, paddingTop: offsetTop, paddingBottom: 48, gap: 14 }}>
+        {children}
+      </View>
+      <View style={{ backgroundColor: colors.paper, marginHorizontal: -space.lg, marginTop: -46, marginBottom: -14, height: 32, borderTopLeftRadius: 32, borderTopRightRadius: 32 }} />
+    </>
+  );
+}
+
+export function ScrollScreen({ children, title, back = true, onRefresh, top }: {
   children: ReactNode; title?: string; back?: boolean; onRefresh?: () => unknown | Promise<unknown>;
+  /** Content for a full-green top under the title (Direction C). */
+  top?: ReactNode;
 }) {
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={[styles.screen, top != null && { backgroundColor: TOP_GREEN }]} edges={['top', 'left', 'right']}>
       <View style={[{ flex: 1 }, enter]}>
       {(title || back) && (
         <View style={styles.header}>
           {back && (
-            <Pressable accessibilityRole="button" accessibilityLabel={tr('Back')} onPress={() => router.back()} hitSlop={12} style={styles.backBtn}>
-              <Ionicons name="chevron-back" size={22} color={colors.ink} />
+            <Pressable accessibilityRole="button" accessibilityLabel={tr('Back')} onPress={() => router.back()} hitSlop={12}
+              style={[styles.backBtn, top != null && { backgroundColor: 'rgba(255,255,255,0.12)', shadowOpacity: 0 }]}>
+              <Ionicons name="chevron-back" size={22} color={top != null ? '#F8F6EF' : colors.ink} />
             </Pressable>
           )}
-          {title && <Text style={styles.headerTitle} numberOfLines={1} accessibilityRole="header">{title}</Text>}
+          {title && <Text style={[styles.headerTitle, top != null && { color: '#F8F6EF' }]} numberOfLines={1} accessibilityRole="header">{title}</Text>}
         </View>
       )}
-      <PullScrollView contentContainerStyle={styles.scroll} onRefresh={onRefresh}>
+      <PullScrollView contentContainerStyle={[styles.scroll, top != null && { flexGrow: 1, backgroundColor: colors.paper }]} onRefresh={onRefresh}>
+        {top != null && <GreenTop offsetTop={space.sm}>{top}</GreenTop>}
         {children}
       </PullScrollView>
       </View>

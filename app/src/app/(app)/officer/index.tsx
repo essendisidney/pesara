@@ -1,5 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
+import { Text, View } from 'react-native';
+import { fonts } from '@/theme';
 
 import { KycGaps } from '@/components/kyc-gaps';
 import { NewClients } from '@/components/new-clients';
@@ -38,7 +40,8 @@ export default function OfficerHome({ inTab = false }: { inTab?: boolean }) {
   const unpaid = rows?.filter((r) => !['paid', 'waived', 'checking'].includes(r.starter_pack)).length ?? 0;
 
   return (
-    <ScrollScreen title={inTab ? t('Clients') : t('Field work')} back={!inTab} onRefresh={load}>
+    <ScrollScreen title={inTab ? t('Clients') : t('Field work')} back={!inTab} onRefresh={load}
+      top={<View style={{ gap: 2 }}><Text style={{ color: '#F8F6EF', fontFamily: fonts.figure, fontSize: 56, lineHeight: 60 }}>{rows ? String(rows.length) : '…'}</Text><Text style={{ color: '#9FC4B9', fontSize: 15 }}>{t('{n} approved · {u} registration unpaid', { n: approved, u: unpaid })}</Text></View>}>
       <OutboxBanner />
       <Leaderboard />
       <Button label={t('New client')} variant="accent" icon="person-add-outline" onPress={() => router.push('/officer/new-client')} />
