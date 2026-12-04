@@ -6,6 +6,7 @@ import { Body, Button, Card, ErrorText, Field, Heading, Loading, Pill, ScrollScr
 import { friendlyError } from '@/lib/errors';
 import { callOrQueue } from '@/lib/outbox';
 import { OutboxBanner } from '@/components/outbox-banner';
+import { H, Hero, Money } from '@/components/premium';
 import { MAINTENANCE_MINOR, PASSBOOK_MINOR, REGISTRATION_MINOR } from '@/lib/joining-fees';
 import { formatDate, formatKsh, shillingsToMinor } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
@@ -53,6 +54,9 @@ export default function Collect() {
   const [busy, setBusy] = useState(false);
   const [groups, setGroups] = useState<Group[]>([]);
   const [group, setGroup] = useState<string | null>(null);
+  // Each client shows only the order payment; registration, passbook, monthly fee, savings and sadaqah open on tap.
+  const [openExtra, setOpenExtra] = useState<Set<string>>(new Set());
+  const [find, setFind] = useState('');
 
   const load = useCallback(async () => {
     const [{ data: p }, { data: h }] = await Promise.all([
@@ -132,6 +136,7 @@ export default function Collect() {
       <OutboxBanner />
       <Body muted>{t('Pay what you collected to Paybill {p}, Account {a}. Then enter what each member paid and the M-Pesa code.', { p: pay.paybill, a: pay.account })}</Body>
       {people.length === 0 && <Body muted>{t('Only members you registered show here.')}</Body>}
+      {people.length > 5 && <Field label="" value={find} onChangeText={setFind} placeholder={t('Find a client by name or phone')} />}
       {groups.length > 0 && (
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
@@ -150,10 +155,12 @@ export default function Collect() {
           {group && <Body muted>{t('The treasurer can pay for the whole group in one M-Pesa.')}</Body>}
         </View>
       )}
-      {visible.map((p) => {
+      {visible.filter((p) => !find.trim() || `${p.full_name ?? ''} ${p.phone}`.toLowerCase().includes(find.trim().toLowerCase()) || p.phone.endsWith(find.replace(/\D/g, '').replace(/^0/, ''))).map((p) => {
         const k = keyOf(p);
         const x = pick(k);
         const regDone = ['paid', 'waived', 'checking'].includes(p.starter_pack);
+        // Open by default when something other than the order is due or already filled in.
+        const extraOpen = openExtra.has(k) || !p.open_order || !!(x.registration || x.passbook || x.months || x.savings || x.sadaqah);
         return (
           <Card key={k}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -174,6 +181,14 @@ export default function Collect() {
                 )}
               </View>
             )}
+            {!extraOpen && (
+              <Pressable onPress={() => setOpenExtra((o) => new Set(o).add(k))} accessibilityRole="button" hitSlop={6}>
+                <Text style={{ color: colors.green, fontWeight: '700' }}>
+                  {`${t('Other payments')}${!regDone || p.maintenance_due_months > 0 ? ` · ${[!regDone ? t('registration due') : null, p.maintenance_due_months > 0 ? (p.maintenance_due_months === 1 ? t('monthly fee due') : t('{n} months fee due', { n: p.maintenance_due_months })) : null].filter(Boolean).join(', ')}` : ''}`}
+                </Text>
+              </Pressable>
+            )}
+            {extraOpen && <>
             <Tick on={x.registration} label={p.starter_pack === 'checking' ? t('Registration (being checked)') : regDone ? t('Registration (already paid)') : t('Registration KSh 600')} disabled={regDone}
               onPress={() => setPick(k, { registration: !x.registration })} />
             <Tick on={x.passbook} label={p.has_passbook ? t('Passbook (already has one)') : t('Passbook KSh 100')} disabled={p.has_passbook}
@@ -184,12 +199,17 @@ export default function Collect() {
               placeholder={(() => { const r = lineTotal(k) - (shillingsToMinor(x.sadaqah || '0') ?? 0); const up = Math.ceil(r / 50000) * 50000 - r; return r > 0 && up > 0 ? t('{n} rounds up to {total}', { n: Math.round(up / 100), total: formatKsh(r + up) }) : t('e.g. 50'); })()} />
             <Field label={`${t('Savings (KSh)')}${p.savings_minor > 0 ? ` · ${t('{amount} saved so far', { amount: formatKsh(p.savings_minor) })}` : ''}`} value={x.savings}
               onChangeText={(v) => setPick(k, { savings: v })} keyboardType="number-pad" placeholder={t('e.g. 500')} />
+            </>}
           </Card>
         );
       })}
       {people.length > 0 && (
-        <Card style={{ backgroundColor: colors.greenSoft }}>
-          <Heading>{t('Total collected: {amount}', { amount: formatKsh(total) })}</Heading>
+        <Card style={{ gap: 12 }}>
+          <Hero>
+            <Text style={{ color: H.soft, fontSize: 14 }}>{t('Total collected')}</Text>
+            <Money minor={total} size={48} />
+            <Text style={{ color: H.soft, fontSize: 13.5 }}>{t('Pay it to Paybill {p}, Account {a}, then enter the M-Pesa code below.', { p: pay.paybill, a: pay.account })}</Text>
+          </Hero>
           {payments.map((x, i) => (
             <View key={i} style={{ gap: 10, paddingTop: i ? 12 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>
               <Field label={payments.length > 1 ? t('Payment {n}: M-Pesa code', { n: i + 1 }) : t('M-Pesa code')} value={x.ref} onChangeText={(v) => setPayment(i, { ref: v })}
@@ -206,7 +226,14 @@ export default function Collect() {
             <ErrorText>{t('Does not match: you collected {a} but the payments add up to {b}, a difference of {d}.', { a: formatKsh(total), b: formatKsh(sentMinor), d: formatKsh(Math.abs(total - sentMinor)) })}</ErrorText>
           )}
           {error && <ErrorText>{error}</ErrorText>}
-          {done && <Text style={{ color: colors.good, fontWeight: '700' }}>{done}</Text>}
+          {done && (
+            <View style={{ backgroundColor: H.gold, borderRadius: 22, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: H.bg, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: H.gold, fontWeight: '900', fontSize: 18 }}>✓</Text>
+              </View>
+              <Text style={{ color: H.bg, fontWeight: '700', flex: 1, fontSize: 15 }}>{done}</Text>
+            </View>
+          )}
           <Button label={t('Send for checking')} variant="accent" onPress={submit} loading={busy} disabled={total === 0} />
         </Card>
       )}
