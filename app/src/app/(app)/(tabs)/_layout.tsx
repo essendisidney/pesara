@@ -35,7 +35,10 @@ export default function TabsLayout() {
         // A floating frosted-glass pill, lifted off the bottom edge; the open tab sits in a lime bubble.
         tabBarStyle: {
           position: 'absolute', left: 16, right: 16, bottom: 16, height: 70, paddingTop: 9, paddingBottom: 9,
-          borderRadius: 35, backgroundColor: 'rgba(255,255,255,0.72)', borderTopWidth: 1, borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)', borderTopColor: 'rgba(255,255,255,0.9)',
+          // On the web the glass follows day/night: the card colour, mostly see-through.
+          borderRadius: 35, backgroundColor: Platform.OS === 'web' ? 'color-mix(in srgb, var(--c-card) 72%, transparent)' : 'rgba(255,255,255,0.72)',
+          borderTopWidth: 1, borderWidth: 1, borderColor: Platform.OS === 'web' ? 'color-mix(in srgb, var(--c-card) 90%, transparent)' : 'rgba(255,255,255,0.9)',
+          borderTopColor: Platform.OS === 'web' ? 'color-mix(in srgb, var(--c-card) 90%, transparent)' : 'rgba(255,255,255,0.9)',
           shadowColor: '#061F1C', shadowOpacity: 0.18, shadowRadius: 28, shadowOffset: { width: 0, height: 12 }, elevation: 8,
           ...(Platform.OS === 'web' ? { backdropFilter: 'blur(24px) saturate(160%)', WebkitBackdropFilter: 'blur(24px) saturate(160%)' } : {}),
         } as object,
