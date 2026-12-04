@@ -18,8 +18,10 @@ type Inst = Instalment & { request_id: string };
 
 const day = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(iso + 'T00:00').toLocaleDateString(dateLocale(), opts);
 
-export function MemberHome({ summary, requests, instalments, savingsMinor, today }: {
+export function MemberHome({ summary, requests, instalments, savingsMinor, today, part }: {
   summary: Summary; requests: StockRequest[]; instalments: Inst[]; savingsMinor: number; today: string;
+  /** 'top' is the green part only (no card around it), for the full-green top of Home; 'rest' is everything under it. */
+  part?: 'top' | 'rest';
 }) {
   const t = useT();
   const [officer, setOfficer] = useState<{ name: string; phone: string } | null>(null);
@@ -67,32 +69,8 @@ export function MemberHome({ summary, requests, instalments, savingsMinor, today
   };
 
 
-  return (
+  const heroInner = (
     <>
-      <Modal visible={celebrate && !!last} animationType="fade" onRequestClose={closeCelebrate}>
-        <View style={{ flex: 1, backgroundColor: H.gold, alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 30, paddingTop: 120, paddingBottom: 48 }}>
-          <View style={{ alignItems: 'center', gap: 14 }}>
-            <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: H.bg, alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name="checkmark" size={52} color={H.gold} />
-            </View>
-            {last && <Money minor={last.amount_minor} size={52} color={H.bg} ksh={H.bg} />}
-            <Text style={{ fontSize: 22, fontWeight: '800', color: H.bg, textAlign: 'center' }}>{t('Paid. Asante!')}</Text>
-            <Text style={{ fontSize: 16, color: H.bg, opacity: 0.8, textAlign: 'center', lineHeight: 23 }}>
-              {next ? (own.length > 1 ? `${t('{n} of {total} weeks done.', { n: weeksPaid, total: own.length })} ` : '')
-                + t('Next payment · {date}', { date: day(next.dueDate, { weekday: 'long', day: 'numeric', month: 'long' }) })
-                : t('Your order is fully paid. You can get more stock.')}
-            </Text>
-          </View>
-          <View style={{ alignSelf: 'stretch', gap: 10 }}>
-            <Pressable accessibilityRole="button" onPress={closeCelebrate}
-              style={({ pressed }) => ({ height: 58, borderRadius: 29, backgroundColor: H.bg, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.9 : 1 })}>
-              <Text style={{ color: '#fff', fontSize: 17, fontWeight: '800' }}>{t('Done')}</Text>
-            </Pressable>
-            {last?.reference && <Text style={{ textAlign: 'center', fontSize: 13, color: H.bg, opacity: 0.75 }}>{last.reference}</Text>}
-          </View>
-        </View>
-      </Modal>
-      <Hero>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <StatusPill tone={late ? 'bad' : next ? 'good' : 'warn'} label={late ? t('Payment late') : next ? t('On track') : t('No payment due')} />
           {order && <Text style={{ fontSize: 12.5, color: H.soft }} numberOfLines={1}>{t('Duka Stock')} · {order.ref}</Text>}
@@ -117,7 +95,36 @@ export function MemberHome({ summary, requests, instalments, savingsMinor, today
             <GoldButton label={t('Get stock')} icon="cart-outline" onPress={() => router.push('/finance')} />
           </>
         )}
-      </Hero>
+    </>
+  );
+
+  return (
+    <>
+      {part !== 'top' && <Modal visible={celebrate && !!last} animationType="fade" onRequestClose={closeCelebrate}>
+        <View style={{ flex: 1, backgroundColor: H.gold, alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 30, paddingTop: 120, paddingBottom: 48 }}>
+          <View style={{ alignItems: 'center', gap: 14 }}>
+            <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: H.bg, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="checkmark" size={52} color={H.gold} />
+            </View>
+            {last && <Money minor={last.amount_minor} size={52} color={H.bg} ksh={H.bg} />}
+            <Text style={{ fontSize: 22, fontWeight: '800', color: H.bg, textAlign: 'center' }}>{t('Paid. Asante!')}</Text>
+            <Text style={{ fontSize: 16, color: H.bg, opacity: 0.8, textAlign: 'center', lineHeight: 23 }}>
+              {next ? (own.length > 1 ? `${t('{n} of {total} weeks done.', { n: weeksPaid, total: own.length })} ` : '')
+                + t('Next payment · {date}', { date: day(next.dueDate, { weekday: 'long', day: 'numeric', month: 'long' }) })
+                : t('Your order is fully paid. You can get more stock.')}
+            </Text>
+          </View>
+          <View style={{ alignSelf: 'stretch', gap: 10 }}>
+            <Pressable accessibilityRole="button" onPress={closeCelebrate}
+              style={({ pressed }) => ({ height: 58, borderRadius: 29, backgroundColor: H.bg, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.9 : 1 })}>
+              <Text style={{ color: '#fff', fontSize: 17, fontWeight: '800' }}>{t('Done')}</Text>
+            </Pressable>
+            {last?.reference && <Text style={{ textAlign: 'center', fontSize: 13, color: H.bg, opacity: 0.75 }}>{last.reference}</Text>}
+          </View>
+        </View>
+      </Modal>}
+      {part !== 'rest' && (part === 'top' ? <View style={{ gap: 18 }}>{heroInner}</View> : <Hero>{heroInner}</Hero>)}
+      {part !== 'top' && <>
 
       <View style={{ flexDirection: 'row' }}>
         <Tile icon="card-outline" label={t('How to pay')} onPress={() => router.push('/pay')} />
@@ -141,6 +148,7 @@ export function MemberHome({ summary, requests, instalments, savingsMinor, today
           )}
         </SoftCard>
       )}
+      </>}
     </>
   );
 }

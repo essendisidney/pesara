@@ -18,7 +18,7 @@ import { isOpen, useFinancing } from '@/lib/financing';
 import { formatKsh, todayIso } from '@/lib/money';
 import { supabase } from '@/lib/supabase';
 import { PRODUCT_ICON, STATUS_LABEL, type MemberFee } from '@/lib/types';
-import { AdminMark } from '@/components/premium';
+import { AdminMark, H } from '@/components/premium';
 import { colors, fonts, shadow, space } from '@/theme';
 import { useT } from '@/lib/i18n';
 import { usePayTo } from '@/lib/pay-to';
@@ -73,14 +73,17 @@ export default function Home() {
   const ownMoney = open.length > 0 || (instalments as unknown[]).length > 0 || starter?.status === 'due' || maint.length > 0 || savings > 0;
   const showMember = !staff || ownMoney;
 
+  // Members get Direction C's full-green top: greeting and the next payment on green, everything else on a light sheet.
+  const memberTop = active && showMember && !staff;
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.paper }} edges={['top']}>
-      <PullScrollView contentContainerStyle={{ padding: space.lg, gap: 14, paddingBottom: 120 }} onRefresh={load}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: memberTop ? H.bg : colors.paper }} edges={['top']}>
+      <PullScrollView contentContainerStyle={{ padding: space.lg, gap: 14, paddingBottom: 120, flexGrow: 1, backgroundColor: colors.paper }} onRefresh={load}>
+        <View style={memberTop ? { backgroundColor: H.bg, marginHorizontal: -space.lg, marginTop: -space.lg, paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: 48, gap: 26 } : undefined}>
         <View style={styles.header}>
           <Avatar name={profile?.full_name ?? profile?.phone} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.hello}>{first ? `Habari, ${first}` : 'Habari'}</Text>
-            <Text style={styles.sub}>{active ? new Date().toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' }) : t('Let’s get you set up')}</Text>
+            <Text style={[styles.hello, memberTop && { color: H.cream }]}>{first ? `Habari, ${first}` : 'Habari'}</Text>
+            <Text style={[styles.sub, memberTop && { color: H.soft }]}>{active ? new Date().toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' }) : t('Let’s get you set up')}</Text>
           </View>
           {(profile?.role === 'admin' || profile?.role === 'operations') && (
             <Pressable onPress={() => router.push('/admin')} accessibilityLabel={t('Open admin')} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
@@ -88,6 +91,9 @@ export default function Home() {
             </Pressable>
           )}
         </View>
+        {memberTop && <MemberHome part="top" summary={summary} requests={requests} instalments={instalments as never} savingsMinor={savings} today={todayIso()} />}
+        </View>
+        {memberTop && <View style={{ backgroundColor: colors.paper, marginHorizontal: -space.lg, marginTop: -46, height: 32, borderTopLeftRadius: 32, borderTopRightRadius: 32 }} />}
 
         {canEnableFingerprint && !bioDismissed && (
           <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
@@ -115,7 +121,7 @@ export default function Home() {
         {profile?.role === 'officer' && <OfficerToday />}
 
 
-        {active && showMember && (
+        {active && showMember && !memberTop && (
           <Pressable onPress={() => router.push('/pay')} accessibilityRole="button" style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: 16, padding: 14 }, pressed && { opacity: 0.9 }]}>
             <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="cash-outline" size={22} color={colors.yellow} />
@@ -179,7 +185,7 @@ export default function Home() {
 
         {active && showMember && (
           <>
-            <MemberHome summary={summary} requests={requests} instalments={instalments as never} savingsMinor={savings} today={todayIso()} />
+            <MemberHome part={memberTop ? 'rest' : undefined} summary={summary} requests={requests} instalments={instalments as never} savingsMinor={savings} today={todayIso()} />
 
             {open.length > 0 && <Heading action={t('See all')} onAction={() => router.push('/finance')}>{t('My orders')}</Heading>}
             {open.length > 0 && <Card>
