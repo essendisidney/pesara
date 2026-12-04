@@ -21,7 +21,7 @@ type Report = {
   repayment: {
     due_n: N; on_time_n: N; late_paid_n: N; unpaid_n: N; due_minor: N; paid_on_due_minor: N; next_7_days_minor: N;
     weekly: { week: string; due_n: N; on_time_n: N; due_minor: N; unpaid_minor: N }[];
-    portfolio_minor: N; open_orders: N; par1_minor: N; par7_minor: N; par30_minor: N; overdue_minor: N;
+    portfolio_minor?: N; par1_share?: N | null; par7_share?: N | null; par30_share?: N | null; open_orders: N; par1_minor: N; par7_minor: N; par30_minor: N; overdue_minor: N;
     late_ever: N; recovered: N; written_off_n: N; written_off_minor: N; collected_7d_minor: N;
   };
   officers: {
@@ -51,6 +51,8 @@ type Report = {
 };
 
 const pct = (part: N, whole: N) => (whole > 0 ? `${Math.round((Number(part) / Number(whole)) * 100)}%` : '—');
+// Operations get the share from the server instead of the total owed.
+const share = (part: N, whole: N | undefined, given: N | null | undefined) => (whole != null ? pct(part, whole) : given == null ? '—' : `${given}%`);
 const days = (d: N | null) => (d == null ? '—' : `${d} day${Number(d) === 1 ? '' : 's'}`);
 const ksh = (m: N | null) => (m == null ? '—' : formatKsh(Number(m)));
 const who = (name: string | null, phone: string | null) => name ?? (phone ? formatKenyanPhone(phone) : '—');
@@ -86,13 +88,15 @@ export function PerformancePanel() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <Stat dark icon="checkmark-done" label="Paid on time" value={pct(p.on_time_n, p.due_n)}
           note={p.due_n ? `${p.on_time_n} of ${p.due_n} weekly payments due so far` : 'No payments have fallen due yet'} />
-        <Stat dark icon="wallet" label="Still owed to Pesara" value={ksh(p.portfolio_minor)} note={`${p.open_orders} open orders`} />
-        <Stat icon="alert-circle" label="Owed on late orders" value={pct(p.par1_minor, p.portfolio_minor)} note={`${ksh(p.par1_minor)} on orders 1+ day late`} />
+        {p.portfolio_minor != null
+          ? <Stat dark icon="wallet" label="Still owed to Pesara" value={ksh(p.portfolio_minor)} note={`${p.open_orders} open orders`} />
+          : <Stat dark icon="cube" label="Open orders" value={String(p.open_orders)} note="Being paid back now" />}
+        <Stat icon="alert-circle" label="Owed on late orders" value={share(p.par1_minor, p.portfolio_minor, p.par1_share)} note={`${ksh(p.par1_minor)} on orders 1+ day late`} />
         <Stat icon="calendar" label="Due in the next 7 days" value={ksh(p.next_7_days_minor)} note={`${ksh(p.collected_7d_minor)} collected in the last 7 days`} />
       </View>
       <Card>
-        <Row label="Late more than 7 days" value={`${ksh(p.par7_minor)} · ${pct(p.par7_minor, p.portfolio_minor)}`} />
-        <Row label="Late more than 30 days" value={`${ksh(p.par30_minor)} · ${pct(p.par30_minor, p.portfolio_minor)}`} />
+        <Row label="Late more than 7 days" value={`${ksh(p.par7_minor)} · ${share(p.par7_minor, p.portfolio_minor, p.par7_share)}`} />
+        <Row label="Late more than 30 days" value={`${ksh(p.par30_minor)} · ${share(p.par30_minor, p.portfolio_minor, p.par30_share)}`} />
         <Row label="Overdue amount right now" value={ksh(p.overdue_minor)} />
         <Row label="Paid late, then caught up" value={`${p.recovered} of ${p.late_ever} orders that were ever late`} />
         <Row label="Written off" value={`${p.written_off_n} · ${ksh(p.written_off_minor)}`} />

@@ -26,6 +26,8 @@ export type Scorecard = {
   growth: { members: N; new_mtd: N; funded_mtd: N; funded_mtd_minor: N; funded_members: N; repeat_members: N; finished_members?: N; pipeline: N; pipeline_minor: N };
   productivity: { officers: N; top5_minor: N };
   controls: { unsigned: N; no_receipt: N; kyc_incomplete: N; to_confirm: N };
+  /** Operations get late shares (percent) instead of the company totals. */
+  shares?: { par1: N | null; par7: N | null; par30: N | null; wo: N | null; top5: N | null };
   money: null | { income_mtd_minor: N; costs_mtd_minor: N; staff_mtd_minor: N; markup_30d_minor: N; cash_minor: N; owed_to_staff_minor: N };
 };
 
@@ -41,17 +43,19 @@ const LIGHT: Record<Light, { dot: string; word: string }> = {
 
 export function buildSections(s: Scorecard): { title: string; note?: string; kpis: Kpi[] }[] {
   const p = s.portfolio, q = s.quality, c = s.collections, g = s.growth, m = s.money, k = s.controls;
-  const par30 = ratio(q.par30_minor, p.gross_minor), par7 = ratio(q.par7_minor, p.gross_minor), par1 = ratio(q.par1_minor, p.gross_minor);
-  const wo = ratio(q.written_off_12m_minor, p.gross_minor + q.written_off_12m_minor);
+  const sh = s.shares;
+  const par30 = sh ? sh.par30 : ratio(q.par30_minor, p.gross_minor), par7 = sh ? sh.par7 : ratio(q.par7_minor, p.gross_minor), par1 = sh ? sh.par1 : ratio(q.par1_minor, p.gross_minor);
+  const wo = sh ? sh.wo : ratio(q.written_off_12m_minor, p.gross_minor + q.written_off_12m_minor);
   const coll = ratio(c.paid_30d_minor, c.due_30d_minor), ontime = ratio(c.on_time_30d, c.instalments_30d);
   const finished = g.finished_members ?? 0;
-  const repeat = finished > 0 ? ratio(g.repeat_members, finished) : null, top5 = ratio(s.productivity.top5_minor, p.gross_minor);
+  const repeat = finished > 0 ? ratio(g.repeat_members, finished) : null, top5 = sh ? sh.top5 : ratio(s.productivity.top5_minor, p.gross_minor);
   const perOfficer = s.productivity.officers > 0 ? p.active_members / s.productivity.officers : null;
   const sections: { title: string; note?: string; kpis: Kpi[] }[] = [
     { title: 'Portfolio', kpis: [
-      { label: 'Owed to Pesara (outstanding)', value: formatKsh(p.gross_minor), bench: `${p.active_orders} live orders` },
-      { label: 'Stock out at cost', value: formatKsh(p.cost_out_minor), bench: `${p.active_members} members paying` },
-      { label: 'Average order', value: p.avg_order_minor == null ? '—' : formatKsh(p.avg_order_minor), bench: `${p.funded_all} orders, ${formatKsh(p.funded_all_minor)} in all` },
+      ...(sh ? [{ label: 'Live orders', value: String(p.active_orders), bench: `${p.active_members} members paying` }] : [
+        { label: 'Owed to Pesara (outstanding)', value: formatKsh(p.gross_minor), bench: `${p.active_orders} live orders` },
+        { label: 'Stock out at cost', value: formatKsh(p.cost_out_minor), bench: `${p.active_members} members paying` }]),
+      { label: 'Average order', value: p.avg_order_minor == null ? '—' : formatKsh(p.avg_order_minor), bench: sh ? `${p.funded_all} orders` : `${p.funded_all} orders, ${formatKsh(p.funded_all_minor)} in all` },
       { label: 'Top 5 members\' share', value: pct(top5), bench: 'Benchmark: under 25%', light: lowIsGood(top5, 25, 40) },
     ] },
     { title: 'Portfolio quality', note: 'PAR = share of what is owed on orders with a payment late by that many days', kpis: [
@@ -66,9 +70,9 @@ export function buildSections(s: Scorecard): { title: string; note?: string; kpi
     ] },
     { title: 'Growth', kpis: [
       { label: 'Members', value: String(g.members), bench: `${g.new_mtd} new this month` },
-      { label: 'Funded this month', value: formatKsh(g.funded_mtd_minor), bench: `${g.funded_mtd} order${g.funded_mtd === 1 ? '' : 's'}` },
+      { label: 'Funded this month', value: sh ? String(g.funded_mtd) : formatKsh(g.funded_mtd_minor), bench: `${g.funded_mtd} order${g.funded_mtd === 1 ? '' : 's'}` },
       { label: 'Came back for a 2nd order', value: finished > 0 ? pct(repeat) : 'No data yet', bench: finished > 0 ? `${g.repeat_members} of ${finished} who finished an order · target 40%+` : 'Shows once a member finishes paying a first order', light: finished >= 10 ? highIsGood(repeat, 40, 25) : 'none' },
-      { label: 'In the pipeline', value: formatKsh(g.pipeline_minor), bench: `${g.pipeline} order${g.pipeline === 1 ? '' : 's'} not yet paid out` },
+      { label: 'In the pipeline', value: sh ? String(g.pipeline) : formatKsh(g.pipeline_minor), bench: `${g.pipeline} order${g.pipeline === 1 ? '' : 's'} not yet paid out` },
     ] },
   ];
   if (m) {

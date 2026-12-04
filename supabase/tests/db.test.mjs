@@ -424,7 +424,7 @@ const ops = await newUser('254781465923');
 (await service(`select role::text r, status::text s from profiles where id='${ops}'`)).rows[0].r === 'operations' ? pass('operations number opens as Head of Operations') : fail('ops role');
 (await one(ops, `select admin_overview() v`)).v.members > 0 ? pass('operations sees the overview') : fail('ops overview');
 { const ov = (await one(ops, `select admin_overview() v`)).v;
-  ov.kcb_minor === undefined && ov.markup_minor === undefined && ov.stock_outstanding_minor !== undefined ? pass('operations overview leaves out the bank balance and income') : fail('ops overview shows money'); }
+  ov.kcb_minor === undefined && ov.markup_minor === undefined && ov.stock_outstanding_minor === undefined ? pass('operations overview leaves out the bank balance, income and the stock book') : fail('ops overview shows money'); }
 (await as(ops, `select * from admin_officers()`)).rows.length > 0 ? pass('operations sees field officer activity') : fail('ops officers');
 (await one(ops, `select add_field_officer('254700000555') r`)).r === 'preapproved' ? pass('operations can add field officers') : fail('ops add officer');
 (await as(ops, `select count(*)::int n from profiles`)).rows[0].n > 5 ? pass('operations can see members') : fail('ops profiles');
@@ -673,6 +673,10 @@ kg && kg.members === 3 && kg.on_app === 2 && kg.orders >= 1 ? pass('report: grou
 pr.compliance.orders_without_receipt === pr.compliance.orders_funded - 1 && pr.compliance.complaints_open === 1 && pr.compliance.complaints_resolved === 1 ? pass('report: receipts and complaints are tracked') : fail('report compliance ' + JSON.stringify(pr.compliance));
 pr.money && Number(pr.money.receivable_minor) > 0 && Number(pr.money.owed_to_staff_minor) >= 1006900 ? pass('report: finance sees money owed and owed to staff') : fail('report money ' + JSON.stringify(pr.money));
 (await one(ops, `select performance_report(8) r`)).r.money === null ? pass('report: operations sees performance but not money') : fail('ops money');
+{ const rr = (await one(ops, `select performance_report(8) r`)).r.repayment;
+  rr.portfolio_minor === undefined && 'par1_share' in rr ? pass('report: operations sees late shares, not the total owed') : fail('ops portfolio ' + JSON.stringify(rr)); }
+{ const fo = (await one(ops, `select finance_today() r`)).r;
+  fo.book_minor === undefined && fo.payout_minor === undefined && 'late_minor' in fo ? pass('operations: finance_today has late money, not the book') : fail('ops finance_today ' + JSON.stringify(fo)); }
 await denied(bz, `select performance_report(8)`, 'report: members cannot see it', 'Admin or operations');
 
 {
@@ -1066,6 +1070,23 @@ await service(`update express_settings set contracts_required_from = null`);
   /late by KSh 879/.test(msg) ? pass('limits: late on the school fees, no new stock order until they catch up') : fail('limit late ' + msg);
 }
 
+// ---------- School Fees for a parent with no shop: needs a recent income check, every order within 30% of a week's income
+{
+  const pm = await newUser('254733900078');
+  await service(`update profiles set status='active', full_name='Parent No Shop' where id='${pm}'`);
+  await service(`update member_fees set status='paid' where member_id='${pm}' and status='due'`);
+  const send = (amt) => `select officer_request_for_member('${pm}','school_fees','Bamburi Junior Academy','Paybill 222222 acc ADM 1',
+    '[{"name":"Term 1","qty":1,"unit_cost_minor":${amt}}]'::jsonb, '[{"role":"chama","full_name":"Asha Ali","phone":"254711000002"}]'::jsonb, null) id`;
+  await denied(mary, send(1000000), 'school fees: a parent with no shop and no income check is refused', 'monthly income');
+  await as(mary, `select record_business_check('${pm}', 1000000, 'payslip', 'Teacher payslip', 'Asha Ali', '254711000002', 'Sister')`);
+  await denied(mary, send(1000000), 'school fees: KSh 10,000 a month income cannot carry KSh 10,000 fees (KSh 879 a week over KSh 692)', "week's income");
+  await as(mary, `select record_business_check('${pm}', 2500000, 'payslip', null, 'Asha Ali', '254711000002', 'Sister')`);
+  const ok = (await one(mary, send(1000000))).id;
+  const dk = (await service(`select d.name, d.daily_sales_minor s from stock_requests r join dukas d on d.id = r.duka_id where r.id='${ok}'`)).rows[0];
+  ok && dk.name.endsWith('(no shop)') ? pass('school fees: with KSh 25,000 a month on a payslip, KSh 10,000 fees go to finance') : fail('income ok ' + JSON.stringify(dk));
+  await service(`update stock_requests set status='cancelled' where member_id='${pm}'`);
+}
+
 // ---------- 3-month Duka Stock (duka_90): earned through a clean record
 {
   const dm = await newUser('254733900001');
@@ -1444,7 +1465,7 @@ tb.d === tb.c ? pass('books still balance') : fail('trial balance ' + JSON.strin
     && sc.controls && sc.growth && sc.collections
     ? pass('scorecard: PAR 30 within PAR 7 within PAR 1, with money for finance') : fail('scorecard ' + JSON.stringify(sc));
   const so = (await one(ops, `select admin_scorecard() v`)).v;
-  so.finance === false && so.money === null && so.portfolio ? pass('scorecard: operations sees no money figures') : fail('ops scorecard');
+  so.finance === false && so.money === null && so.portfolio && so.portfolio.gross_minor === undefined && so.growth.pipeline_minor === undefined && so.shares ? pass('scorecard: operations sees shares, no company totals') : fail('ops scorecard ' + JSON.stringify(so));
   await denied(irene, `select admin_scorecard()`, 'officers cannot see the scorecard', 'Admins and operations only');
 }
 

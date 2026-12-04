@@ -29,6 +29,8 @@ export default function ProductRequest() {
   const [gName, setGName] = useState('');
   const [gPhone, setGPhone] = useState('');
   const [note, setNote] = useState('');
+  const [income, setIncome] = useState('');
+  const [proof, setProof] = useState<'payslip' | 'mpesa_statement' | 'till'>('payslip');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -61,7 +63,15 @@ export default function ProductRequest() {
     }
     const gp = normalizeKenyanPhone(gPhone);
     if (gName.trim().length < 3 || !gp) return setError(t('Add the chama guarantor’s full name and phone number.'));
+    const incomeMinor = school && income.trim() ? shillingsToMinor(income) : null;
+    if (school && income.trim() && !incomeMinor) return setError(t('Enter the monthly income in shillings.'));
     setBusy(true);
+    if (incomeMinor) {
+      // A parent with no shop: the income check decides how much they can carry each week.
+      const { error: ie } = await supabase.rpc('record_business_check', { p_member: found.member_id, p_monthly_takings_minor: incomeMinor,
+        p_evidence: proof, p_note: null, p_guarantor_name: gName.trim(), p_guarantor_phone: gp, p_relationship: 'Chama guarantor' });
+      if (ie) { setBusy(false); return setError(friendlyError(ie)); }
+    }
     const { error: e } = await supabase.rpc('officer_request_for_member', {
       p_member: found.member_id, p_product: product, p_supplier_name: seller, p_supplier_payment: pay,
       p_items: list.map((x) => ({ name: x.name.trim(), qty: Number(x.qty), unit_cost_minor: shillingsToMinor(x.price) })),
@@ -109,6 +119,16 @@ export default function ProductRequest() {
             placeholder={school ? t('e.g. Bamburi Junior Academy') : product === 'boda' ? t('e.g. Kiri EV, Mombasa') : t('e.g. Hotpoint, Moi Avenue')} />
           <Field label={school ? t('School paybill and the student’s admission number') : t('How Pesara pays them')} value={pay} onChangeText={setPay}
             placeholder={school ? 'Paybill 222222 acc ADM 1234' : t('Till 123456, or Paybill and account, or phone')} />
+          {school && (
+            <>
+              <Field label={t('Parent’s monthly income (KSh)')} value={income} onChangeText={setIncome} keyboardType="number-pad"
+                hint={t('Needed if the parent has no shop. Weekly payments stay within 30% of a week’s income.')} />
+              {income.trim() !== '' && (
+                <Segmented<'payslip' | 'mpesa_statement' | 'till'> label={t('How you checked')} value={proof} onChange={setProof}
+                  options={[{ value: 'payslip', label: t('Payslip') }, { value: 'mpesa_statement', label: t('M-Pesa statement') }, { value: 'till', label: t('Till takings') }]} />
+              )}
+            </>
+          )}
           <Field label={t('Chama guarantor: full name')} value={gName} onChangeText={setGName} />
           <Field label={t('Chama guarantor: phone')} value={gPhone} onChangeText={setGPhone} keyboardType="phone-pad" />
           <Field label={t('Note for finance (optional)')} value={note} onChangeText={setNote} />
