@@ -43,7 +43,28 @@ function Line({ dot, title, sub, value, onPress }: { dot?: string; title: string
   );
 }
 
-export function OwnerToday({ b, err, go }: { b: Board | null; err: string | null; go: (v: string) => void }) {
+/** The four numbers, white on the green top; tap for all the numbers. */
+export function OwnerNumbers({ b }: { b: Board | null }) {
+  if (!b) return null;
+  const nums = [
+    { label: 'In today', value: formatKsh(b.in_minor) },
+    { label: 'Out today', value: formatKsh(b.out_minor) },
+    { label: 'In KCB (books)', value: formatKsh(b.book_minor) },
+    { label: 'Late', value: `${b.late_clients} · ${formatKsh(b.late_minor)}` },
+  ];
+  return (
+    <Pressable onPress={() => router.push('/glance')} accessibilityRole="button" accessibilityLabel="Open all the numbers" style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 }}>
+      {nums.map((n) => (
+        <View key={n.label} style={{ width: '50%' }}>
+          <Text style={{ color: '#B9CFCB', fontSize: 13 }}>{n.label}</Text>
+          <Text style={{ color: '#fff', fontSize: 20, fontWeight: '800' }} numberOfLines={1} adjustsFontSizeToFit>{n.value}</Text>
+        </View>
+      ))}
+    </Pressable>
+  );
+}
+
+export function OwnerToday({ b, err, go, numbers = true }: { b: Board | null; err: string | null; go: (v: string) => void; numbers?: boolean }) {
   if (err) return <ErrorText>{err}</ErrorText>;
   if (!b) return null;
   const nums = [
@@ -59,7 +80,7 @@ export function OwnerToday({ b, err, go }: { b: Board | null; err: string | null
   ].filter((j) => j.n > 0);
   return (
     <>
-      <Pressable onPress={() => router.push('/glance')} accessibilityRole="button" accessibilityLabel="Open all the numbers"
+      {numbers && <Pressable onPress={() => router.push('/glance')} accessibilityRole="button" accessibilityLabel="Open all the numbers"
         style={{ backgroundColor: colors.green, borderRadius: 20, padding: 18, flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 }}>
         {nums.map((n) => (
           <View key={n.label} style={{ width: '50%' }}>
@@ -67,8 +88,8 @@ export function OwnerToday({ b, err, go }: { b: Board | null; err: string | null
             <Text style={{ color: '#fff', fontSize: 20, fontWeight: '800' }} numberOfLines={1} adjustsFontSizeToFit>{n.value}</Text>
           </View>
         ))}
-      </Pressable>
-      <Body muted>Tap for all the numbers since we started.</Body>
+      </Pressable>}
+      {numbers && <Body muted>Tap for all the numbers since we started.</Body>}
       <Heading>{jobs.length ? `Waiting on you (${jobs.reduce((a, j) => a + j.n, 0)})` : 'Waiting on you'}</Heading>
       <Card>
         {jobs.length === 0 && <Body muted>Nothing is waiting on you.</Body>}

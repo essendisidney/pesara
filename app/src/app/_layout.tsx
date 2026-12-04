@@ -106,7 +106,7 @@ function Launch({ stuck = false }: { stuck?: boolean }) {
   return (
     <View style={{ flex: 1, backgroundColor: '#0C3D38', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
       <Mark size={72} />
-      <Text style={{ color: '#D2B27C', fontWeight: '600', letterSpacing: 5, fontSize: 13 }}>PESARA</Text>
+      <Text style={{ color: '#F8F6EF', fontWeight: '700', letterSpacing: 5, fontSize: 13 }}>PESARA</Text>
       {stuck && (
         <View style={{ marginTop: 28, alignItems: 'center', gap: 12, paddingHorizontal: 32 }}>
           <Text style={{ color: '#E6EFEB', fontSize: 14, textAlign: 'center' }}>Pesara is taking longer than usual to open. Check your connection, then try again.</Text>
@@ -116,7 +116,7 @@ function Launch({ stuck = false }: { stuck?: boolean }) {
           </Pressable>
           {Platform.OS === 'web' && (
             <Pressable accessibilityRole="button" onPress={() => resetAppCache()} style={{ paddingVertical: 8 }}>
-              <Text style={{ color: '#D2B27C', fontSize: 13, textDecorationLine: 'underline' }}>Still stuck? Refresh the app on this phone</Text>
+              <Text style={{ color: '#C8F169', fontSize: 13, textDecorationLine: 'underline' }}>Still stuck? Refresh the app on this phone</Text>
             </Pressable>
           )}
         </View>
@@ -157,7 +157,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
       </Pressable>
       {Platform.OS === 'web' && (
         <Pressable accessibilityRole="button" onPress={() => window.location.assign('/')} style={{ paddingVertical: 8 }}>
-          <Text style={{ color: '#D2B27C', fontSize: 13, textDecorationLine: 'underline' }}>Go to the home screen</Text>
+          <Text style={{ color: '#C8F169', fontSize: 13, textDecorationLine: 'underline' }}>Go to the home screen</Text>
         </Pressable>
       )}
     </View>

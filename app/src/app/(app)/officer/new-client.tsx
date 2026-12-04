@@ -3,7 +3,7 @@
 import { H, Hero, Money } from '@/components/premium';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { Body, Button, Card, ErrorText, Field, Row, ScrollScreen, Segmented } from '@/components/ui';
@@ -35,6 +35,10 @@ export default function NewClient() {
   const [town, setTown] = useState(lead.town ?? lastTown());
   const [mpesa, setMpesa] = useState('');
   const [extra, setExtra] = useState(false);
+  // Optional chama: the new client is added to the officer's group so the group's payments show together.
+  const [groups, setGroups] = useState<{ id: string; name: string }[]>([]);
+  const [groupId, setGroupId] = useState<string | null>(null);
+  useEffect(() => { supabase.from('member_groups').select('id, name').order('name').then(({ data }) => setGroups((data as { id: string; name: string }[]) ?? [])); }, []);
   const [plan, setPlan] = useState<ExpressPlan>('duka_30');
   const [note, setNote] = useState('');
   const [referrer, setReferrer] = useState('');
@@ -69,6 +73,10 @@ export default function NewClient() {
       const { error: re } = m ? await supabase.rpc('set_referrer', { p_member: (m as { id: string }).id, p_referrer_phone: normalizeKenyanPhone(referrer) }) : { error: null };
       if (re) refNote = t('Referrer not saved: {why}', { why: friendlyError(re) ?? '' });
     }
+    if (groupId) {
+      const { error: ge } = await supabase.rpc('add_group_member', { p_group: groupId, p_name: name.trim(), p_phone: p, p_role: 'member' });
+      if (ge) refNote = [refNote, t('Not added to the group: {why}', { why: friendlyError(ge) ?? '' })].filter(Boolean).join(' ');
+    }
     setDone({ ref: r.ref, name: name.trim(), registration_unpaid: r.registration_unpaid, refNote });
   }
 
@@ -92,7 +100,7 @@ export default function NewClient() {
           </Text>
           {done.refNote && <ErrorText>{done.refNote}</ErrorText>}
         </View>
-        <Button label={t('Enter another client')} icon="person-add-outline" onPress={() => { setDone(null); setName(''); setPhone(''); setBusiness(''); setAmount(''); setNote(''); setMpesa(''); }} />
+        <Button label={t('Enter another client')} icon="person-add-outline" onPress={() => { setDone(null); setGroupId(null); setName(''); setPhone(''); setBusiness(''); setAmount(''); setNote(''); setMpesa(''); }} />
         <Button label={t('Back to field officer')} variant="ghost" onPress={() => router.back()} />
       </ScrollScreen>
     );
@@ -116,6 +124,10 @@ export default function NewClient() {
           options={OPEN_PLANS.map((k) => ({ value: k, label: t(EXPRESS_PLANS[k].label) }))} />
         <Field label={t('Location')} value={town} onChangeText={setTown} placeholder="Bilal" />
         <Field label={t('Already paid? M-Pesa code (optional)')} value={mpesa} onChangeText={setMpesa} autoCapitalize="characters" placeholder="UL4JA54H0Q" />
+        {groups.length > 0 && (
+          <Segmented<string> label={t('Chama or group (optional)')} value={groupId ?? 'none'} onChange={(v) => setGroupId(v === 'none' ? null : v)}
+            options={[{ value: 'none', label: t('None') }, ...groups.map((g) => ({ value: g.id, label: g.name }))]} />
+        )}
         {extra ? (
           <>
             <Field label={t('Referred by another member? Their phone (optional)')} value={referrer} onChangeText={setReferrer} keyboardType="phone-pad" placeholder="0712 345 678" />

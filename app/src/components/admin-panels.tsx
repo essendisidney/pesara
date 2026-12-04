@@ -32,7 +32,7 @@ export function Stat({ label, value, note, icon, dark }: { label: string; value:
     <View style={{ flexBasis: '46%', flexGrow: 1, backgroundColor: dark ? H.bg : colors.card, borderRadius: 20, padding: 16, gap: 6,
       borderWidth: 1, borderColor: dark ? BRASS : colors.line }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        {icon && <Ionicons name={icon} size={15} color={dark ? '#D2B27C' : colors.brass} />}
+        {icon && <Ionicons name={icon} size={15} color={dark ? '#C8F169' : colors.brass} />}
         <Text style={{ flex: 1, fontSize: 12, color: dark ? H.soft : colors.muted, fontWeight: '600', letterSpacing: 0.2 }} numberOfLines={2}>{label}</Text>
       </View>
       <Figure value={value} size={30} color={dark ? H.cream : colors.ink} />
@@ -54,15 +54,15 @@ export function AdminHero({ name, role, counts, onOpen }: {
   return (
     <LinearGradient colors={['#0F4038', '#0A322E', '#061F1C']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
       style={{ borderRadius: 26, padding: 20, gap: 18, overflow: 'hidden', borderWidth: 1, borderColor: BRASS }}>
-      <View pointerEvents="none" style={{ position: 'absolute', right: -70, top: -70, width: 190, height: 190, borderRadius: 95, borderWidth: 1, borderColor: 'rgba(210,178,124,0.38)' }} />
-      <View pointerEvents="none" style={{ position: 'absolute', right: -40, top: -40, width: 130, height: 130, borderRadius: 65, borderWidth: 1, borderColor: 'rgba(210,178,124,0.22)' }} />
+      <View pointerEvents="none" style={{ position: 'absolute', right: -70, top: -70, width: 190, height: 190, borderRadius: 95, borderWidth: 1, borderColor: 'rgba(200,241,105,0.38)' }} />
+      <View pointerEvents="none" style={{ position: 'absolute', right: -40, top: -40, width: 130, height: 130, borderRadius: 65, borderWidth: 1, borderColor: 'rgba(200,241,105,0.22)' }} />
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ color: H.soft, fontSize: 12.5, letterSpacing: 0.3 }}>{date}</Text>
           <Text style={{ color: H.cream, fontSize: 23, fontFamily: fonts.figure, letterSpacing: -0.2 }} numberOfLines={2}>{`${greet}, ${name.split(' ')[0]}`}</Text>
         </View>
         <View style={{ borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, borderWidth: 1, borderColor: BRASS }}>
-          <Text style={{ color: '#D2B27C', fontWeight: '700', fontSize: 11.5, letterSpacing: 0.6 }}>{role}</Text>
+          <Text style={{ color: '#C8F169', fontWeight: '700', fontSize: 11.5, letterSpacing: 0.6 }}>{role}</Text>
         </View>
       </View>
       <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: BRASS_SOFT, paddingTop: 14 }}>

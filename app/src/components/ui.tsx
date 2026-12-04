@@ -180,7 +180,8 @@ export function Button({
   icon?: IconName;
 }) {
   const v = {
-    primary: { bg: colors.green, fg: '#fff', border: colors.green },
+    // Direction C: the main action is always lime with dark green text.
+    primary: { bg: colors.yellow, fg: '#0A322E', border: colors.yellow },
     accent: { bg: colors.yellow, fg: colors.ink, border: colors.yellow },
     ghost: { bg: colors.fill, fg: colors.green, border: colors.fill },
     light: { bg: 'rgba(255,255,255,0.14)', fg: '#fff', border: 'transparent' },

@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -7,7 +7,8 @@ import { confirmAction } from '@/lib/confirm';
 import { friendlyError } from '@/lib/errors';
 import { formatKenyanPhone, normalizeKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
-import { colors } from '@/theme';
+import { colors, fonts } from '@/theme';
+import { formatKsh } from '@/lib/money';
 import { useT } from '@/lib/i18n';
 
 type Role = 'member' | 'chair' | 'treasurer' | 'secretary';
@@ -16,6 +17,7 @@ type Group = {
   id: string; name: string; area: string | null; officer_phone: string | null; treasurer_name: string | null; treasurer_phone: string | null;
   group_members: GroupMember[];
 };
+type Line = { member_id: string; member_phone: string; overdue_minor: number; days_late: number; next_due_date: string | null; next_due_minor: number | null; owed_minor: number };
 const ROLE_LABEL: Record<Role, string> = { member: 'Member', chair: 'Chair', treasurer: 'Treasurer', secretary: 'Secretary' };
 
 export default function Groups() {
@@ -34,9 +36,20 @@ export default function Groups() {
   const [mPhone, setMPhone] = useState('');
   const [mRole, setMRole] = useState<Role>('member');
 
-  const load = useCallback(() => supabase.from('member_groups')
-    .select('id, name, area, officer_phone, treasurer_name, treasurer_phone, group_members(id, full_name, phone, role, member_id)')
-    .order('name').then(({ data }) => setGroups((data as Group[]) ?? [])), []);
+  // Each group's payments on one screen: what every member owes, who is late, and what is due next.
+  const [lines, setLines] = useState<Line[]>([]);
+  const load = useCallback(() => Promise.all([
+    supabase.from('member_groups')
+      .select('id, name, area, officer_phone, treasurer_name, treasurer_phone, group_members(id, full_name, phone, role, member_id)')
+      .order('name').then(({ data }) => setGroups((data as Group[]) ?? [])),
+    supabase.rpc('repayment_watchlist').then(({ data }) => setLines((data as Line[]) ?? [])),
+  ]), []);
+  const lineOf = (m: GroupMember) => lines.filter((l) => (m.member_id && l.member_id === m.member_id) || (m.phone && l.member_phone === m.phone));
+  const sumOf = (g: Group) => {
+    const ls = g.group_members.flatMap(lineOf);
+    return { owed: ls.reduce((a, l) => a + Number(l.owed_minor), 0), late: ls.filter((l) => Number(l.overdue_minor) > 0).length, lateMinor: ls.reduce((a, l) => a + Number(l.overdue_minor), 0) };
+  };
+  const all = (groups ?? []).map(sumOf).reduce((a, x) => ({ owed: a.owed + x.owed, late: a.late + x.late }), { owed: 0, late: 0 });
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   async function createGroup() {
@@ -72,8 +85,11 @@ export default function Groups() {
   }
 
   return (
-    <ScrollScreen title={t('Groups')} onRefresh={load}>
-      <Body muted>{t('Each group, its members and treasurer.')}</Body>
+    <ScrollScreen title={t('Groups')} onRefresh={load}
+      top={<View style={{ gap: 2 }}>
+        <Text style={{ color: '#F8F6EF', fontFamily: fonts.figure, fontSize: 52, lineHeight: 56 }}>{String(groups?.length ?? 0)}</Text>
+        <Text style={{ color: '#9FC4B9', fontSize: 15 }}>{t('groups · {owed} owed · {late} late', { owed: formatKsh(all.owed), late: all.late })}</Text>
+      </View>}>
       {groups && groups.length === 0 && <Empty icon="people-outline" title={t('No groups yet')} body={t('Add the first group below.')} />}
       {groups?.map((g) => {
         const on = open === g.id;
@@ -85,16 +101,24 @@ export default function Groups() {
                 <Text style={{ fontWeight: '800', fontSize: 16, color: colors.ink }}>{g.name}</Text>
                 <Pill label={t('{n} members', { n: g.group_members.length })} tone="neutral" />
               </View>
+              {(() => { const x = sumOf(g); return x.owed > 0 ? (
+                <Text style={{ color: x.late ? colors.danger : colors.muted, fontWeight: '700' }}>
+                  {x.late ? t('{owed} owed · {n} late ({late})', { owed: formatKsh(x.owed), n: x.late, late: formatKsh(x.lateMinor) }) : t('{owed} owed · all on time', { owed: formatKsh(x.owed) })}
+                </Text>) : null; })()}
               <Body muted>{[g.area, g.officer_phone ? t('Officer {phone}', { phone: formatKenyanPhone(g.officer_phone) }) : null, t('{n} on the app', { n: onApp })].filter(Boolean).join(' · ')}</Body>
             </Pressable>
             {on && (
               <View style={{ gap: 10 }}>
+                <Button label={t('Collect for this group')} variant="accent" icon="cash-outline" onPress={() => router.push({ pathname: '/officer/collect', params: { group: g.id } })} />
                 {g.treasurer_name && <Row label={t('Treasurer')} value={`${g.treasurer_name}${g.treasurer_phone ? ' · ' + formatKenyanPhone(g.treasurer_phone) : ''}`} />}
                 {g.group_members.map((m) => (
                   <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <View style={{ flex: 1 }}>
                       <Text style={{ fontWeight: '700', color: colors.ink }}>{m.full_name}{m.role !== 'member' ? ` · ${t(ROLE_LABEL[m.role])}` : ''}</Text>
                       <Body muted>{m.phone ? formatKenyanPhone(m.phone) : t('No phone yet')}{m.member_id ? ` · ${t('on the app')}` : ''}</Body>
+                      {lineOf(m).map((l, k) => Number(l.overdue_minor) > 0
+                        ? <Text key={k} style={{ color: colors.danger, fontWeight: '700', fontSize: 13 }}>{t('{amount} late · {n} days', { amount: formatKsh(l.overdue_minor), n: l.days_late })}</Text>
+                        : <Text key={k} style={{ color: colors.muted, fontSize: 13 }}>{l.next_due_date ? t('Next {amount} on {date}', { amount: formatKsh(l.next_due_minor ?? 0), date: l.next_due_date }) : t('{amount} owed', { amount: formatKsh(l.owed_minor) })}</Text>)}
                     </View>
                     <Pressable onPress={() => remove(m)} accessibilityRole="button" accessibilityLabel={t('Remove {name}', { name: m.full_name })} hitSlop={10}>
                       <Text style={{ color: colors.muted, fontWeight: '700' }}>{t('Remove')}</Text>

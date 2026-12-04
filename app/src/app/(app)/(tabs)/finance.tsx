@@ -167,8 +167,8 @@ export default function Finance() {
 const styles = StyleSheet.create({
   topTitle: { color: H.cream, fontFamily: fonts.display, fontSize: 26, letterSpacing: -0.6 },
   hero: { backgroundColor: H.bg, borderRadius: 26, padding: 22, gap: 12, overflow: 'hidden', borderWidth: 1, borderColor: BRASS },
-  ring: { position: 'absolute', right: -70, top: -70, width: 190, height: 190, borderRadius: 95, borderWidth: 1, borderColor: 'rgba(210,178,124,0.38)' },
-  ring2: { position: 'absolute', right: -40, top: -40, width: 130, height: 130, borderRadius: 65, borderWidth: 1, borderColor: 'rgba(210,178,124,0.22)' },
+  ring: { position: 'absolute', right: -70, top: -70, width: 190, height: 190, borderRadius: 95, borderWidth: 1, borderColor: 'rgba(200,241,105,0.38)' },
+  ring2: { position: 'absolute', right: -40, top: -40, width: 130, height: 130, borderRadius: 65, borderWidth: 1, borderColor: 'rgba(200,241,105,0.22)' },
   heroTitle: { color: H.cream, fontFamily: fonts.figure, fontSize: 26, lineHeight: 31, letterSpacing: -0.3, maxWidth: 300 },
   heroBody: { color: H.soft, fontSize: 14.5, lineHeight: 21 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(200,241,105,0.12)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },

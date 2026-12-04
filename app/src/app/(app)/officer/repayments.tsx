@@ -143,7 +143,7 @@ function Action({ icon, label, onPress, primary }: { icon: IconName; label: stri
 
 const s = StyleSheet.create({
   hero: { borderRadius: radius.xl, padding: 20, gap: 4, overflow: 'hidden' },
-  ring: { position: 'absolute', right: -70, top: -70, width: 190, height: 190, borderRadius: 95, borderWidth: 1, borderColor: 'rgba(210,178,124,0.38)' },
+  ring: { position: 'absolute', right: -70, top: -70, width: 190, height: 190, borderRadius: 95, borderWidth: 1, borderColor: 'rgba(200,241,105,0.38)' },
   heroLabel: { color: 'rgba(255,255,255,0.72)', fontSize: 13, fontWeight: '600' },
   heroAmount: { color: '#fff', fontSize: 40, lineHeight: 46, fontFamily: fonts.figure, letterSpacing: -0.6, fontVariant: ['lining-nums', 'tabular-nums'] },
   heroSub: { color: 'rgba(255,255,255,0.72)', fontSize: 13 },

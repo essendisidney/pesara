@@ -10,7 +10,7 @@ import { ComplaintsPanel } from '@/components/complaints';
 import { InvestorsAdmin } from '@/components/investors-admin';
 import { NewClients } from '@/components/new-clients';
 import { OpsCollections } from '@/components/ops-collections';
-import { OwnerRisks, OwnerToday, riskCount, useOwnerBoard } from '@/components/owner-board';
+import { OwnerNumbers, OwnerRisks, OwnerToday, riskCount, useOwnerBoard } from '@/components/owner-board';
 import { FinanceHome, FinanceInsights } from '@/components/finance-home';
 import { PerformancePanel } from '@/components/performance-panel';
 import { AppProblems } from '@/components/app-problems';
@@ -277,6 +277,13 @@ function AdminScreen() {
     { value: 'complaints', label: 'Complaints' },
     { value: 'results', label: 'Results' },
   ];
+  // The number on the green top: what waits on this person.
+  const waitingIn = claims.length + remits.length + orders.filter((o) => o.status === 'requested').length;
+  const waitingOut = orders.filter((o) => o.status === 'accepted').length + withdrawals.length;
+  const ownerWaiting = board.b ? Number(board.b.second) + Number(board.b.new_clients) + Number(board.b.signins) : 0;
+  const topCount = owner ? ownerWaiting : finance ? waitingIn + waitingOut : late;
+  const topLabel = owner ? (ownerWaiting === 1 ? 'thing waiting on you' : 'things waiting on you')
+    : finance ? `to do · ${waitingIn} money in, ${waitingOut} money out` : (late === 1 ? 'client late today' : 'clients late today');
   // Books is its own screen; the tab just opens it.
   // The owner sees Today, Money, People, Risks. Anything else still opens under More.
   const goOwner = (t: string) => {
@@ -296,7 +303,7 @@ function AdminScreen() {
         onChange={pick}
         tabs={adminTabs}
       />}
-      {owner && tab === 'today' && <OwnerToday b={board.b} err={board.err} go={go} />}
+      {owner && tab === 'today' && <OwnerToday b={board.b} err={board.err} go={go} numbers={wide} />}
       {owner && tab === 'today' && <QuickAction label="The books: KCB statement, corrections, month end" icon="book-outline" onPress={() => router.push('/admin/books')} />}
       {owner && tab === 'today' && <QuickAction label="More tools: investors, performance, security" icon="apps-outline" onPress={() => { setTab('more'); setMore('performance'); }} />}
       {owner && tab === 'risks' && <OwnerRisks b={board.b} err={board.err} go={go} />}
@@ -500,5 +507,9 @@ function AdminScreen() {
   );
   return wide
     ? <AdminDesk tabs={adminTabs} value={tab} onChange={pick} name={profile?.full_name ?? 'Pesara'} role={owner ? 'Owner' : finance ? 'Finance' : 'Operations'} onRefresh={loadAll}>{body}</AdminDesk>
-    : <ScrollScreen title={owner ? 'Pesara' : finance ? 'Finance' : 'Operations'} onRefresh={() => { board.load(); return loadAll(); }}>{body}</ScrollScreen>;
+    : <ScrollScreen title={owner ? 'Pesara' : finance ? 'Finance' : 'Operations'} onRefresh={() => { board.load(); return loadAll(); }}
+        top={owner ? <OwnerNumbers b={board.b} /> : <View style={{ gap: 2 }}>
+          <Text style={{ color: '#F8F6EF', fontSize: 52, lineHeight: 56, fontWeight: '800' }}>{String(topCount)}</Text>
+          <Text style={{ color: '#9FC4B9', fontSize: 15 }}>{topLabel}</Text>
+        </View>}>{body}</ScrollScreen>;
 }

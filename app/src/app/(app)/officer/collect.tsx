@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -53,7 +53,8 @@ export default function Collect() {
   const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [groups, setGroups] = useState<Group[]>([]);
-  const [group, setGroup] = useState<string | null>(null);
+  const { group: startGroup } = useLocalSearchParams<{ group?: string }>();
+  const [group, setGroup] = useState<string | null>(startGroup ?? null);
   // Each client shows only the order payment; registration, passbook, monthly fee, savings and sadaqah open on tap.
   const [openExtra, setOpenExtra] = useState<Set<string>>(new Set());
   const [find, setFind] = useState('');

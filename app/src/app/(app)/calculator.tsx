@@ -266,7 +266,7 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
 
 const s = StyleSheet.create({
   hero: { borderRadius: radius.xl, padding: 22, gap: 6, overflow: 'hidden' },
-  ring: { position: 'absolute', right: -70, top: -70, width: 190, height: 190, borderRadius: 95, borderWidth: 1, borderColor: 'rgba(210,178,124,0.38)' },
+  ring: { position: 'absolute', right: -70, top: -70, width: 190, height: 190, borderRadius: 95, borderWidth: 1, borderColor: 'rgba(200,241,105,0.38)' },
   heroLabel: { color: 'rgba(255,255,255,0.72)', fontSize: 13, fontWeight: '600' },
   heroAmount: { color: '#fff', fontSize: 48, lineHeight: 54, fontFamily: fonts.figure, letterSpacing: -0.8, fontVariant: ['lining-nums', 'tabular-nums'] },
   heroSub: { color: colors.yellow, fontSize: 16, fontFamily: fonts.displayMedium },

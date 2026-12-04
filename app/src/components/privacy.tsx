@@ -98,7 +98,7 @@ function Cover({ hidden }: { hidden: boolean }) {
   return (
     <Animated.View pointerEvents={hidden ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { opacity: o, backgroundColor: '#0C3D38', alignItems: 'center', justifyContent: 'center', gap: 14 }]}>
       <Mark size={72} />
-      <Text style={{ color: '#D2B27C', fontWeight: '600', letterSpacing: 5, fontSize: 13 }}>PESARA</Text>
+      <Text style={{ color: '#F8F6EF', fontWeight: '700', letterSpacing: 5, fontSize: 13 }}>PESARA</Text>
     </Animated.View>
   );
 }
