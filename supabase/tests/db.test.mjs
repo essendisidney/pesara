@@ -1496,5 +1496,18 @@ tb.d === tb.c ? pass('books still balance') : fail('trial balance ' + JSON.strin
   (await one(admin, `select jsonb_array_length(signin_attempts_list()) n`)).n === 0 ? pass('sign-ins: ignored numbers drop off') : fail('signin ignore');
 }
 
+// ---------- re-booking after a reversal
+{
+  const L = `'[{"account_code":"1100","debit_minor":100,"credit_minor":0},{"account_code":"4130","debit_minor":0,"credit_minor":100}]'::jsonb`;
+  const R = `'[{"account_code":"1100","debit_minor":0,"credit_minor":100},{"account_code":"4130","debit_minor":100,"credit_minor":0}]'::jsonb`;
+  await service(`select post_journal_internal('fee_payment','rb-test','first',${L})`);
+  await service(`select post_journal_internal('fee_payment','rb-test','again',${L})`);
+  await service(`select post_journal_internal('fee_payment_reversal','rb-test','undo',${R})`);
+  await service(`select post_journal_internal('fee_payment','rb-test','re-record',${L})`);
+  await service(`select post_journal_internal('fee_payment','rb-test','re-record again',${L})`);
+  const n = (await service(`select count(*)::int n from journal_entries where source_type='fee_payment' and source_id like 'rb-test%'`)).rows[0].n;
+  n === 2 ? pass('books: a payment re-recorded after a reversal is booked once more, and only once') : fail('rebook entries ' + n);
+}
+
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
