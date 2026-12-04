@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, Tabs } from 'expo-router';
-import { View, type ColorValue } from 'react-native';
+import { Platform, View, type ColorValue } from 'react-native';
 
 import { colors } from '@/theme';
 import { useAuth } from '@/lib/auth';
@@ -10,7 +10,7 @@ type Icon = React.ComponentProps<typeof Ionicons>['name'];
 const tab = (title: string, icon: Icon, iconOn: Icon) => ({
   title,
   tabBarIcon: ({ color, focused }: { color: ColorValue; focused: boolean }) => (
-    <View style={{ width: 44, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: focused ? colors.greenSoft : 'transparent' }}>
+    <View style={{ width: 44, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: focused ? colors.yellow : 'transparent' }}>
       <Ionicons name={focused ? iconOn : icon} size={21} color={color as string} />
     </View>
   ),
@@ -31,13 +31,14 @@ export default function TabsLayout() {
         animation: 'fade',
         transitionSpec: { animation: 'timing', config: { duration: 160 } },
         tabBarActiveTintColor: colors.green,
-        tabBarInactiveTintColor: '#98A6A0',
-        // A floating bar with soft corners, lifted off the bottom edge.
+        tabBarInactiveTintColor: '#7E8E88',
+        // A floating frosted-glass pill, lifted off the bottom edge; the open tab sits in a lime bubble.
         tabBarStyle: {
-          position: 'absolute', left: 14, right: 14, bottom: 14, height: 68, paddingTop: 8, paddingBottom: 8,
-          borderRadius: 24, backgroundColor: colors.card, borderTopWidth: 1, borderWidth: 1, borderColor: colors.line, borderTopColor: colors.line,
-          shadowColor: '#0B2A24', shadowOpacity: 0.08, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 6,
-        },
+          position: 'absolute', left: 16, right: 16, bottom: 16, height: 70, paddingTop: 9, paddingBottom: 9,
+          borderRadius: 35, backgroundColor: 'rgba(255,255,255,0.72)', borderTopWidth: 1, borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)', borderTopColor: 'rgba(255,255,255,0.9)',
+          shadowColor: '#061F1C', shadowOpacity: 0.18, shadowRadius: 28, shadowOffset: { width: 0, height: 12 }, elevation: 8,
+          ...(Platform.OS === 'web' ? { backdropFilter: 'blur(24px) saturate(160%)', WebkitBackdropFilter: 'blur(24px) saturate(160%)' } : {}),
+        } as object,
         tabBarItemStyle: { borderRadius: 18 },
         tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
       }}>

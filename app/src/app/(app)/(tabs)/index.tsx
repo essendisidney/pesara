@@ -10,7 +10,7 @@ import { OfficerToday } from '@/components/officer-today';
 import { AllFeesCard, FeeCard } from '@/components/fee-card';
 import { SavingsCard } from '@/components/savings-card';
 import { PullScrollView } from '@/components/refresh';
-import { Avatar, Button, Card, Heading, IconCircle, ListItem, Pill, type IconName } from '@/components/ui';
+import { Avatar, Button, Card, GlassCard, Heading, IconCircle, ListItem, Pill, TOP_GRADIENT, type IconName } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useLock } from '@/lib/lock';
 import { isOpen, useFinancing } from '@/lib/financing';
@@ -81,7 +81,7 @@ export default function Home() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: greenTop ? H.bg : colors.paper }} edges={['top']}>
       <PullScrollView contentContainerStyle={{ padding: space.lg, gap: 14, paddingBottom: 120, flexGrow: 1, backgroundColor: colors.paper }} onRefresh={load}>
-        <View style={greenTop ? { backgroundColor: H.bg, marginHorizontal: -space.lg, marginTop: -space.lg, paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: 48, gap: 26 } : undefined}>
+        <View style={greenTop ? [{ backgroundColor: H.bg, marginHorizontal: -space.lg, marginTop: -space.lg, paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: 48, gap: 22 }, TOP_GRADIENT] : undefined}>
         <View style={styles.header}>
           <Avatar name={profile?.full_name ?? profile?.phone} />
           <View style={{ flex: 1 }}>
@@ -94,9 +94,13 @@ export default function Home() {
             </Pressable>
           )}
         </View>
-        {memberTop && <MemberHome part="top" summary={summary} requests={requests} instalments={instalments as never} savingsMinor={savings} today={todayIso()} />}
-        {officerTop && <OfficerToday part="top" />}
-        {deskTop && <DeskHome part="top" />}
+        {greenTop && (
+          <GlassCard>
+            {memberTop && <MemberHome part="top" summary={summary} requests={requests} instalments={instalments as never} savingsMinor={savings} today={todayIso()} />}
+            {officerTop && <OfficerToday part="top" />}
+            {deskTop && <DeskHome part="top" />}
+          </GlassCard>
+        )}
         </View>
         {greenTop && <View style={{ backgroundColor: colors.paper, marginHorizontal: -space.lg, marginTop: -46, marginBottom: -14, height: 32, borderTopLeftRadius: 32, borderTopRightRadius: 32 }} />}
 

@@ -41,11 +41,28 @@ export function Screen({ children, dark }: { children: ReactNode; dark?: boolean
 // Direction C: the dark green that fills the top of a screen (same as the home cards).
 export const TOP_GREEN = '#0A322E';
 
+// The top of every screen is a soft green gradient with a lime glow (web: CSS; phones: the plain green).
+export const TOP_GRADIENT = Platform.OS === 'web'
+  ? ({ backgroundImage: 'radial-gradient(110% 70% at 90% 0%, rgba(200,241,105,0.28) 0%, rgba(200,241,105,0) 55%), radial-gradient(80% 60% at 0% 60%, rgba(46,140,120,0.45) 0%, rgba(46,140,120,0) 60%), linear-gradient(180deg, #0E4A43 0%, #0A322E 100%)' } as object)
+  : {};
+
+/** Frosted glass for a card that floats on the green top: see-through, blurred, thin light edge. */
+export const GLASS = {
+  backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)',
+  shadowColor: '#000', shadowOpacity: 0.22, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 6,
+  ...(Platform.OS === 'web' ? { backdropFilter: 'blur(22px) saturate(140%)', WebkitBackdropFilter: 'blur(22px) saturate(140%)' } : {}),
+} as const;
+
+/** A glass card on the green top. */
+export function GlassCard({ children }: { children: ReactNode }) {
+  return <View style={[GLASS as object, { borderRadius: 28, padding: 20, gap: 16 }]}>{children}</View>;
+}
+
 /** The full-green top of a screen with the light sheet curving over its bottom edge. Put it first inside a screen with padding space.lg. */
 export function GreenTop({ children, offsetTop = space.lg }: { children: ReactNode; offsetTop?: number }) {
   return (
     <>
-      <View style={{ backgroundColor: TOP_GREEN, marginHorizontal: -space.lg, marginTop: -offsetTop, paddingHorizontal: space.lg, paddingTop: offsetTop, paddingBottom: 48, gap: 14 }}>
+      <View style={[{ backgroundColor: TOP_GREEN, marginHorizontal: -space.lg, marginTop: -offsetTop, paddingHorizontal: space.lg, paddingTop: offsetTop, paddingBottom: 48, gap: 14 }, TOP_GRADIENT]}>
         {children}
       </View>
       <View style={{ backgroundColor: colors.paper, marginHorizontal: -space.lg, marginTop: -46, marginBottom: -14, height: 32, borderTopLeftRadius: 32, borderTopRightRadius: 32 }} />
@@ -73,7 +90,7 @@ export function ScrollScreen({ children, title, back = true, onRefresh, top }: {
         </View>
       )}
       <PullScrollView contentContainerStyle={[styles.scroll, top != null && { flexGrow: 1, backgroundColor: colors.paper }]} onRefresh={onRefresh}>
-        {top != null && <GreenTop offsetTop={space.sm}>{top}</GreenTop>}
+        {top != null && <GreenTop offsetTop={space.sm}><GlassCard>{top}</GlassCard></GreenTop>}
         {children}
       </PullScrollView>
       </View>

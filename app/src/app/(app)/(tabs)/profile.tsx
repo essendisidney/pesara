@@ -10,7 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BRASS, BRASS_SOFT } from '@/components/lux';
 import { AdminMark, H } from '@/components/premium';
 import { ToggleRow } from '@/components/toggle';
-import { Avatar, Card, GreenTop, ListItem, Pill, TOP_GREEN } from '@/components/ui';
+import { Avatar, Card, GlassCard, GreenTop, ListItem, Pill, TOP_GREEN } from '@/components/ui';
 import { Segmented } from '@/components/ui';
 import { useAppearance, type AppearancePref } from '@/lib/appearance';
 import { useAuth } from '@/lib/auth';
@@ -96,6 +96,7 @@ export default function Profile() {
         {/* Who you are, on the full-green top */}
         <GreenTop>
           <Text style={{ color: H.cream, fontFamily: fonts.display, fontSize: 26, letterSpacing: -0.6 }}>{t('Profile')}</Text>
+          <GlassCard>
           <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
             <Avatar name={profile?.full_name ?? profile?.phone} size={58} />
             <View style={{ flex: 1, gap: 2 }}>
@@ -132,6 +133,7 @@ export default function Profile() {
               </View>
             )}
           </View>
+          </GlassCard>
         </GreenTop>
 
         {/* Your record, at a glance */}

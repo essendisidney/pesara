@@ -10,7 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BRASS, BRASS_SOFT } from '@/components/lux';
 import { H } from '@/components/premium';
 import { PullScrollView } from '@/components/refresh';
-import { Card, Empty, GreenTop, Heading, ListItem, Pill, TOP_GREEN } from '@/components/ui';
+import { Card, Empty, GlassCard, GreenTop, Heading, ListItem, Pill, TOP_GREEN } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { isOpen, useFinancing } from '@/lib/financing';
 import { useT } from '@/lib/i18n';
@@ -81,6 +81,7 @@ export default function Finance() {
       <PullScrollView contentContainerStyle={{ padding: space.lg, gap: 16, paddingBottom: 130, flexGrow: 1, backgroundColor: colors.paper }} onRefresh={reload}>
         <GreenTop>
           <Text style={styles.topTitle}>{t('Finance')}</Text>
+          <GlassCard>
           <Text style={styles.heroTitle}>{t('What can Pesara buy for you?')}</Text>
           <Text style={styles.heroBody}>{t('Pesara buys it and sells it to you at one fixed price. Pay weekly.')}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -95,6 +96,7 @@ export default function Finance() {
             <Ionicons name="calculator-outline" size={17} color={H.gold} />
             <Text style={{ color: H.gold, fontWeight: '700', fontSize: 14 }}>{t('Work out a price first')}</Text>
           </Pressable>
+          </GlassCard>
         </GreenTop>
 
         {current && (
