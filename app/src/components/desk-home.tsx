@@ -19,7 +19,7 @@ type Desk = { desk: 'ceo' | 'finance' | 'operations' | 'growth' | 'owner'; jobs:
 const ICON: Record<string, React.ComponentProps<typeof Ionicons>['name']> = {
   approve: 'checkmark-done', second: 'shield-checkmark', members: 'person-add', confirm: 'cash', payout: 'storefront',
   sms: 'chatbox-ellipses', staff: 'people', unsigned: 'create', kyc: 'id-card', late: 'alarm', remits: 'wallet',
-  complaints: 'chatbubbles', leads: 'globe', statement: 'document-text', nomember: 'help-circle', close: 'lock-closed',
+  complaints: 'chatbubbles', leads: 'globe', statement: 'document-text', nomember: 'help-circle', close: 'lock-closed', signins: 'warning',
 };
 const TITLE: Record<Desk['desk'], string> = {
   ceo: 'CEO', finance: 'Finance', operations: 'Operations', growth: 'Growth', owner: 'Owner',
@@ -59,7 +59,7 @@ export function DeskHome() {
           </View>
         )}
         {[...due, ...standing].map((j, i, all) => (
-          <TaskRow key={j.key} icon={ICON[j.key] ?? 'ellipse'} tone={j.count > 0 ? (j.key === 'late' || j.key === 'unsigned' ? 'red' : 'gold') : 'grey'}
+          <TaskRow key={j.key} icon={ICON[j.key] ?? 'ellipse'} tone={j.count > 0 ? (j.key === 'late' || j.key === 'unsigned' || j.key === 'signins' ? 'red' : 'gold') : 'grey'}
             title={t(j.label)}
             sub={j.amount_minor ? `KSh ${shillings(j.amount_minor)}` : undefined}
             count={j.count > 0 ? j.count : undefined}

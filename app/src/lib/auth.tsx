@@ -122,6 +122,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!error) return null;
       // A number Pesara has not registered is refused by the database before any SMS goes out.
       if (/database error saving new user|PESARA_INVITE_ONLY/i.test(error.message)) {
+        // Flag the number to staff (Unknown numbers trying to sign in).
+        supabase.rpc('log_refused_signin', { p_phone: phone }).then(() => undefined, () => undefined);
         return 'This number is not registered with Pesara. Joining is by invitation: a Pesara field officer registers you first.';
       }
       return 'We could not send the code. Check the number and try again.';

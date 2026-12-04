@@ -1453,5 +1453,13 @@
   "Since we started": "Tangu tuanze",
   "Repaid": "Zilizorejeshwa",
   "Field officers since we started": "Maafisa wa nyanjani tangu tuanze",
-  "In KCB now": "Kilichopo KCB sasa"
+  "In KCB now": "Kilichopo KCB sasa",
+  "Unknown sign-ins": "Wanaojaribu kuingia bila usajili",
+  "Numbers not registered with Pesara that tried to sign in. Call to find out who it is.": "Nambari zisizosajiliwa na Pesara zilizojaribu kuingia. Piga simu ujue ni nani.",
+  "No unknown sign-ins": "Hakuna wasiojulikana",
+  "Every sign-in came from a registered number.": "Kila aliyeingia alitumia nambari iliyosajiliwa.",
+  "{n} tries · last {time}": "Mara {n} · mwisho {time}",
+  "Not known to Pesara": "Haijulikani na Pesara",
+  "Ignore": "Puuza",
+  "Unknown numbers trying to sign in": "Nambari zisizojulikana zinajaribu kuingia"
 }

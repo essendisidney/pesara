@@ -1477,5 +1477,24 @@ tb.d === tb.c ? pass('books still balance') : fail('trial balance ' + JSON.strin
   grants === 0 ? pass('security: no trigger function is callable by members or visitors') : fail('trigger grants ' + grants);
 }
 
+// ---------- unknown sign-ins
+{
+  await service(`update join_settings set mode='invite' where id=1`);
+  await as(null, `select log_refused_signin('0799111222')`);
+  await as(null, `select log_refused_signin('0799111222')`);
+  await as(null, `select log_refused_signin('0722210711')`);
+  await as(null, `select log_refused_signin('hello')`);
+  const sa = (await service(`select phone, attempts from signin_attempts order by phone`)).rows;
+  sa.length === 1 && sa[0].phone === '254799111222' ? pass('sign-ins: a refused number is recorded; registered and junk numbers are not') : fail('signin attempts ' + JSON.stringify(sa));
+  await denied(alex, `select signin_attempts_list()`, 'sign-ins: members cannot see the list', 'Staff only');
+  await denied(null, `select * from signin_attempts`, 'sign-ins: visitors cannot read the table');
+  const sl = (await one(admin, `select signin_attempts_list() l`)).l;
+  sl.length === 1 && sl[0].phone === '254799111222' ? pass('sign-ins: staff see the number') : fail('signin list ' + JSON.stringify(sl));
+  const dk = (await one(admin, `select desk_today() d`)).d;
+  dk.jobs.find((j) => j.key === 'signins')?.count === 1 ? pass('sign-ins: flagged on the owner Home') : fail('signin job ' + JSON.stringify(dk.jobs));
+  await as(admin, `select ignore_signin_attempt('${sl[0].id}')`);
+  (await one(admin, `select jsonb_array_length(signin_attempts_list()) n`)).n === 0 ? pass('sign-ins: ignored numbers drop off') : fail('signin ignore');
+}
+
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
