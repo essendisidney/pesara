@@ -149,7 +149,7 @@ const s = StyleSheet.create({
   heroSub: { color: 'rgba(255,255,255,0.72)', fontSize: 13 },
   heroStats: { flexDirection: 'row', gap: 8, marginTop: 12 },
   heroStat: { flex: 1, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 16, padding: 10, gap: 2, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
-  heroStatOn: { borderColor: colors.yellow, backgroundColor: 'rgba(255,181,48,0.14)' },
+  heroStatOn: { borderColor: colors.yellow, backgroundColor: 'rgba(200,241,105,0.14)' },
   heroStatNum: { color: '#fff', fontSize: 22, fontFamily: fonts.display },
   heroStatLabel: { color: 'rgba(255,255,255,0.75)', fontSize: 11, fontWeight: '700' },
   heroStatAmt: { color: colors.yellow, fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },

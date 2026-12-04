@@ -52,7 +52,7 @@ export function RewardsCard({ requests }: { requests: StockRequest[] }) {
           </View>
           <View style={{ flexDirection: 'row', gap: 5 }} accessibilityLabel={t('{n} of 8 weeks on time', { n: filled })}>
             {Array.from({ length: 8 }, (_, i) => (
-              <View key={i} style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: i < filled ? '#FFB530' : colors.line }} />
+              <View key={i} style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: i < filled ? colors.yellow : colors.line }} />
             ))}
           </View>
           <Text style={{ color: colors.muted, fontSize: 13 }}>{t('Pay {n} more weeks on time and your next processing fee is half price.', { n: r.to_next })}</Text>

@@ -9,7 +9,7 @@ import { colors, fonts } from '@/theme';
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
 // The hero stays dark emerald in both day and night themes.
-export const H = { bg: '#0A322E', soft: '#9FC4B9', cream: '#F8F6EF', gold: '#FFB530', brass: 'rgba(176,141,87,0.55)', mint: '#9BE7BC' };
+export const H = { bg: '#0A322E', soft: '#9FC4B9', cream: '#F8F6EF', gold: '#C8F169', brass: 'rgba(176,141,87,0.55)', mint: '#9BE7BC' };
 
 export const shillings = (minor: number) => Math.round(minor / 100).toLocaleString('en-KE');
 
@@ -36,7 +36,7 @@ export function Money({ minor, size = 40, color = H.cream, ksh = H.soft, weight 
 }
 
 export function StatusPill({ tone, label }: { tone: 'good' | 'warn' | 'bad'; label: string }) {
-  const c = { good: ['rgba(91,210,143,0.14)', H.mint, '#5BD28F'], warn: ['rgba(255,181,48,0.16)', '#FFD27A', H.gold], bad: ['rgba(242,139,130,0.16)', '#F6B1AA', '#F28B82'] }[tone];
+  const c = { good: ['rgba(91,210,143,0.14)', H.mint, '#5BD28F'], warn: ['rgba(255,181,48,0.16)', '#FFD27A', '#FFB530'], bad: ['rgba(242,139,130,0.16)', '#F6B1AA', '#F28B82'] }[tone];
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: 'flex-start', paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, backgroundColor: c[0] }}>
       <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: c[2] }} />
@@ -49,8 +49,8 @@ export function GoldButton({ label, icon, onPress, small }: { label: string; ico
   return (
     <Pressable accessibilityRole="button" onPress={onPress}
       style={({ pressed }) => [s.gold, small && { height: 46, paddingHorizontal: 18 }, pressed && { transform: [{ scale: 0.98 }], opacity: 0.94 }]}>
-      {icon && <Ionicons name={icon} size={19} color="#0B1714" />}
-      <Text style={{ color: '#0B1714', fontSize: small ? 14.5 : 16, fontWeight: '800' }}>{label}</Text>
+      {icon && <Ionicons name={icon} size={19} color={H.bg} />}
+      <Text style={{ color: H.bg, fontSize: small ? 15 : 17, fontWeight: '800' }}>{label}</Text>
     </Pressable>
   );
 }
@@ -158,14 +158,13 @@ export function IconButton({ icon, label, onPress }: { icon: IconName; label: st
 
 const s = StyleSheet.create({
   hero: {
-    backgroundColor: H.bg, borderRadius: 26, padding: 20, gap: 14, overflow: 'hidden', borderWidth: 1, borderColor: H.brass,
+    backgroundColor: H.bg, borderRadius: 32, padding: 24, gap: 16, overflow: 'hidden',
     shadowColor: '#0A322E', shadowOpacity: 0.28, shadowRadius: 26, shadowOffset: { width: 0, height: 16 }, elevation: 8,
   },
-  ring: { position: 'absolute', right: -70, top: -70, width: 190, height: 190, borderRadius: 95, borderWidth: 1, borderColor: 'rgba(210,178,124,0.38)' },
-  ring2: { position: 'absolute', right: -40, top: -40, width: 130, height: 130, borderRadius: 65, borderWidth: 1, borderColor: 'rgba(210,178,124,0.22)' },
+  ring: { position: 'absolute', right: -70, top: -70, width: 190, height: 190, borderRadius: 95, borderWidth: 1, borderColor: 'rgba(200,241,105,0.16)' },
+  ring2: { position: 'absolute', right: -40, top: -40, width: 130, height: 130, borderRadius: 65, borderWidth: 1, borderColor: 'rgba(200,241,105,0.10)' },
   gold: {
-    height: 54, borderRadius: 16, backgroundColor: H.gold, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 20,
-    borderBottomWidth: 2, borderBottomColor: 'rgba(0,0,0,0.12)',
+    height: 60, borderRadius: 30, backgroundColor: H.gold, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 20,
   },
   trackLine: { position: 'absolute', top: 14, height: 2, backgroundColor: 'rgba(248,246,239,0.16)' },
   dot: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },

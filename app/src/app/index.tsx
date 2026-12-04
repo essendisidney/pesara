@@ -64,7 +64,7 @@ export default function Welcome() {
         <View style={{ gap: 12 }}>
           <Text style={{ color: '#fff', fontWeight: '800', fontSize: 17 }}>{known ? t('Welcome back') : t('Your phone number')}</Text>
           <PhoneField dark digits={digits} onChange={(d) => { setError(null); setDigits(d); }} onSubmit={go} autoFocus={!known && Platform.OS === 'web'} />
-          {error && <Text style={{ color: colors.yellow }}>{error}</Text>}
+          {error && <Text style={{ color: '#FFB4AB' }}>{error}</Text>}
           <Button label={t('Continue')} variant="accent" onPress={go} loading={loading} disabled={!valid} />
           {known ? (
             <Pressable onPress={() => { clearLastPhone(); setKnown(false); setDigits(''); }} hitSlop={8}>

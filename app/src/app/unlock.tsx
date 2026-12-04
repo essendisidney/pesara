@@ -89,7 +89,7 @@ export default function Unlock() {
         )}
       </Animated.View>
       <PinDots value={pin} error={!!error} />
-      <Text style={{ color: colors.yellow, textAlign: 'center', minHeight: 22 }}>{error ?? ''}</Text>
+      <Text style={{ color: '#FFB4AB', textAlign: 'center', minHeight: 22 }}>{error ?? ''}</Text>
       <Animated.View style={[{ flex: 1, justifyContent: 'flex-end', gap: 16, paddingBottom: 12 }, rise(step[2])]}>
         <PinPad value={pin} onChange={(v) => { asked.current = true; setError(null); setPin(v); }} onBiometric={biometricAvailable ? tapFingerprint : undefined} />
         <Pressable onPress={forgot} hitSlop={10}>

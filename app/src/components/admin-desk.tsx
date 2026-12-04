@@ -51,7 +51,7 @@ export function AdminDesk<T extends string>({ tabs, value, onChange, name, role,
               <Text style={{ flex: 1, fontSize: 14.5, fontWeight: '600', color: on ? '#FFFFFF' : '#B9D3CB' }}>{t.label}</Text>
               {!!t.count && (
                 <View style={{ minWidth: 22, height: 22, paddingHorizontal: 7, borderRadius: 11, alignItems: 'center', justifyContent: 'center',
-                  backgroundColor: on ? H.gold : 'rgba(255,181,48,0.18)' }}>
+                  backgroundColor: on ? H.gold : 'rgba(200,241,105,0.18)' }}>
                   <Text style={{ fontSize: 12, fontWeight: '800', color: on ? '#0B1714' : H.gold }}>{t.count}</Text>
                 </View>
               )}

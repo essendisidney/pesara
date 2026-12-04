@@ -60,7 +60,7 @@ export function MemberHome({ summary, requests, instalments, savingsMinor, today
                 {late ? t('Was due {date}', { date: day(next.dueDate, { weekday: 'long', day: 'numeric', month: 'long' }) })
                   : t('Next payment · {date}', { date: day(next.dueDate, { weekday: 'long', day: 'numeric', month: 'long' }) })}
               </Text>
-              <Money minor={next.amountMinor} size={44} />
+              <Money minor={next.amountMinor} size={58} />
             </View>
             {steps.length > 1 && <PayTrack steps={steps} />}
             <GoldButton label={t('Pay KSh {amount}', { amount: shillings(next.amountMinor) })} onPress={pay} />

@@ -111,7 +111,7 @@ function Launch({ stuck = false }: { stuck?: boolean }) {
         <View style={{ marginTop: 28, alignItems: 'center', gap: 12, paddingHorizontal: 32 }}>
           <Text style={{ color: '#E6EFEB', fontSize: 14, textAlign: 'center' }}>Pesara is taking longer than usual to open. Check your connection, then try again.</Text>
           <Pressable accessibilityRole="button" onPress={() => (Platform.OS === 'web' ? window.location.reload() : undefined)}
-            style={{ backgroundColor: '#FFB530', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 28 }}>
+            style={{ backgroundColor: '#C8F169', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 28 }}>
             <Text style={{ color: '#0C3D38', fontWeight: '700', fontSize: 15 }}>Try again</Text>
           </Pressable>
           {Platform.OS === 'web' && (
@@ -152,7 +152,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
       <Mark size={64} />
       <Text style={{ color: '#E6EFEB', fontSize: 17, fontWeight: '600', textAlign: 'center' }}>Something went wrong on this screen</Text>
       <Text style={{ color: '#E6EFEB', fontSize: 14, textAlign: 'center', opacity: 0.8 }}>Your money and records are safe. Pesara has been told about this.</Text>
-      <Pressable accessibilityRole="button" onPress={() => retry()} style={{ backgroundColor: '#FFB530', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 28, marginTop: 8 }}>
+      <Pressable accessibilityRole="button" onPress={() => retry()} style={{ backgroundColor: '#C8F169', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 28, marginTop: 8 }}>
         <Text style={{ color: '#0C3D38', fontWeight: '700', fontSize: 15 }}>Try again</Text>
       </Pressable>
       {Platform.OS === 'web' && (

@@ -55,7 +55,7 @@ export function BalanceCard({ summary, memberNo, onPay }: { summary: Summary; me
 const styles = StyleSheet.create({
   card: { borderRadius: radius.xl, padding: 22, gap: 14, overflow: 'hidden' },
   ring: { position: 'absolute', right: -70, top: -70, width: 190, height: 190, borderRadius: 95, borderWidth: 1, borderColor: 'rgba(210,178,124,0.38)' },
-  ringSmall: { position: 'absolute', right: 38, top: 92, width: 34, height: 34, borderRadius: 17, borderWidth: 6, borderColor: 'rgba(255,181,48,0.22)' },
+  ringSmall: { position: 'absolute', right: 38, top: 92, width: 34, height: 34, borderRadius: 17, borderWidth: 6, borderColor: 'rgba(200,241,105,0.22)' },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   label: { color: 'rgba(255,255,255,0.72)', fontSize: 13, fontWeight: '600', letterSpacing: 0.2 },
   amount: { color: '#fff', fontSize: 46, lineHeight: 52, fontFamily: fonts.figure, letterSpacing: -0.8, fontVariant: ['lining-nums', 'tabular-nums'] },
