@@ -30,7 +30,11 @@ function step(x: Item) {
   return { label: 'Done', tone: 'good' as const };
 }
 
-export function NewClients({ finance }: { finance: boolean }) {
+// stage 'in' keeps the cards that still need approval or the deposit; 'out' keeps the ones to pay out or get signed.
+const inStage = (x: Item) => x.status === 'requested' || (x.status === 'accepted' && x.upfront?.status === 'due');
+const outStage = (x: Item) => !inStage(x) && (x.status === 'accepted' || x.contract?.status === 'pending');
+
+export function NewClients({ finance, stage, title }: { finance: boolean; stage?: 'in' | 'out'; title?: string }) {
   const [items, setItems] = useState<Item[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => {
@@ -41,11 +45,12 @@ export function NewClients({ finance }: { finance: boolean }) {
   useFocusEffect(load);
 
   if (err) return <ErrorText>{err}</ErrorText>;
-  if (!items || items.length === 0) return null;
+  const shown = (items ?? []).filter((x) => (stage === 'in' ? inStage(x) : stage === 'out' ? outStage(x) : true));
+  if (shown.length === 0) return null;
   return (
     <>
-      <Heading>{`New clients (${items.length})`}</Heading>
-      {items.map((x) => <ClientCard key={x.id} x={x} finance={finance} onChange={load} />)}
+      <Heading>{`${title ?? 'New clients'} (${shown.length})`}</Heading>
+      {shown.map((x) => <ClientCard key={x.id} x={x} finance={finance} onChange={load} />)}
     </>
   );
 }

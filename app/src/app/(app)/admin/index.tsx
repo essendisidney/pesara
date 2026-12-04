@@ -9,6 +9,7 @@ import { AdminDesk } from '@/components/admin-desk';
 import { ComplaintsPanel } from '@/components/complaints';
 import { InvestorsAdmin } from '@/components/investors-admin';
 import { NewClients } from '@/components/new-clients';
+import { OpsCollections } from '@/components/ops-collections';
 import { FinanceHome, FinanceInsights } from '@/components/finance-home';
 import { PerformancePanel } from '@/components/performance-panel';
 import { AppProblems } from '@/components/app-problems';
@@ -25,8 +26,20 @@ import { SecurityPanel } from '@/components/security-panel';
 import { StaffPanel } from '@/components/staff-panel';
 
 type Member = { id: string; phone: string; full_name: string | null; submitted_at: string | null };
-type Tab = 'overview' | 'performance' | 'members' | 'stock' | 'payments' | 'officers' | 'complaints' | 'enquiries' | 'security' | 'staff' | 'investors' | 'more';
-type More = 'officers' | 'complaints' | 'enquiries' | 'security' | 'team';
+// Finance: Money in, Money out, Books, More. Operations: Collections, Officers, Complaints, Results.
+type Tab = 'in' | 'out' | 'books' | 'more' | 'collections' | 'officers' | 'complaints' | 'results' | 'members';
+type More = 'today' | 'performance' | 'investors' | 'staff' | 'members' | 'officers' | 'team' | 'complaints' | 'enquiries' | 'security' | 'settings';
+// Old links (/admin?tab=payments and so on) still land in the right place.
+function place(t: string | undefined, finance: boolean): { tab: Tab; more?: More } {
+  if (finance) {
+    if (!t || t === 'overview' || t === 'payments' || t === 'in') return { tab: 'in' };
+    if (t === 'stock' || t === 'out') return { tab: 'out' };
+    const m: Record<string, More> = { members: 'members', staff: 'staff', complaints: 'complaints', investors: 'investors', performance: 'performance', officers: 'officers', enquiries: 'enquiries', security: 'security', team: 'team' };
+    return { tab: 'more', more: m[t] ?? 'today' };
+  }
+  const o: Record<string, Tab> = { members: 'members', officers: 'officers', complaints: 'complaints', enquiries: 'complaints', performance: 'results', results: 'results' };
+  return { tab: (t && o[t]) || 'collections' };
+}
 type Claim = {
   id: string; first_approved_by: string | null; member_id: string; fee_id: string | null; request_id: string | null; amount_minor: number; mpesa_ref: string; submitted_at: string;
   profiles: { full_name: string | null; phone: string } | null;
@@ -71,14 +84,13 @@ function AdminScreen() {
   // Segregation of duties: only finance admins confirm money; operations oversees people.
   const finance = profile?.role === 'admin';
   const { tab: startTab } = useLocalSearchParams<{ tab?: string }>();
-  const [tab, setTab] = useState<Tab>((startTab as Tab) || 'overview');
+  const first = place(startTab, finance);
+  const [tab, setTab] = useState<Tab>(first.tab);
+  const [more, setMore] = useState<More>(first.more ?? 'today');
   // Opening a job from Home lands on the right tab, even if this screen was already open.
-  useEffect(() => { if (startTab) setTab(startTab as Tab); }, [startTab]);
+  useEffect(() => { if (startTab) { const p = place(startTab, finance); setTab(p.tab); if (p.more) setMore(p.more); } }, [startTab, finance]);
   const { width } = useWindowDimensions();
   const wide = width >= 1024;
-  const [more, setMore] = useState<More>('officers');
-  // Finance keeps the people and website tools under More; operations sees them as tabs.
-  const on = (t: Exclude<Tab, 'more'>) => tab === t || (finance && tab === 'more' && more === t);
   const [members, setMembers] = useState<Member[]>([]);
   const [orders, setOrders] = useState<(StockRequest & { express?: boolean; profiles: { full_name: string | null } | null; member_fees?: { kind: string; status: string }[] })[]>([]);
   const [claims, setClaims] = useState<Claim[]>([]);
@@ -239,65 +251,54 @@ function AdminScreen() {
   ]), [loadClaims, loadRemits, loadWithdrawals]);
   useFocusEffect(useCallback(() => { loadAll(); }, [loadAll]));
 
+  // New-client orders already show in their own cards above, so Other open orders leaves them out (same rule as new_client_queue).
+  const inQueue = (o: (typeof orders)[number]) => !!o.express && (o.status === 'requested' || o.status === 'accepted')
+    && ((o as { eligibility?: { source?: string } }).eligibility?.source === 'new_client' || Date.parse(o.created_at) > Date.now() - 14 * 86400000);
+  const v: string = finance && tab === 'more' ? more : tab;
   const adminTabs: { value: Tab; label: string; count?: number }[] = finance ? [
-          { value: 'overview', label: 'Today' },
-          { value: 'payments', label: 'Payments', count: claims.length + remits.length + withdrawals.length },
-          { value: 'stock', label: 'Stock orders', count: orders.length },
-          { value: 'members', label: 'Members', count: members.length },
-          { value: 'performance', label: 'Performance' },
-          { value: 'investors', label: 'Investors' },
-          { value: 'staff', label: 'Staff and pay' },
-          { value: 'more', label: 'More' },
-        ] : [
-          { value: 'overview', label: 'Overview' },
-          { value: 'performance', label: 'Performance' },
-          { value: 'members', label: 'Members', count: members.length },
-          { value: 'payments', label: finance ? 'Payments' : 'Collections', count: finance ? claims.length + remits.length + withdrawals.length : remits.length },
-          ...(finance ? [{ value: 'stock' as Tab, label: 'Stock orders', count: orders.length }] : []),
-          { value: 'officers', label: 'Field officers' },
-          { value: 'complaints', label: 'Complaints' },
-          { value: 'enquiries', label: 'Enquiries' },
-          ...(finance ? [{ value: 'investors' as Tab, label: 'Investors' }, { value: 'staff' as Tab, label: 'Staff and pay' }, { value: 'security' as Tab, label: 'Security' }] : []),
-        ];
+    { value: 'in', label: 'Money in', count: claims.length + remits.length + orders.filter((o) => o.status === 'requested').length },
+    { value: 'out', label: 'Money out', count: orders.filter((o) => o.status === 'accepted').length + withdrawals.length },
+    { value: 'books', label: 'Books' },
+    { value: 'more', label: 'More' },
+  ] : [
+    { value: 'collections', label: 'Collections', count: late },
+    { value: 'officers', label: 'Officers' },
+    { value: 'complaints', label: 'Complaints' },
+    { value: 'results', label: 'Results' },
+  ];
+  // Books is its own screen; the tab just opens it.
+  const go = (t: string) => { const p = place(t, finance); setTab(p.tab); if (p.more) setMore(p.more); };
+  const pick = (t: Tab) => (t === 'books' ? router.push('/admin/books') : setTab(t));
   const body = (
     <>
-      {!(finance && tab === 'overview') && <AdminHero
-        name={profile?.full_name ?? 'Pesara'}
-        role={owner ? 'Owner' : finance ? 'Finance' : 'Operations'}
-        counts={[
-          { key: 'payments', label: finance ? 'To check' : 'Collections', value: finance ? claims.length + remits.length + withdrawals.length : remits.length, icon: 'cash' },
-          { key: 'members', label: 'To approve', value: members.length, icon: 'person-add' },
-          ...(finance ? [{ key: 'stock', label: 'Orders', value: orders.length, icon: 'cube' as const }] : []),
-          { key: 'repayments', label: 'Late', value: late, icon: 'calendar' },
-        ]}
-        onOpen={(k) => (k === 'repayments' ? router.push('/officer/repayments') : setTab(k as Tab))}
-      />}
       {!wide && <AdminTabs<Tab>
         value={tab}
-        onChange={setTab}
+        onChange={pick}
         tabs={adminTabs}
       />}
-      {tab === 'overview' && <QuickAction label="New client and order" icon="person-add-outline" onPress={() => router.push('/officer/new-client')} />}
-      {tab === 'overview' && finance && <QuickAction label="The books: KCB statement, corrections, month end" icon="book-outline" onPress={() => router.push('/admin/books')} />}
-      {tab === 'overview' && finance && (
-        <FinanceHome onOpen={(t) => setTab(t)}
+      {(v === 'in' || v === 'collections') && <QuickAction label="New client and order" icon="person-add-outline" onPress={() => router.push('/officer/new-client')} />}
+      {v === 'today' && <QuickAction label="The books: KCB statement, corrections, month end" icon="book-outline" onPress={() => router.push('/admin/books')} />}
+      {v === 'today' && (
+        <FinanceHome onOpen={go}
           counts={{ orders: orders.filter((o) => o.status === 'requested' && !(o as { eligibility?: { source?: string } }).eligibility?.source).length,
             members: members.length, claims: claims.length, remits: remits.length, withdrawals: withdrawals.length }} />
       )}
-      {tab === 'overview' && !finance && <ScorecardPanel />}
-      {tab === 'overview' && <AppProblems />}
-      {((tab === 'overview' && !finance) || tab === 'performance') && <DownloadReport />}
-      {tab === 'overview' && !finance && <NewClients finance={false} />}
-      {((tab === 'overview' && !finance) || (finance && tab === 'more' && more === 'team')) && <TeamPanel />}
-      {((tab === 'overview' && !finance) || (finance && tab === 'more' && more === 'team')) && <OverviewPanel finance={finance} />}
+      {v === 'results' && <ScorecardPanel />}
+      {(v === 'results' || v === 'today') && <AppProblems />}
+      {(v === 'results' || v === 'performance') && <DownloadReport />}
+      {!finance && v === 'officers' && <NewClients finance={false} />}
+      {(v === 'results' || v === 'team') && <TeamPanel />}
+      {(v === 'results' || v === 'team') && <OverviewPanel finance={finance} />}
       {finance && tab === 'more' && (
         <Segmented<More> label="" value={more} onChange={setMore}
-          options={[{ value: 'officers', label: 'Officers' }, { value: 'team', label: 'Team' }, { value: 'complaints', label: 'Complaints' }, { value: 'enquiries', label: 'Enquiries' }, { value: 'security', label: 'Security' }]} />
+          options={[{ value: 'today', label: 'Today' }, { value: 'performance', label: 'Performance' }, { value: 'investors', label: 'Investors' }, { value: 'staff', label: 'Staff and pay' },
+            { value: 'members', label: `Members${members.length ? ` (${members.length})` : ''}` }, { value: 'officers', label: 'Officers' }, { value: 'team', label: 'Team' },
+            { value: 'complaints', label: 'Complaints' }, { value: 'enquiries', label: 'Enquiries' }, { value: 'security', label: 'Security' }, { value: 'settings', label: 'Where members pay' }]} />
       )}
-      {tab === 'performance' && finance && <FinanceInsights onOpen={(t) => setTab(t)} />}
-      {tab === 'performance' && <PerformancePanel />}
-      {on('complaints') && <ComplaintsPanel mode="staff" resolve />}
-      {on('officers') && (
+      {v === 'performance' && finance && <FinanceInsights onOpen={go} />}
+      {(v === 'performance' || v === 'results') && <PerformancePanel />}
+      {v === 'complaints' && <ComplaintsPanel mode="staff" resolve />}
+      {v === 'officers' && (
       <Card>
         <Field label="Add a field officer by phone" value={officer} onChangeText={setOfficer} keyboardType="phone-pad" placeholder="0712 345 678" />
         {officerError && <ErrorText>{officerError}</ErrorText>}
@@ -305,13 +306,13 @@ function AdminScreen() {
         <Button label="Add field officer" variant="ghost" icon="person-add-outline" onPress={addOfficer} />
       </Card>
       )}
-      {on('officers') && <><FacilitationPanel finance={finance} /><Heading>All-time activity</Heading><OfficersPanel /></>}
-      {on('enquiries') && <EnquiriesPanel />}
-      {on('security') && <SecurityPanel />}
-      {tab === 'staff' && <StaffPanel />}
-      {tab === 'investors' && finance && <InvestorsAdmin />}
+      {v === 'officers' && <><FacilitationPanel finance={finance} /><Heading>All-time activity</Heading><OfficersPanel /></>}
+      {(v === 'enquiries' || (!finance && v === 'complaints')) && <EnquiriesPanel />}
+      {v === 'security' && <SecurityPanel />}
+      {v === 'staff' && <StaffPanel />}
+      {v === 'investors' && finance && <InvestorsAdmin />}
 
-      {tab === 'members' && (
+      {v === 'members' && (
       <Card>
         <Field label="Find a member by phone" value={find} onChangeText={setFind} keyboardType="phone-pad" placeholder="0712 345 678" />
         {findError && <ErrorText>{findError}</ErrorText>}
@@ -319,7 +320,7 @@ function AdminScreen() {
       </Card>
 
       )}
-      {tab === 'members' && (
+      {v === 'members' && (
         <>
           {members.length === 0 && <Body muted>Nobody is waiting for review.</Body>}
           {members.map((m) => (
@@ -333,9 +334,10 @@ function AdminScreen() {
         </>
       )}
 
-      {tab === 'payments' && (
+      {((finance && v === 'in') || (!finance && v === 'collections')) && (
         <>
-          {!finance && <Body muted>Waiting for finance to confirm.</Body>}
+          {!finance && <OpsCollections />}
+          {!finance && remits.length > 0 && <Heading>{`Officer collections waiting for finance (${remits.length})`}</Heading>}
           {finance && <Card>
             <Heading>Paste bank SMS</Heading>
             <Body muted>{`Paste KCB or M-Pesa messages, as many as you like. Collections and payments whose codes and amounts all match are confirmed automatically. From ${formatKsh(dualMin)}, a second admin must also approve.`}</Body>
@@ -345,7 +347,9 @@ function AdminScreen() {
             {smsMsg && <Body>{smsMsg}</Body>}
             <Button label={parsed.length ? `Save ${parsed.length} and match` : 'Save and match'} onPress={saveReceipts} loading={smsBusy} disabled={parsed.length === 0} />
           </Card>}
-          {finance && <Body muted>Or confirm each one after finding it on the KCB statement.</Body>}
+          {finance && <NewClients finance stage="in" title="New clients to approve" />}
+          {finance && (claims.length > 0 || remits.length > 0) && <Heading>{`Not matched yet (${claims.length + remits.length})`}</Heading>}
+          {finance && (claims.length > 0 || remits.length > 0) && <Body muted>Confirm each one after finding it on the KCB statement.</Body>}
           {finance && pickable.length > 1 && (
             <Card>
               <Heading>Confirm several at once</Heading>
@@ -359,7 +363,7 @@ function AdminScreen() {
             </Card>
           )}
           {batchMsg && <Body>{batchMsg}</Body>}
-          {claims.length === 0 && remits.length === 0 && <Body muted>No payments waiting.</Body>}
+          {finance && claims.length === 0 && remits.length === 0 && <Body muted>Nothing waiting to match.</Body>}
           {remits.map((r) => (
             <Card key={r.id}>
               {canRemit(r) && pickable.length > 1 && <Tick k={'r:' + r.id} />}
@@ -402,6 +406,26 @@ function AdminScreen() {
               <Button label="Reject" variant="ghost" onPress={() => reviewClaim(c, false)} loading={claimBusy === c.id + 'false'} />
             </Card>
           ))}
+          {claimError && <ErrorText>{claimError}</ErrorText>}
+        </>
+      )}
+      {finance && v === 'settings' && (
+        <>
+          <Heading>Where members pay</Heading>
+          {finance && <Card>
+            <Field label="Paybill (KCB merchant is 522533)" value={paybill} onChangeText={setPaybill} keyboardType="number-pad" />
+            <Field label="Account number (Pesara's KCB account)" value={accountNo} onChangeText={setAccountNo} keyboardType="number-pad" />
+            {payMsg && <Body>{payMsg}</Body>}
+            <Button label="Save payment details" variant="ghost" onPress={savePaymentDetails} />
+          </Card>}
+        </>
+      )}
+
+      {v === 'out' && finance && (
+        <>
+          <NewClients finance stage="out" title="New clients to pay out" />
+          <Heading>{withdrawals.length ? `Savings refunds (${withdrawals.length})` : 'Savings refunds'}</Heading>
+          {withdrawals.length === 0 && <Body muted>Nothing waiting.</Body>}
           {finance && withdrawals.map((w) => (
             <Card key={w.id}>
               <Text style={{ fontWeight: '800', color: colors.ink }}>{w.profiles?.full_name ?? (w.profiles ? formatKenyanPhone(w.profiles.phone) : 'Member')}</Text>
@@ -414,21 +438,10 @@ function AdminScreen() {
             </Card>
           ))}
           {claimError && <ErrorText>{claimError}</ErrorText>}
-          {finance && <Heading>Where members pay</Heading>}
-          {finance && <Card>
-            <Field label="Paybill (KCB merchant is 522533)" value={paybill} onChangeText={setPaybill} keyboardType="number-pad" />
-            <Field label="Account number (Pesara's KCB account)" value={accountNo} onChangeText={setAccountNo} keyboardType="number-pad" />
-            {payMsg && <Body>{payMsg}</Body>}
-            <Button label="Save payment details" variant="ghost" onPress={savePaymentDetails} />
-          </Card>}
-        </>
-      )}
-
-      {tab === 'stock' && finance && (
-        <>
-          {orders.length === 0 && <Body muted>No open stock orders.</Body>}
+          <Heading>Other open orders</Heading>
+          {orders.filter((o) => !inQueue(o)).length === 0 && <Body muted>No other open orders.</Body>}
           {STOCK_QUEUE.map((s) => {
-            const list = orders.filter((o) => o.status === s).sort((a, b) => Number(!!b.express) - Number(!!a.express));
+            const list = orders.filter((o) => o.status === s && !inQueue(o)).sort((a, b) => Number(!!b.express) - Number(!!a.express));
             if (!list.length) return null;
             return (
               <View key={s} style={{ gap: 12 }}>
@@ -459,6 +472,6 @@ function AdminScreen() {
     </>
   );
   return wide
-    ? <AdminDesk tabs={adminTabs} value={tab} onChange={setTab} name={profile?.full_name ?? 'Pesara'} role={owner ? 'Owner' : finance ? 'Finance' : 'Operations'} onRefresh={loadAll}>{body}</AdminDesk>
-    : <ScrollScreen title={finance ? 'Admin' : 'Operations'} onRefresh={loadAll}>{body}</ScrollScreen>;
+    ? <AdminDesk tabs={adminTabs} value={tab} onChange={pick} name={profile?.full_name ?? 'Pesara'} role={owner ? 'Owner' : finance ? 'Finance' : 'Operations'} onRefresh={loadAll}>{body}</AdminDesk>
+    : <ScrollScreen title={finance ? 'Finance' : 'Operations'} onRefresh={loadAll}>{body}</ScrollScreen>;
 }
