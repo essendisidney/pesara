@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
+import { TopStats, TopTitle } from '@/components/top';
 
 import { Body, Button, Card, ErrorText, Field, ScrollScreen, Segmented } from '@/components/ui';
 import type { Lang } from '@/lib/lang-state';
@@ -47,8 +48,10 @@ export default function QuickRegister() {
   }
 
   return (
-    <ScrollScreen title={t('Register a member')}>
-      <Body muted>{t('One minute. They add their ID later in the app.')}</Body>
+    <ScrollScreen title={t('Register a member')} top={<View style={{ gap: 14 }}>
+      <TopTitle icon="flash-outline" title={t('Quick register')} sub={t('One minute. They add their ID later in the app.')} />
+      {saved.length > 0 && <TopStats items={[{ label: t('Saved just now'), value: String(saved.length), lime: true }]} />}
+    </View>}>
       <Card>
         <Field label={t('Full name')} value={name} onChangeText={setName} autoCapitalize="words" placeholder={t('e.g. Fatima Wanyama')} />
         <Field label={t('Phone number')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="0712 345 678" />

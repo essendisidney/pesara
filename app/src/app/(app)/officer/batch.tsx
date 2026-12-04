@@ -11,6 +11,7 @@ import type { Lang } from '@/lib/lang-state';
 import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
+import { TopStats, TopTitle } from '@/components/top';
 
 type MemberType = 'duka' | 'rider' | 'trader' | 'chama';
 const TYPES: { value: MemberType; label: string }[] = [
@@ -74,9 +75,10 @@ export default function BatchRegister() {
   if (results) {
     const okN = results.filter((r) => r.ok).length;
     return (
-      <ScrollScreen title={t('Register a group')}>
+      <ScrollScreen title={t('Register a group')} top={<View style={{ gap: 14 }}>
+        <TopTitle icon="people-outline" title={t('{n} of {m} registered', { n: okN, m: results.length })} sub={t('Tell them: open app.pesara.ke and finish their details.')} />
+      </View>}>
         <Card>
-          <Heading>{t('{n} of {m} registered', { n: okN, m: results.length })}</Heading>
           {results.map((r) => (
             <View key={r.phone} style={{ flexDirection: 'row', gap: 10, paddingVertical: 6, alignItems: 'flex-start' }}>
               <Ionicons name={r.ok ? 'checkmark-circle' : 'alert-circle'} size={20} color={r.ok ? colors.good : colors.danger} />
@@ -86,7 +88,6 @@ export default function BatchRegister() {
               </View>
             </View>
           ))}
-          <Body muted>{t('Tell them: open app.pesara.ke and finish their details.')}</Body>
         </Card>
         <Button label={t('Record what they paid')} variant="accent" icon="cash-outline" onPress={() => router.push('/officer/collect')} />
         <Button label={t('Register another group')} variant="ghost" onPress={() => setResults(null)} />
@@ -95,8 +96,10 @@ export default function BatchRegister() {
   }
 
   return (
-    <ScrollScreen title={t('Register a group')}>
-      <Body muted>{t('Paste a list: one name and phone per line.')}</Body>
+    <ScrollScreen title={t('Register a group')} top={<View style={{ gap: 14 }}>
+      <TopTitle icon="people-outline" title={t('A whole chama at once')} sub={t('Paste a list: one name and phone per line.')} />
+      {rows.length > 0 && <TopStats items={[{ label: t('Ready'), value: String(good.length), lime: true }, { label: t('Skipped'), value: String(bad.length) }]} />}
+    </View>}>
       <Card>
         <Field label={t('The list')} value={text} onChangeText={setText} multiline numberOfLines={8}
           placeholder={'1. Amina Juma 0722 111 222\n2. Peter Otieno 0733 222 333'} />

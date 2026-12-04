@@ -5,6 +5,8 @@ import { ContractGuide, ContractPaper, ContractSummary, ContractSign, type Contr
 import { Body, Loading, ScrollScreen } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 import { useT } from '@/lib/i18n';
+import { TopChips, TopTitle } from '@/components/top';
+import { View } from 'react-native';
 
 // The member reads and signs her stock agreement. Officers can open it on the member's phone.
 export default function ContractScreen() {
@@ -26,7 +28,12 @@ export default function ContractScreen() {
   if (error) return <ScrollScreen title={t('Agreement')}><Body muted>{error}</Body></ScrollScreen>;
   if (!c) return <ScrollScreen title={t('Agreement')}><Loading /></ScrollScreen>;
   return (
-    <ScrollScreen title={c.kind === 'guarantee' ? t('Guarantee') : t('Stock agreement')}>
+    <ScrollScreen title={c.kind === 'guarantee' ? t('Guarantee') : t('Stock agreement')} top={<View style={{ gap: 14 }}>
+      <TopTitle icon="document-text-outline" title={c.name ?? t('Agreement')} sub={t('Read it, then sign with the code we SMS you.')} />
+      <TopChips items={[c.status === 'signed'
+        ? { icon: 'checkmark-circle', label: t('Signed'), done: true }
+        : { icon: 'create-outline', label: t('Not signed yet') }]} />
+    </View>}>
       <ContractSummary body={c.body} />
       <ContractGuide kind={c.kind} />
       <ContractPaper body={c.body} collapsible />

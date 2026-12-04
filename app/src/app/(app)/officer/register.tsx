@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
+import { TopChips, TopTitle } from '@/components/top';
 
 import { FeeCard } from '@/components/fee-card';
 import { OnboardingForm } from '@/components/onboarding-form';
@@ -76,13 +77,19 @@ export default function RegisterMember() {
   }
 
   return (
-    <ScrollScreen title={t('Register a member')}>
-      <ProgressBar value={(STEPS.indexOf(step) + 1) / STEPS.length} />
+    <ScrollScreen title={t('Register a member')} top={<View style={{ gap: 14 }}>
+      <TopTitle icon="person-add-outline" title={step === 'done' ? t('Registration sent for review') : t('Full registration')}
+        sub={step === 'done' ? t('We will SMS {phone} once approved.', { phone: formatKenyanPhone(phone) }) : t('Use the member’s own phone. They get an SMS code.')} />
+      <TopChips items={[
+        { icon: 'call-outline', label: t('Phone'), done: STEPS.indexOf(step) > 1 },
+        { icon: 'card-outline', label: t('ID and selfie'), done: STEPS.indexOf(step) > 2 },
+        { icon: 'cash-outline', label: t('KSh 600 fee'), done: step === 'done' },
+      ]} />
+    </View>}>
 
       {step === 'phone' && (
         <>
           <Heading>{t('Member’s phone number')}</Heading>
-          <Body muted>{t('Use the member’s own phone. They get an SMS code.')}</Body>
           <Field label={t('Phone number')} value={phoneInput} onChangeText={setPhoneInput} keyboardType="phone-pad" placeholder="0712 345 678" />
           {error && <ErrorText>{error}</ErrorText>}
           <Button label={t('Send code to the member')} onPress={sendCode} loading={busy} icon="chatbox-ellipses-outline" />
@@ -116,9 +123,7 @@ export default function RegisterMember() {
       )}
 
       {step === 'done' && (
-        <Card style={{ backgroundColor: colors.greenSoft }}>
-          <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>{t('Registration sent for review')}</Text>
-          <Body>{t('We will SMS {phone} once approved.', { phone: formatKenyanPhone(phone) })}</Body>
+        <Card>
           <Button label={t('Register another member')} onPress={() => router.replace('/officer/register')} />
           <Button label={t('Back to my list')} variant="ghost" onPress={() => router.replace('/officer')} />
         </Card>

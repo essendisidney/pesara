@@ -8,6 +8,7 @@ import { formatKsh, shillingsToMinor } from '@/lib/money';
 import { formatKenyanPhone, normalizeKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
+import { TopChips, TopFigure, TopTitle } from '@/components/top';
 
 type Product = 'asset' | 'boda' | 'school_fees';
 type Found = { member_id: string; full_name: string | null; phone: string; status: string; is_self: boolean;
@@ -73,8 +74,13 @@ export default function ProductRequest() {
   }
 
   return (
-    <ScrollScreen title={t('Asset, boda or school fees')}>
-      <Body muted>{t('Finance checks the client and sends the offer.')}</Body>
+    <ScrollScreen title={t('Asset, boda or school fees')} top={<View style={{ gap: 14 }}>
+      <TopTitle icon={found ? 'person-outline' : 'cube-outline'} title={found ? found.full_name ?? formatKenyanPhone(found.phone) : t('Bigger orders')}
+        sub={t('Finance checks the client and sends the offer.')} />
+      {found && total > 0 ? <TopFigure label={t('Total')} value={formatKsh(total)} /> : (
+        <TopChips items={[{ icon: 'tv-outline', label: t('Asset') }, { icon: 'bicycle-outline', label: t('Boda') }, { icon: 'school-outline', label: t('School fees') }]} />
+      )}
+    </View>}>
       <Card>
         <Field label={t('Member’s phone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="0712 345 678" />
         <Button label={t('Find member')} onPress={find} loading={busy && !found} />
@@ -82,7 +88,6 @@ export default function ProductRequest() {
 
       {found && (
         <Card>
-          <Row label={t('Member')} value={found.full_name ?? formatKenyanPhone(found.phone)} strong />
           <Segmented<Product> label={t('What do they need?')} value={product} onChange={setProduct}
             options={[{ value: 'asset', label: t('Asset') }, { value: 'boda', label: t('Boda') }, { value: 'school_fees', label: t('School fees') }]} />
           <Heading>{school ? t('Fees to pay') : t('What to buy')}</Heading>

@@ -10,6 +10,7 @@ import { formatDate, formatKsh } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
+import { TopStats, TopTitle } from '@/components/top';
 
 type Item = {
   request_id: string; ref: string; status: string; member_name: string | null; member_phone: string; cost_minor: number;
@@ -27,8 +28,13 @@ export default function Paperwork() {
 
   if (!items) return <ScrollScreen title={t('Paperwork')}><Loading /></ScrollScreen>;
   return (
-    <ScrollScreen title={t('Paperwork')} onRefresh={load}>
-      <Body muted>{t('Each order needs a signed agreement and a receipt photo.')}</Body>
+    <ScrollScreen title={t('Paperwork')} onRefresh={load} top={<View style={{ gap: 14 }}>
+      <TopTitle icon="document-text-outline" title={items.length ? t('{n} orders to fix', { n: items.length }) : t('All paperwork done')} sub={t('Each order needs a signed agreement and a receipt photo.')} />
+      <TopStats items={[
+        { label: t('Not signed'), value: String(items.filter((x) => !x.signed).length), lime: true },
+        { label: t('Receipt missing'), value: String(items.filter((x) => x.paid_at && !x.receipt).length) },
+      ]} />
+    </View>}>
       {items.length === 0 && <Empty icon="checkmark-done-outline" title={t('All paperwork done')} body={t('Every open order has a signed agreement and a receipt.')} />}
       {items.map((x) => (
         <Card key={x.request_id}>

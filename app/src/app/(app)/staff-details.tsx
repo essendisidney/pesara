@@ -7,6 +7,8 @@ import { Body, Button, Card, Empty, ErrorText, Field, Loading, ScrollScreen, Seg
 import { useAuth } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
 import { useT } from '@/lib/i18n';
+import { TopChips, TopTitle } from '@/components/top';
+import { View } from 'react-native';
 import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
 
@@ -53,8 +55,13 @@ export default function StaffDetails() {
 
   const bank = f.pay_method === 'bank';
   return (
-    <ScrollScreen title={t('My staff details')}>
-      <Body muted>{t('Needed once for payroll. Only you and finance see them.')}</Body>
+    <ScrollScreen title={t('My staff details')} top={<View style={{ gap: 14 }}>
+      <TopTitle icon="lock-closed-outline" title={t('For payroll')} sub={t('Needed once for payroll. Only you and finance see them.')} />
+      <TopChips items={[
+        { label: 'KRA', done: !!f.kra_pin }, { label: 'NSSF', done: !!f.nssf_no }, { label: 'SHA', done: !!f.sha_no },
+        { label: t('Pay'), done: !!f.pay_account }, { label: t('Next of kin'), done: !!f.next_of_kin_name },
+      ]} />
+    </View>}>
       <Card>
         <Field label={t('ID number')} value={f.national_id} onChangeText={set('national_id')} keyboardType="number-pad" />
         <Field label={t('Date of birth')} hint="YYYY-MM-DD" value={f.date_of_birth} onChangeText={set('date_of_birth')} placeholder="1995-06-30" />

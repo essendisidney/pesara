@@ -7,6 +7,7 @@ import { Body, Button, Card, Empty, ErrorText, ScrollScreen } from '@/components
 import { useAuth } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
 import { useT } from '@/lib/i18n';
+import { TopTitle } from '@/components/top';
 import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
 
@@ -34,8 +35,10 @@ export default function SigninAttempts() {
   }
 
   return (
-    <ScrollScreen title={t('Unknown sign-ins')} onRefresh={load}>
-      <Body muted>{t('Numbers not registered with Pesara that tried to sign in. Call to find out who it is.')}</Body>
+    <ScrollScreen title={t('Unknown sign-ins')} onRefresh={load} top={
+      <TopTitle icon="shield-outline" title={rows ? t('{n} to call', { n: rows.length }) : t('Unknown sign-ins')}
+        sub={t('Numbers not registered with Pesara that tried to sign in. Call to find out who it is.')} />
+    }>
       {error && <ErrorText>{error}</ErrorText>}
       {rows && rows.length === 0 && <Empty icon="shield-checkmark-outline" title={t('No unknown sign-ins')} body={t('Every sign-in came from a registered number.')} />}
       {rows?.map((a) => (
