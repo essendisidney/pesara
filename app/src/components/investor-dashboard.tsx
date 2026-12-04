@@ -10,20 +10,20 @@ import { formatDate, formatKsh } from '@/lib/money';
 import { downloadInvestorStatement } from '@/lib/pdf';
 import { colors } from '@/theme';
 
-export function InvestorDashboard({ v }: { v: InvestorView }) {
+export function InvestorDashboard({ v, hideTop }: { v: InvestorView; hideTop?: boolean }) {
   const a = v.account;
   const owed = a ? Number(a.profit_minor) - Number(a.profit_paid_minor) : 0;
   return (
     <>
       {a && (
         <>
-          <Heading>{v.admin ? a.name : 'Your investment'}</Heading>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          {!hideTop && <Heading>{v.admin ? a.name : 'Your investment'}</Heading>}
+          {!hideTop && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             <Stat dark icon="wallet" label="Your capital" value={formatKsh(a.capital_minor)} note={a.since ? `Since ${formatDate(a.since)}` : 'No money in yet'} />
             <Stat dark icon="trending-up" label="Profit earned" value={formatKsh(a.profit_minor)} note={owed > 0 ? `${formatKsh(owed)} not yet paid to you` : 'All paid out'} />
             <Stat icon="pie-chart" label="Your share of the book" value={pct(a.portion_now, 1)} note={`You receive ${Number(a.profit_share_pct)}% of the profit on your share`} />
             <Stat icon="stats-chart" label="Return a year" value={a.annual_return_pct == null ? '—' : `${a.annual_return_pct}%`} note={a.annual_return_pct == null ? 'Shown after the first month is shared out' : 'Profit over average capital, annualised'} />
-          </View>
+          </View>}
           <Card>
             <Row label="Capital paid in" value={formatKsh(a.capital_in_minor)} />
             <Row label="Capital returned" value={formatKsh(a.capital_out_minor)} />
