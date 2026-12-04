@@ -37,7 +37,7 @@ let logo: string | null = null;
 async function logoData() {
   if (logo) return logo;
   try {
-    const blob = await (await fetch('/logo192.png')).blob();
+    const blob = await (await fetch('/logo192-b.png')).blob();
     logo = await new Promise<string>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = bad; r.readAsDataURL(blob); });
   } catch { logo = null; }
   return logo;

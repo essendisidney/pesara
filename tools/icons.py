@@ -24,9 +24,13 @@ def draw(size, frac, bg='square', stem=CREAM, ring=YELLOW):
 
 app=sys.argv[1]
 draw(192,0.52,'rounded').save(f'{app}/public/logo192.png')
+draw(192,0.52,'rounded').save(f'{app}/public/logo192-b.png')
 draw(512,0.52,'rounded').save(f'{app}/public/logo512.png')
+draw(512,0.52,'rounded').save(f'{app}/public/logo512-b.png')
 draw(512,0.42).save(f'{app}/public/maskable512.png')
+draw(512,0.42).save(f'{app}/public/maskable512-b.png')
 draw(180,0.55).save(f'{app}/public/apple-touch-icon.png')
+draw(180,0.55).save(f'{app}/public/apple-touch-icon-b.png')
 draw(48,0.62,'rounded').save(f'{app}/public/favicon.png')
 draw(48,0.62,'rounded').save(f'{app}/public/favicon.ico', sizes=[(16,16),(32,32),(48,48)])
 draw(1024,0.62,'rounded').save(f'{app}/assets/images/icon.png')

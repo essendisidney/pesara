@@ -4,8 +4,8 @@
 // - The page itself is fetched from the network first so members always get the latest version;
 //   the saved copy is used when the phone is offline, or when the server takes over 3 seconds.
 // - Supabase and M-Pesa calls are never touched.
-const CACHE = 'pesara-v36';
-const SHELL = ['/', '/manifest.json', '/logo192.png', '/logo512.png', '/register-sw.js'];
+const CACHE = 'pesara-v37';
+const SHELL = ['/', '/manifest.json', '/logo192-b.png', '/logo512-b.png', '/register-sw.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
