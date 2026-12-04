@@ -1492,5 +1492,11 @@
   "The M-Pesa code has 10 letters and numbers, e.g. UL4JA54H0Q.": "Nambari ya M-Pesa ina herufi na nambari 10, mfano UL4JA54H0Q.",
   "Mboga": "Mboga",
   "Kiosk": "Kioski",
-  "Phone": "Simu"
+  "Phone": "Simu",
+  "Waiting for review": "Wanasubiri kukaguliwa",
+  "Not signed, missing ID": "Hawajasaini, hawana kitambulisho",
+  "Find a member": "Tafuta mwanachama",
+  "Name, phone or member number": "Jina, simu au nambari ya mwanachama",
+  "Not finished": "Hajamaliza",
+  "No member matches.": "Hakuna mwanachama anayelingana."
 }
