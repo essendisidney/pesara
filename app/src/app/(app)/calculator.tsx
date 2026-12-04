@@ -105,13 +105,13 @@ export default function Calculator() {
       t('Pesara {product}: {cost}', { product: t(productName), cost: formatKsh(cost) }),
       '',
       t('Today'),
-      ...(reg ? [L(t('Registration (once)'), reg)] : []),
+      ...(reg ? [L(t('Registration (must be paid, once)'), reg)] : []),
       L(t('Deposit ({pct}%)', { pct: plan.deposit_bps / 100 }), q.deposit),
       L(t('Processing fee'), fee),
       L(t('Total today'), upfront),
       '',
       t('Then {n} weekly payments of {weekly}, every 7 days from {date}. Fixed price {price}.', { n: q.weeks, weekly: formatKsh(q.weekly[0]), date: formatDate(dates[0]), price: formatKsh(q.price) }),
-      L(t('Monthly membership fee ({n} × KSh 200)', { n: months }), monthly),
+      `${L(t('Monthly membership fee ({n} × KSh 200)', { n: months }), monthly)} (${t('pay with today\'s payment or any time within the month')})`,
       '',
       L(t('Everything together'), allIn),
       t('No extra charge for paying late. Pay to {to}.', { to: PAY_TO }),
@@ -209,7 +209,7 @@ export default function Calculator() {
         <>
           <Heading>{t('1. Today, before the stock is bought')}</Heading>
           <Card>
-            {reg > 0 && <Line label={t('Registration (first order only)')} value={formatKsh(reg)} />}
+            {reg > 0 && <Line label={t('Registration (must be paid, once)')} value={formatKsh(reg)} />}
             <Line label={t('Deposit ({pct}%)', { pct: plan.deposit_bps / 100 })} value={formatKsh(q.deposit)} />
             <Line label={t('Processing fee')} value={fee == null ? '…' : formatKsh(fee)} />
             <View style={s.rule} />
@@ -247,6 +247,7 @@ export default function Calculator() {
           <Card>
             <Line label={t('Monthly membership fee')} value={t('KSh 200 a month')} />
             <Line label={months === 1 ? t('During this order (1 month)') : t('During this order ({n} months)', { n: months })} value={formatKsh(monthly)} />
+            <Text style={s.foot}>{t('Can be paid with today\'s payment, or separately any time within the month.')}</Text>
           </Card>
 
           <Heading>{t('Everything together')}</Heading>
