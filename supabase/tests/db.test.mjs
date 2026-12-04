@@ -1577,5 +1577,47 @@ tb.d === tb.c ? pass('books still balance') : fail('trial balance ' + JSON.strin
   (await one(admin, `select desk_today() d`)).d.jobs.find((j) => j.key === 'feedback').count === 0 ? pass('feedback: reading clears the flag') : fail('feedback read');
 }
 
+// ---------- savings: upfront from savings (member's own tap) and the agreed pledge on late payments
+{
+  await service(`update join_settings set mode = 'open'`);
+  const sv = await newUser('254733900099');
+  await service(`update profiles set status='active', full_name='Saver Test' where id='${sv}'`);
+  await service(`select open_member_account('${sv}')`);
+  const sd = (await service(`insert into dukas (owner_id, name, business_type, county, town, years_operating, daily_sales_minor)
+    values ('${sv}','Saver Shop','Retail','Mombasa','Likoni',1,500000) returning id`)).rows[0].id;
+  await service(`insert into savings_deposits (member_id, amount_minor, reference, kind) values ('${sv}', 200000, 'SAVTEST001', 'deposit')`);
+  // upfront from savings
+  const uo = (await service(`insert into stock_requests (member_id, duka_id, product_code, plan_code, supplier_name, supplier_payment, items, requested_total_minor, status)
+    values ('${sv}','${sd}','duka_stock','duka_30','Bidco','Till 1','[{"name":"Unga","qty":1,"unit_cost_minor":500000}]'::jsonb, 500000, 'accepted') returning id`)).rows[0].id;
+  const uf = (await service(`insert into member_fees (member_id, request_id, kind, amount_minor, breakdown, status)
+    values ('${sv}','${uo}','upfront',125000,'[{"label":"Deposit","account_code":"2200","amount_minor":75000},{"label":"Processing fee","account_code":"4100","amount_minor":50000}]'::jsonb,'due') returning id`)).rows[0].id;
+  await denied(mary, `select pay_upfront_from_savings('${uf}')`, 'savings: an officer cannot pay a member\'s upfront from her savings', 'Only the member');
+  await as(sv, `select pay_upfront_from_savings('${uf}')`);
+  const fs = (await service(`select status, method from member_fees where id='${uf}'`)).rows[0];
+  const bal = (await service(`select sum(amount_minor)::int b from savings_deposits where member_id='${sv}'`)).rows[0].b;
+  fs.status === 'paid' && fs.method === 'savings' && bal === 75000 ? pass('savings: the member pays KSh 1,250 upfront from her savings, KSh 750 left') : fail('upfront savings ' + JSON.stringify({ fs, bal }));
+  await service(`update stock_requests set status='cancelled' where id='${uo}'`);
+  // pledged order, 8 days late
+  const po = (await service(`insert into stock_requests (member_id, duka_id, product_code, plan_code, supplier_name, supplier_payment, items, requested_total_minor,
+      status, cost_minor, markup_minor, instalment_count)
+    values ('${sv}','${sd}','duka_stock','duka_30','Bidco','Till 1','[{"name":"Unga","qty":1,"unit_cost_minor":400000}]'::jsonb, 400000,
+      'delivered', 400000, 48000, 4) returning id`)).rows[0].id;
+  await service(`insert into stock_instalments (request_id, seq, due_date, amount_minor) values ('${po}',1,current_date - 8,112000),('${po}',2,current_date + 6,112000),('${po}',3,current_date + 13,112000),('${po}',4,current_date + 20,112000)`);
+  const unpledged = (await service(`select run_savings_pledges() r`)).rows[0].r;
+  unpledged.warned === 0 ? pass('savings: no pledge in the agreement, nothing happens') : fail('unpledged ' + JSON.stringify(unpledged));
+  await service(`insert into contracts (request_id, kind, template_version, signer_phone, body, body_sha256, status)
+    values ('${po}','murabaha',(select version from contract_templates where kind='murabaha' and active and product_code is null limit 1),'254733900099','... SAVINGS AS SECURITY (RAHN) ...','x','signed')`);
+  const w = (await service(`select run_savings_pledges() r`)).rows[0].r;
+  const wsms = (await service(`select message from sms_outbox where source_type='savings_pledge_warning' and source_id='${po}'`)).rows;
+  w.warned === 1 && wsms.length === 1 && wsms[0].message.includes('KSh 750') ? pass('savings: 8 days late on a pledged order, a warning SMS goes first') : fail('warn ' + JSON.stringify({ w, wsms }));
+  const w2 = (await service(`select run_savings_pledges() r`)).rows[0].r;
+  w2.warned === 0 && w2.taken === 0 ? pass('savings: nothing is taken in the 7 days after the warning') : fail('early take ' + JSON.stringify(w2));
+  await service(`update savings_pledge_notices set warned_at = now() - interval '8 days' where request_id='${po}'`);
+  const t = (await service(`select run_savings_pledges() r`)).rows[0].r;
+  const after = (await service(`select (select sum(amount_minor)::int from savings_deposits where member_id='${sv}') b, (select paid_minor::int from stock_requests where id='${po}') p`)).rows[0];
+  t.taken === 1 && after.b === 0 && after.p === 75000 ? pass('savings: 7 days after the warning, only what is overdue is taken (all KSh 750 of KSh 1,120 late), nothing more') : fail('take ' + JSON.stringify({ t, after }));
+  await service(`update stock_requests set status='cancelled' where id='${po}'`);
+}
+
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
