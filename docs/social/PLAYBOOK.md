@@ -17,7 +17,7 @@ Nothing posts twice: the Publisher only posts a file with `status: queued`, and 
 | Channel | How | Status |
 | --- | --- | --- |
 | Facebook Page "Pesara" (id 1414798461725317) | Zapier `FacebookV2CLIAPI`, `facebook_pages_create_page_post` (Activepieces needs a paid plan for this) | Connected 3 Dec 2026 |
-| Instagram @pesara.ke | Zapier `InstagramBusinessCLIAPI`, `publish_media_v2` (needs a live card image) | Waiting for Zapier sign-in |
+| Instagram @pesara.ke | Zapier `InstagramBusinessCLIAPI`, `publish_media_v2` (needs a live card image). Caption is the Kiswahili section only (Sidney, 4 Dec 2026); the card carries the English headline | Connected 4 Dec 2026 |
 | WhatsApp Channel / Status | No posting API. The Publisher sends Sidney the Kiswahili text and card link to paste | Manual |
 | LinkedIn (Pesara page) | Only once a Pesara LinkedIn page exists and is connected. Never the AfronomicsFeed page or Sidney's profile | Not set up |
 
@@ -30,7 +30,7 @@ Duka owners, market traders, boda and tuk-tuk riders, chama members. Mostly Keny
 ## Voice (agents may change this)
 
 - Plain, short lines. Talk like a field officer, not a bank.
-- Every post in **English and Kiswahili**. Kiswahili is the main one for WhatsApp.
+- Every post in **English and Kiswahili**. Kiswahili is the main one for WhatsApp and the only caption on Instagram (one language per Instagram post, never both).
 - One idea per post. Real numbers from `web/fees.html` and `web/how-it-works.html` only.
 - No hype, no emojis walls (two at most), no "revolutionary", "game-changer", "unlock".
 - End with the one call to action below.
