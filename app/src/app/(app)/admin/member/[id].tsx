@@ -1,6 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Image, Text } from 'react-native';
+import { Image, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { H, Hero } from '@/components/premium';
 
 import { Body, Button, Card, ErrorText, Field, Heading, Loading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -96,14 +98,54 @@ export default function ReviewMember() {
 
   return (
     <ScrollScreen title="Review member">
+      <Hero>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ color: H.cream, fontSize: 24, fontWeight: '800' }} numberOfLines={2}>{m.full_name ?? 'No name'}</Text>
+            <Text style={{ color: H.soft, fontSize: 14 }}>{`${formatKenyanPhone(m.phone)} · ID ${m.national_id ?? '—'}`}</Text>
+          </View>
+          <View style={{ backgroundColor: m.status === 'active' ? H.gold : 'rgba(255,255,255,0.12)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}>
+            <Text style={{ color: m.status === 'active' ? H.bg : H.cream, fontWeight: '800', fontSize: 13 }}>
+              {({ active: 'Active', under_review: 'To review', pending_kyc: 'Not finished', rejected: 'Rejected', suspended: 'Suspended' } as Record<string, string>)[m.status] ?? m.status}
+            </Text>
+          </View>
+        </View>
+        {m.member_no && <Text style={{ color: H.gold, fontSize: 22, fontWeight: '800', letterSpacing: 1 }}>{m.member_no}</Text>}
+        <Text style={{ color: H.soft, fontSize: 13.5 }}>{officerName ? `Registered by field officer ${officerName}` : 'Registered themselves'}</Text>
+      </Hero>
+
+      <Heading>Ready to approve?</Heading>
       <Card>
-        <Row label="Name" value={m.full_name ?? '—'} />
-        <Row label="Phone" value={formatKenyanPhone(m.phone)} />
-        <Row label="ID number" value={m.national_id ?? '—'} />
+        {[
+          { ok: !!m.id_front_path && !!m.id_back_path, label: 'ID photos, front and back' },
+          { ok: !!m.selfie_path, label: 'Selfie' },
+          { ok: !!m.national_id && !!m.date_of_birth, label: 'ID number and date of birth' },
+          { ok: !!m.consent_version, label: 'Data consent' },
+          { ok: !!duka || !!work, label: 'Shop or work details' },
+          { ok: !!starter && starter.status !== 'due', label: starter?.status === 'due' ? `Registration ${formatKsh(starter.amount_minor)} not paid yet` : 'Registration paid' },
+        ].map((x) => (
+          <View key={x.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
+            <View style={{ width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: x.ok ? colors.yellow : colors.dangerSoft }}>
+              <Ionicons name={x.ok ? 'checkmark' : 'close'} size={15} color={x.ok ? colors.green : colors.danger} />
+            </View>
+            <Text style={{ color: x.ok ? colors.ink : colors.danger, fontSize: 15, fontWeight: x.ok ? '500' : '700' }}>{x.label}</Text>
+          </View>
+        ))}
+      </Card>
+      {m.status === 'under_review' && (
+        <>
+          <Field label="Note to the member (needed to reject or ask for more)" value={note} onChangeText={setNote} multiline />
+          <Button label="Approve" onPress={() => decide('approve')} loading={busy === 'approve'} />
+          <Button label="Ask for better photos or details" variant="ghost" onPress={() => decide('more_info')} loading={busy === 'more_info'} />
+          <Button label="Reject" variant="ghost" onPress={() => decide('reject')} loading={busy === 'reject'} />
+        </>
+      )}
+
+      <Heading>Details</Heading>
+      <Card>
         <Row label="Date of birth" value={formatDate(m.date_of_birth)} />
         <Row label="Submitted" value={formatDate(m.submitted_at)} />
         <Row label="Data consent" value={m.consent_version ?? 'No'} />
-        <Row label="Registered by" value={officerName ? `Field officer ${officerName}` : 'Themselves'} />
       </Card>
       {photo(m.id_front_path, 'ID front')}
       {photo(m.id_back_path, 'ID back')}
@@ -138,7 +180,7 @@ export default function ReviewMember() {
           </Card>
         </>
       )}
-      <Heading>Starter Pack</Heading>
+      <Heading>Registration</Heading>
       <Card>
         {starter ? (
           <>
@@ -172,18 +214,6 @@ export default function ReviewMember() {
       <Button label="Save passbook number" variant="ghost" loading={busy === 'passbook'}
         onPress={() => act('passbook', 'set_passbook_no', { p_member: id, p_passbook_no: passbook })} />
 
-      {m.status === 'under_review' ? (
-        <>
-          <Heading>Decision</Heading>
-          <Field label="Note to the member (needed to reject or ask for more)" value={note} onChangeText={setNote} multiline />
-          {starter?.status === 'due' && <Body muted>Approve once the Starter Pack is paid or waived.</Body>}
-          <Button label="Approve" onPress={() => decide('approve')} loading={busy === 'approve'} />
-          <Button label="Ask for better photos or details" variant="ghost" onPress={() => decide('more_info')} loading={busy === 'more_info'} />
-          <Button label="Reject" variant="ghost" onPress={() => decide('reject')} loading={busy === 'reject'} />
-        </>
-      ) : (
-        <Body muted>Status: {m.status}</Body>
-      )}
       {m.role !== 'admin' && m.role !== 'operations' && (
         <>
           <Heading>Role</Heading>

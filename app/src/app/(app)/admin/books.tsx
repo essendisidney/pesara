@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Body, Button, Card, ErrorText, Field, Heading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
+import { H, Hero, Money } from '@/components/premium';
 import { useAuth } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
 import { formatDate, formatKsh } from '@/lib/money';
@@ -49,6 +50,19 @@ function BooksScreen() {
 
   return (
     <ScrollScreen title="The books" onRefresh={loadAccounts}>
+      {accounts.length > 0 && (() => {
+        const bal = (code: string) => Number(accounts.find((a) => a.code === code)?.balance_minor ?? 0);
+        return (
+          <Hero>
+            <Text style={{ color: H.soft, fontSize: 14 }}>In KCB, by the books</Text>
+            <Money minor={bal('1100')} size={46} />
+            <View style={{ flexDirection: 'row', gap: 18 }}>
+              <View><Text style={{ color: H.soft, fontSize: 12.5 }}>No member yet</Text><Text style={{ color: bal('2800') ? H.gold : H.cream, fontWeight: '800', fontSize: 16 }}>{formatKsh(bal('2800'))}</Text></View>
+              <View><Text style={{ color: H.soft, fontSize: 12.5 }}>Owed to staff</Text><Text style={{ color: bal('2400') ? H.gold : H.cream, fontWeight: '800', fontSize: 16 }}>{formatKsh(bal('2400'))}</Text></View>
+            </View>
+          </Hero>
+        );
+      })()}
       <Segmented<View_> label="" value={view} onChange={setView}
         options={[{ value: 'bank', label: 'KCB statement' }, { value: 'nomember', label: 'No member yet' }, { value: 'fix', label: 'Corrections' }, { value: 'close', label: 'Month end' }]} />
       {view === 'bank' && <BankView accounts={accounts} onChanged={loadAccounts} />}
