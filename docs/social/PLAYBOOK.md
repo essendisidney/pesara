@@ -97,3 +97,4 @@ Every Friday, before writing, the Writer reviews the last 4 weeks: reach, reacti
 ## Learning log
 
 - 2026-12-03: playbook started. No posts yet, so no data.
+- 2026-12-04: first review. One post out so far (4 Dec, Jumu'ah): Facebook insights not yet available for it; Instagram 1 like, 0 comments. Under 2 weeks of data, so no change.
