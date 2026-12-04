@@ -104,16 +104,19 @@ export default function Calculator() {
     return [
       t('Pesara {product}: {cost}', { product: t(productName), cost: formatKsh(cost) }),
       '',
-      t('Today'),
-      ...(reg ? [L(t('Registration (must be paid, once)'), reg)] : []),
-      L(t('Deposit ({pct}%)', { pct: plan.deposit_bps / 100 }), q.deposit),
-      L(t('Processing fee'), fee),
-      L(t('Total today'), upfront),
-      '',
+      t('The order'),
+      L(t('Deposit ({pct}%), paid today', { pct: plan.deposit_bps / 100 }), q.deposit),
       t('Then {n} weekly payments of {weekly}, every 7 days from {date}. Fixed price {price}.', { n: q.weeks, weekly: formatKsh(q.weekly[0]), date: formatDate(dates[0]), price: formatKsh(q.price) }),
-      `${L(t('Monthly membership fee ({n} × KSh 200)', { n: months }), monthly)} (${t('pay with today\'s payment or any time within the month')})`,
+      L(t('Order total (deposit + weekly)'), q.deposit + q.price),
       '',
-      L(t('Everything together'), allIn),
+      t('The fees'),
+      ...(reg ? [L(t('Registration (must be paid, once), today'), reg)] : []),
+      L(t('Processing fee, today'), fee),
+      `${L(months === 1 ? t('Monthly fee (KSh 200 × 1)') : t('Monthly fee (KSh 200 × {n})', { n: months }), monthly)} (${t('pay with today\'s payment or any time within the month')})`,
+      L(t('Fees total'), fee + reg + monthly),
+      '',
+      L(t('Pay today'), upfront),
+      L(t('Everything together (order + fees)'), allIn),
       t('No extra charge for paying late. Pay to {to}.', { to: PAY_TO }),
     ].join('\n');
   }
@@ -207,18 +210,15 @@ export default function Calculator() {
 
       {q && (
         <>
-          <Heading>{t('1. Today, before the stock is bought')}</Heading>
+          <Heading>{t('The order')}</Heading>
           <Card>
-            {reg > 0 && <Line label={t('Registration (must be paid, once)')} value={formatKsh(reg)} />}
-            <Line label={t('Deposit ({pct}%)', { pct: plan.deposit_bps / 100 })} value={formatKsh(q.deposit)} />
-            <Line label={t('Processing fee')} value={fee == null ? '…' : formatKsh(fee)} />
+            <Line label={t('Stock value')} value={formatKsh(cost)} />
+            <Line label={t('Deposit ({pct}%), paid today', { pct: plan.deposit_bps / 100 })} value={formatKsh(q.deposit)} />
+            <Line label={t('Pesara pays the rest')} value={formatKsh(q.financed)} />
+            <Line label={t('Pesara profit ({pct}%, fixed)', { pct: plan.markup_bps / 100 })} value={formatKsh(q.markup)} />
             <View style={s.rule} />
-            <Line label={t('Total today')} value={upfront == null ? '…' : formatKsh(upfront)} strong />
-          </Card>
-
-          <Text style={s.foot}>{t('Passbook KSh {n}, only if they want one.', { n: PASSBOOK_MINOR / 100 })}</Text>
-          <Heading>{t('2. Every week, after the stock is bought')}</Heading>
-          <Card>
+            <Line label={t('Paid back weekly')} value={formatKsh(q.price)} strong />
+            <View style={{ height: 10 }} />
             {(allWeeks ? q.weekly : q.weekly.slice(0, 6)).map((w, i) => (
               <View key={i} style={s.tl}>
                 <View style={s.tlDotCol}>
@@ -238,32 +238,27 @@ export default function Calculator() {
               </Pressable>
             )}
             <View style={s.rule} />
-            <Line label={t('Pesara finances')} value={formatKsh(q.financed)} />
-            <Line label={t('Markup ({pct}%)', { pct: plan.markup_bps / 100 })} value={formatKsh(q.markup)} />
-            <Line label={t('Fixed price, never more')} value={formatKsh(q.price)} strong />
+            <Line label={t('Order total (deposit + weekly)')} value={formatKsh(q.deposit + q.price)} strong />
           </Card>
 
-          <Heading>{t('3. Every month while they are a member')}</Heading>
+          <Heading>{t('The fees')}</Heading>
           <Card>
-            <Line label={t('Monthly membership fee')} value={t('KSh 200 a month')} />
-            <Line label={months === 1 ? t('During this order (1 month)') : t('During this order ({n} months)', { n: months })} value={formatKsh(monthly)} />
-            <Text style={s.foot}>{t('Can be paid with today\'s payment, or separately any time within the month.')}</Text>
+            {reg > 0 && <Line label={t('Registration (must be paid, once), today')} value={formatKsh(reg)} />}
+            <Line label={t('Processing fee, today')} value={fee == null ? '…' : formatKsh(fee)} />
+            <Line label={months === 1 ? t('Monthly fee (KSh 200 × 1)') : t('Monthly fee (KSh 200 × {n})', { n: months })} value={formatKsh(monthly)} />
+            <Text style={s.foot}>{t('The monthly fee can be paid today or any time within the month. Passbook KSh {n}, only if they want one.', { n: PASSBOOK_MINOR / 100 })}</Text>
+            <View style={s.rule} />
+            <Line label={t('Fees total')} value={fee == null ? '…' : formatKsh(fee + reg + monthly)} strong />
           </Card>
 
-          <Heading>{t('Everything together')}</Heading>
+          <Heading>{t('Pay today')}</Heading>
           <Card style={{ backgroundColor: colors.green }}>
-            <AllLine label={t('For stock worth')} value={formatKsh(cost)} />
+            <AllLine label={t('Deposit (order)')} value={formatKsh(q.deposit)} />
+            {reg > 0 && <AllLine label={t('Registration (fee)')} value={formatKsh(reg)} />}
+            <AllLine label={t('Processing fee (fee)')} value={fee == null ? '…' : formatKsh(fee)} />
             <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.15)', marginVertical: 6 }} />
-            <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 13, fontWeight: '700' }}>{t('The client pays')}</Text>
-            {reg > 0 && <AllLine label={t('Registration')} value={formatKsh(reg)} />}
-            <AllLine label={t('Deposit')} value={formatKsh(q.deposit)} />
-            <AllLine label={t('Processing fee')} value={fee == null ? '…' : formatKsh(fee)} />
-            <AllLine label={t('Weekly payments ({n} × {w})', { n: q.weeks, w: formatKsh(q.weekly[0]) })} value={formatKsh(q.price)} />
-            <AllLine label={t('Monthly fees')} value={formatKsh(monthly)} />
-            <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.15)', marginVertical: 6 }} />
-            <AllLine label={t('Client pays in all')} value={allIn == null ? '…' : formatKsh(allIn)} strong />
-            <AllLine label={t('of which Pesara profit')} value={formatKsh(q.markup)} />
-            <AllLine label={t('and fees')} value={fee == null ? '…' : formatKsh(fee + reg + monthly)} />
+            <AllLine label={t('Total today')} value={upfront == null ? '…' : formatKsh(upfront)} strong />
+            <AllLine label={t('Everything together (order + fees)')} value={allIn == null ? '…' : formatKsh(allIn)} />
           </Card>
           <Text style={s.foot}>{t('First payment 7 days after payout, then weekly. No late charges. Pay to {to}.', { to: PAY_TO })}</Text>
 
