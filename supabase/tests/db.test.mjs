@@ -1044,6 +1044,28 @@ await service(`update express_settings set contracts_required_from = null`);
 }
 
 
+// ---------- order limits: late on one order blocks a new one; all weekly payments within 30% of a week's sales
+{
+  const lm = await newUser('254733900077');
+  await service(`update profiles set status='active', full_name='Limit Test' where id='${lm}'`);
+  const ld = (await service(`insert into dukas (owner_id, name, business_type, county, town, years_operating, daily_sales_minor)
+    values ('${lm}','Small Shop','Retail','Mombasa','Likoni',1,100000) returning id`)).rows[0].id; // KSh 1,000 a day: cap KSh 1,800 a week
+  const ins = (product, plan, amt, status = 'requested') => `insert into stock_requests (member_id, duka_id, product_code, plan_code, supplier_name, supplier_payment, items, requested_total_minor, status)
+    values ('${lm}','${ld}','${product}','${plan}','Bidco','Till 555555','[{"name":"Item","qty":1,"unit_cost_minor":${amt}}]'::jsonb, ${amt}, '${status}') returning id`;
+  const sch = (await service(ins('school_fees', 'school_12', 1000000, 'delivered'))).rows[0].id;
+  await service(`insert into stock_instalments (request_id, seq, due_date, amount_minor) select '${sch}', g, current_date + g * 7, 87900 from generate_series(1,12) g`);
+  let msg = '';
+  try { await service(ins('duka_stock', 'duka_30', 800000)); } catch (e) { msg = e.message; }
+  /Too much each week/.test(msg) ? pass('limits: school fees KSh 879 plus a KSh 8,000 stock order (KSh 1,904) is over KSh 1,800 a week, refused') : fail('limit over ' + msg);
+  const small = (await service(ins('duka_stock', 'duka_30', 200000))).rows[0].id;
+  small ? pass('limits: a KSh 2,000 stock order fits alongside the school fees') : fail('limit small');
+  await service(`update stock_requests set status='cancelled' where id='${small}'`);
+  await service(`update stock_instalments set due_date = current_date - 3 where request_id='${sch}' and seq=1`);
+  msg = '';
+  try { await service(ins('duka_stock', 'duka_30', 100000)); } catch (e) { msg = e.message; }
+  /late by KSh 879/.test(msg) ? pass('limits: late on the school fees, no new stock order until they catch up') : fail('limit late ' + msg);
+}
+
 // ---------- 3-month Duka Stock (duka_90): earned through a clean record
 {
   const dm = await newUser('254733900001');
