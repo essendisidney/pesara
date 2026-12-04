@@ -2,6 +2,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { DownloadButton } from '@/components/download-button';
 import { downloadStatement } from '@/lib/pdf';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
 
 import { CancelRefundCard } from '@/components/cancel-refund';
 import { ContractsCard } from '@/components/contract-view';
@@ -19,6 +20,7 @@ import {
   type Duka, type FinancingPlan, type FinancingProduct, type Guarantor, type Instalment, type MemberFee, type StockRequest,
 } from '@/lib/types';
 import { colors } from '@/theme';
+import { TopChips, TopFigure, TopTitle } from '@/components/top';
 
 type Method = 'cash' | 'bank' | 'mpesa';
 type Payment = { id: string; amount_minor: number; method: string; reference: string; received_at: string };
@@ -156,14 +158,16 @@ export default function AdminStock() {
   const upfrontDue = upfront?.status === 'due';
 
   return (
-    <ScrollScreen title={`${product.name} ${req.ref}`} onRefresh={load}>
-      <Pill label={STATUS_LABEL[req.status]} />
-      <Card>
-        <Row label="Member" value={owner?.full_name ?? '—'} />
-        <Row label="Phone" value={owner ? formatKenyanPhone(owner.phone) : '—'} />
-        {duka && <Row label="Duka" value={`${duka.name}, ${duka.town}`} />}
-        {duka && <Row label="Daily sales (stated)" value={formatKsh(duka.daily_sales_minor)} />}
-      </Card>
+    <ScrollScreen title={`${product.name} ${req.ref}`} onRefresh={load} top={<View style={{ gap: 14 }}>
+      <TopTitle icon="person-outline" title={owner?.full_name ?? '—'} sub={[owner ? formatKenyanPhone(owner.phone) : null, duka ? `${duka.name}, ${duka.town}` : null].filter(Boolean).join(' · ')} />
+      {req.sale_price_minor
+        ? <TopFigure label="Left to pay" value={formatKsh(Math.max(outstanding, 0))} note={`of ${formatKsh(req.sale_price_minor)} · ${formatKsh(req.paid_minor)} paid`} />
+        : <TopFigure label="Requested" value={formatKsh(req.requested_total_minor)} />}
+      <TopChips items={[
+        { label: STATUS_LABEL[req.status], done: true },
+        ...(duka ? [{ icon: 'storefront-outline' as const, label: `Sells ${formatKsh(duka.daily_sales_minor)} a day` }] : []),
+      ]} />
+    </View>}>
 
       <Heading>Request</Heading>
       <Card>

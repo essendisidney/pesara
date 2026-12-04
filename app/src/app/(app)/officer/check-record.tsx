@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
+import { TopTitle, T } from '@/components/top';
+import { Ionicons } from '@expo/vector-icons';
 
 import { Body, Button, Card, ErrorText, Field, ScrollScreen } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
@@ -22,17 +24,22 @@ export default function CheckRecord() {
     setRes(data as { valid: boolean; name?: string });
   }
   return (
-    <ScrollScreen title={t('Check a member record')}>
+    <ScrollScreen title={t('Check a member record')} top={<View style={{ gap: 14 }}>
+      <TopTitle icon="shield-checkmark-outline" title={t('Is this record real?')} sub={t('Enter the details printed on the record.')} />
+      {res && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: res.valid ? T.lime : '#FFB4AB', borderRadius: 18, padding: 14 }}>
+          <Ionicons name={res.valid ? 'checkmark-circle' : 'close-circle'} size={26} color={T.bg} />
+          <Text style={{ flex: 1, color: T.bg, fontWeight: '800', fontSize: 15 }}>
+            {res.valid ? t('Genuine: this is {name}\'s Pesara record.', { name: res.name ?? '' }) : t('Does not match. Do not rely on this record.')}</Text>
+        </View>
+      )}
+    </View>}>
       <Card>
-        <Body muted>{t('Enter the details printed on the record.')}</Body>
         <Field label={t('Member number')} value={no} onChangeText={setNo} autoCapitalize="characters" />
         <Field label={t('Check code')} value={code} onChangeText={setCode} autoCapitalize="characters" maxLength={8} />
         <Field label={t('Date on the record (YYYY-MM-DD)')} value={date} onChangeText={setDate} />
         <Button label={t('Check')} variant="accent" onPress={check} />
         {error && <ErrorText>{error}</ErrorText>}
-        {res && (res.valid
-          ? <Text style={{ color: colors.good, fontWeight: '800' }}>{t('Genuine: this is {name}\'s Pesara record.', { name: res.name ?? '' })}</Text>
-          : <Text style={{ color: colors.danger, fontWeight: '800' }}>{t('Does not match. Do not rely on this record.')}</Text>)}
       </Card>
     </ScrollScreen>
   );

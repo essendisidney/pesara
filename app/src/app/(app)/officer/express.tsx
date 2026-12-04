@@ -12,6 +12,7 @@ import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 import { useT } from '@/lib/i18n';
 import { usePayTo } from '@/lib/pay-to';
+import { shortKsh, TopChips, TopStats, TopTitle } from '@/components/top';
 
 type Order = {
   id: string; ref: string; status: string; express: boolean; supplier_name: string;
@@ -202,8 +203,24 @@ export default function Express() {
   const weekly = o ? Math.ceil(o.sale_price_minor / 100 / o.instalment_count) * 100 : 0;
 
   return (
-    <ScrollScreen title="Duka Stock Express" onRefresh={() => (found ? find(found.phone) : undefined)}>
-      <Body muted>{t('Limit: 5 times her chama savings, or half a month’s takings with a guarantor. 15% deposit and fee now, then weekly. Fixed price, no late charges.')}</Body>
+    <ScrollScreen title="Duka Stock Express" onRefresh={() => (found ? find(found.phone) : undefined)} top={found
+      ? <View style={{ gap: 14 }}>
+        <TopTitle icon="person-outline" title={found.full_name ?? formatKenyanPhone(found.phone)} sub={found.duka ? `${found.duka.name} · ${found.duka.town}` : undefined} />
+        <TopStats items={[
+          { label: t('Can order up to'), value: shortKsh(found.express.cap_minor), lime: true },
+          { label: t('Orders paid off'), value: String(found.express.orders_completed) },
+          { label: found.chama ? t('Chama savings') : t('Takings a month'), value: found.chama ? shortKsh(found.chama.amount_minor) : found.business ? shortKsh(found.business.monthly_takings_minor) : '–' },
+        ]} />
+      </View>
+      : <View style={{ gap: 14 }}>
+        <TopTitle icon="flash-outline" title={t('Stock the same day')} sub={t('Find the member by phone number.')} />
+        <TopChips items={[
+          { icon: 'people-outline', label: t('5 × chama savings') },
+          { icon: 'trending-up-outline', label: t('Or ½ month’s takings') },
+          { icon: 'wallet-outline', label: t('15% deposit') },
+          { icon: 'pricetag-outline', label: t('Fixed price') },
+        ]} />
+      </View>}>
       <Card>
         <Field label={t('Member’s phone number')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="0712 345 678"
           onSubmitEditing={() => find()} />
@@ -213,8 +230,6 @@ export default function Express() {
 
       {found && (
         <Card>
-          <Heading>{found.full_name ?? formatKenyanPhone(found.phone)}</Heading>
-          {found.duka && <Body muted>{`${found.duka.name} · ${found.duka.town}`}</Body>}
           {found.chama && (
             <Row label={t('Chama savings ({chama}, {date})', { chama: found.chama.chama_name, date: formatDate(found.chama.checked_at) })} value={formatKsh(found.chama.amount_minor)} />
           )}
@@ -222,8 +237,6 @@ export default function Express() {
             <Row label={t('Business takings a month (checked {date})', { date: formatDate(found.business.checked_at) })} value={formatKsh(found.business.monthly_takings_minor)} />
           )}
           {!found.chama && !found.business && <Row label={t('Chama savings or business check')} value={t('Not recorded yet')} />}
-          <Row label={t('Cap from repayment record')} value={formatKsh(found.express.cap_minor)} />
-          <Row label={t('Orders paid off')} value={String(found.express.orders_completed)} />
           {!showChama && <Button label={t('Update chama savings or business check')} variant="ghost" onPress={() => setShowChama(true)} />}
           {showChama && (
             <View style={{ gap: 10 }}>

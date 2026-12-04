@@ -11,6 +11,7 @@ import { supabase } from '@/lib/supabase';
 import { GUARANTOR_LABEL, PRODUCT_ICON, type FinancingProduct, type GuarantorRole } from '@/lib/types';
 import { colors } from '@/theme';
 import { useT } from '@/lib/i18n';
+import { TopChips, TopTitle } from '@/components/top';
 
 type Line = { name: string; qty: string; price: string };
 const blank: Line = { name: '', qty: '1', price: '' };
@@ -96,11 +97,14 @@ export default function Apply() {
   }
 
   return (
-    <ScrollScreen title={t(product.name)}>
-      <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
-        <IconCircle name={PRODUCT_ICON[product.code] ?? 'wallet'} tone={qard ? 'yellow' : 'green'} size={52} />
-        <Body muted>{t(product.tagline)}</Body>
-      </View>
+    <ScrollScreen title={t(product.name)} top={<View style={{ gap: 14 }}>
+      <TopTitle icon={(PRODUCT_ICON[product.code] ?? 'wallet') as never} title={t(product.tagline)} />
+      <TopChips items={[
+        { icon: 'cash-outline', label: `${formatKsh(product.min_minor)} – ${formatKsh(product.max_minor)}` },
+        { icon: qard ? 'phone-portrait-outline' : 'storefront-outline', label: qard ? t('To your M-Pesa') : school ? t('Paid to the school') : t('Paid to the seller') },
+        { icon: 'pricetag-outline', label: qard ? t('No interest') : t('Fixed price') },
+      ]} />
+    </View>}>
 
       {qard ? (
         <>

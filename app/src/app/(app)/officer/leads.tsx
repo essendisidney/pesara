@@ -9,6 +9,7 @@ import { formatDate, formatKsh } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
+import { TopButton, TopStats, TopTitle } from '@/components/top';
 
 type Lead = {
   id: string; full_name: string; phone: string; area: string; business: string; amount_minor: number | null;
@@ -51,16 +52,15 @@ export default function Leads() {
 
   if (!rows) return <ScrollScreen title={t('Website leads')}><Loading /></ScrollScreen>;
   return (
-    <ScrollScreen title={t('Website leads')} onRefresh={load}>
-      <Body muted>{t('Call them the same day.')}</Body>
-      {link && (
-        <Card>
-          <Text style={{ fontWeight: '800', color: colors.ink }}>{t('Your own link')}</Text>
-          <Body muted>{t('Everyone who asks through it comes to you.')}</Body>
-          <Text selectable style={{ color: colors.green, fontWeight: '700' }}>{link.replace('https://', '')}</Text>
-          <Button label={t('Share my link')} icon="share-social-outline" onPress={shareLink} />
-        </Card>
-      )}
+    <ScrollScreen title={t('Website leads')} onRefresh={load} top={<View style={{ gap: 14 }}>
+      <TopTitle icon="globe-outline" title={t('Call them the same day.')} sub={link ? t('Everyone who asks through your link comes to you.') : undefined} />
+      <TopStats items={[
+        { label: t('Call today'), value: String(rows.filter((l) => l.status === 'new').length), lime: true },
+        { label: t('Called'), value: String(rows.filter((l) => l.status === 'called').length) },
+        { label: t('Registered'), value: String(rows.filter((l) => l.status === 'registered').length) },
+      ]} />
+      {link && <TopButton label={t('Share my link')} icon="share-social-outline" onPress={shareLink} />}
+    </View>}>
       {error && <ErrorText>{error}</ErrorText>}
       {rows.length === 0 && <Empty icon="globe-outline" title={t('No leads yet')} body={t('New leads in your area show here.')} />}
       {rows.map((l) => (

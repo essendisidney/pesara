@@ -9,6 +9,7 @@ import { friendlyError } from '@/lib/errors';
 import { useT } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
+import { T, TopTitle } from '@/components/top';
 
 type Rating = 'hard' | 'okay' | 'easy';
 type Item = { id: string; name: string | null; role: string; rating: Rating | null; body: string; at: string; read: boolean };
@@ -42,23 +43,25 @@ export default function Feedback() {
   }
 
   return (
-    <ScrollScreen title={t('Suggest a change')} onRefresh={staff ? load : undefined}>
+    <ScrollScreen title={t('Suggest a change')} onRefresh={staff ? load : undefined} top={sent
+      ? <TopTitle icon="heart-outline" title={t('Thank you')} sub={t('The team reads every suggestion.')} />
+      : <View style={{ gap: 14 }}>
+        <TopTitle icon="chatbubble-ellipses-outline" title={t('How easy is the app to use?')} />
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          {FACES.map((f) => (
+            <Pressable key={f.key} onPress={() => setRating(f.key)} accessibilityRole="button" accessibilityState={{ selected: rating === f.key }}
+              style={{ flex: 1, alignItems: 'center', gap: 4, paddingVertical: 14, borderRadius: 20,
+                backgroundColor: rating === f.key ? T.lime : T.chip }}>
+              <Text style={{ fontSize: 30 }}>{f.face}</Text>
+              <Text style={{ color: rating === f.key ? T.bg : T.white, fontWeight: '700' }}>{t(f.label)}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>}>
       {sent ? (
-        <Card><Body>{t('Thank you. The team reads every suggestion.')}</Body>
-          <Button label={t('Send another')} variant="ghost" onPress={() => setSent(false)} /></Card>
+        <Button label={t('Send another')} variant="ghost" onPress={() => setSent(false)} />
       ) : (
         <Card>
-          <Body>{t('How easy is the app to use?')}</Body>
-          <View style={{ flexDirection: 'row', gap: 8, marginVertical: 8 }}>
-            {FACES.map((f) => (
-              <Pressable key={f.key} onPress={() => setRating(f.key)} accessibilityRole="button" accessibilityState={{ selected: rating === f.key }}
-                style={{ flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 12, borderWidth: 2,
-                  borderColor: rating === f.key ? colors.green : colors.line, backgroundColor: colors.card }}>
-                <Text style={{ fontSize: 26 }}>{f.face}</Text>
-                <Text style={{ color: colors.ink, fontWeight: '600' }}>{t(f.label)}</Text>
-              </Pressable>
-            ))}
-          </View>
           <Field label={t('What should we change or add?')} value={body} onChangeText={setBody} multiline maxLength={1000} />
           {error && <ErrorText>{error}</ErrorText>}
           <Button label={t('Send')} onPress={send} disabled={body.trim().length < 3} />

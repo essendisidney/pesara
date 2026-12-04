@@ -14,6 +14,7 @@ import { useLang } from '@/lib/i18n';
 import { formatDate, formatKsh } from '@/lib/money';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
+import { shortKsh, TopStats, TopTitle } from '@/components/top';
 
 type Emp = { id: string; full_name: string; job_title: string; start_date: string; annual_leave_days: number; phone: string };
 type EmpContract = { id: string; status: 'pending' | 'signed' | 'void'; body: string; body_sha256: string; signed_name: string | null; signed_at: string | null; signature_sha256: string | null };
@@ -68,22 +69,21 @@ export default function MyWork() {
     body_sha256: contract.body_sha256, signature_sha256: contract.signature_sha256 } : null;
 
   return (
-    <ScrollScreen title={t('My work')} onRefresh={load}>
-      <Card>
-        <Text style={{ fontWeight: '800', color: colors.ink, fontSize: 17 }}>{emp.full_name}</Text>
-        <Body muted>{`${emp.job_title} · ${t('since {date}', { date: formatDate(emp.start_date) })} · ${t('{n} days leave a year', { n: emp.annual_leave_days })}`}</Body>
-      </Card>
-
-      {score && (
-        <>
-          <Heading>{t('This month')}</Heading>
-          <Card>
-            <Row label={t('Members registered')} value={score.target_registrations ? `${score.registrations} / ${score.target_registrations}` : String(score.registrations)} />
-            <Row label={t('Client payments collected')} value={score.target_collected_minor ? `${formatKsh(score.collected_minor)} / ${formatKsh(score.target_collected_minor)}` : formatKsh(score.collected_minor)} />
-            <Row label={t('Paid on time')} value={`${score.on_time_pct == null ? '—' : score.on_time_pct + '%'}${score.target_on_time_pct != null ? ` / ${score.target_on_time_pct}%` : ''}`} />
-          </Card>
-        </>
-      )}
+    <ScrollScreen title={t('My work')} onRefresh={load} top={<View style={{ gap: 14 }}>
+      <TopTitle icon="briefcase-outline" title={emp.full_name}
+        sub={`${emp.job_title} · ${t('since {date}', { date: formatDate(emp.start_date) })}`} />
+      <TopStats items={score ? [
+        { label: score.target_registrations ? t('Registered, of {n}', { n: score.target_registrations }) : t('Members registered'), value: String(score.registrations),
+          pct: score.target_registrations ? (100 * score.registrations) / score.target_registrations : undefined },
+        { label: score.target_collected_minor ? t('Collected, of {n}', { n: formatKsh(score.target_collected_minor) }) : t('Collected'), value: shortKsh(score.collected_minor),
+          pct: score.target_collected_minor ? (100 * score.collected_minor) / score.target_collected_minor : undefined },
+        { label: t('Paid on time'), value: score.on_time_pct == null ? '–' : `${score.on_time_pct}%`, lime: true,
+          pct: score.target_on_time_pct && score.on_time_pct != null ? (100 * score.on_time_pct) / score.target_on_time_pct : undefined },
+      ] : [
+        { label: t('Leave left'), value: bal ? t('{n} days', { n: bal.left }) : '–', lime: true },
+        { label: t('Leave a year'), value: t('{n} days', { n: emp.annual_leave_days }) },
+      ]} />
+    </View>}>
 
       {c && (
         <>

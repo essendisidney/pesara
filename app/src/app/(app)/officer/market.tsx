@@ -9,6 +9,7 @@ import { formatDate, formatKsh, shillingsToMinor } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
+import { shortKsh, TopStats, TopTitle } from '@/components/top';
 
 type Listed = { id: string; name: string; phone: string | null; market: string | null; town: string | null; pays_via: string | null; note: string | null; orders: number; paid_minor: number; last_at: string | null };
 type Unlisted = { name: string; pays_via: string | null; orders: number; paid_minor: number; last_at: string | null };
@@ -56,7 +57,14 @@ export default function Market() {
 
   if (!list || !prices) return <ScrollScreen title={t('Wholesalers and prices')}><Loading /></ScrollScreen>;
   return (
-    <ScrollScreen title={t('Wholesalers and prices')} onRefresh={load}>
+    <ScrollScreen title={t('Wholesalers and prices')} onRefresh={load} top={<View style={{ gap: 14 }}>
+      <TopTitle icon="storefront-outline" title={t('Where our clients buy')} sub={t('Pesara pays wholesalers directly. Log the prices you see.')} />
+      <TopStats items={[
+        { label: t('Wholesalers'), value: String(list.listed.length + list.unlisted.length) },
+        { label: t('Paid to them'), value: shortKsh([...list.listed, ...list.unlisted].reduce((a, w) => a + w.paid_minor, 0)), lime: true },
+        { label: t('Items priced'), value: String(prices.length) },
+      ]} />
+    </View>}>
       <Segmented<'wholesalers' | 'prices'> label="" value={tab} onChange={(v) => { setTab(v); setError(null); setMsg(null); }}
         options={[{ value: 'wholesalers', label: t('Wholesalers') }, { value: 'prices', label: t('Market prices') }]} />
 
