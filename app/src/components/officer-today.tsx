@@ -35,7 +35,7 @@ const position = () => new Promise<{ lat: number; lng: number }>((ok, no) => {
 const addDays = (iso: string, n: number) => { const d = new Date(iso + 'T00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 const nextFriday = (iso: string) => { const d = new Date(iso + 'T00:00'); const k = (5 - d.getDay() + 7) % 7 || 7; d.setDate(d.getDate() + k); return d.toISOString().slice(0, 10); };
 
-export function OfficerToday({ showOfficer = false }: { showOfficer?: boolean }) {
+export function OfficerToday({ showOfficer = false, part }: { showOfficer?: boolean; part?: 'top' | 'rest' }) {
   const t = useT();
   const [day, setDay] = useState<Day | null>(null);
   const [promising, setPromising] = useState<string | null>(null);
@@ -107,9 +107,8 @@ export function OfficerToday({ showOfficer = false }: { showOfficer?: boolean })
   const shown = showAll ? list : list.slice(0, 5);
   const fmt = (iso: string) => new Date(iso + 'T00:00').toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
 
-  return (
+  const top = (
     <>
-      <Hero>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
           <View style={{ gap: 6 }}>
             <Text style={{ fontSize: 13, color: H.soft }}>{t('Collected today')}</Text>
@@ -126,7 +125,13 @@ export function OfficerToday({ showOfficer = false }: { showOfficer?: boolean })
         <Text style={{ fontSize: 12.5, color: H.soft }}>
           {day.visits.length === 0 ? t('Nobody due or late today.') : t('{late} late · {today} due today', { late: day.late, today: day.due_today })}
         </Text>
-      </Hero>
+    </>
+  );
+
+  return (
+    <>
+      {part !== 'rest' && (part === 'top' ? <View style={{ gap: 16 }}>{top}</View> : <Hero>{top}</Hero>)}
+      {part !== 'top' && <>
 
       <GoldButton label={t('New client')} icon="person-add-outline" onPress={() => router.push('/officer/new-client')} />
       <Pressable onPress={() => router.push('/officer/collect')} accessibilityRole="button"
@@ -233,6 +238,7 @@ export function OfficerToday({ showOfficer = false }: { showOfficer?: boolean })
       <Pressable onPress={() => router.push('/officer')} accessibilityRole="button" style={{ paddingVertical: 8 }}>
         <Text style={{ color: colors.green, fontWeight: '700', fontSize: 15 }}>{t('More tools')}</Text>
       </Pressable>
+      </>}
     </>
   );
 }

@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { SafetyCard } from '@/components/safety-card';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -75,15 +74,19 @@ export default function Home() {
 
   // Members get Direction C's full-green top: greeting and the next payment on green, everything else on a light sheet.
   const memberTop = active && showMember && !staff;
+  const officerTop = profile?.role === 'officer';
+  const deskTop = staff && profile?.role !== 'officer';
+  // Every home has the same full-green top: members their next payment, officers today's collections, staff their jobs.
+  const greenTop = memberTop || officerTop || deskTop;
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: memberTop ? H.bg : colors.paper }} edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: greenTop ? H.bg : colors.paper }} edges={['top']}>
       <PullScrollView contentContainerStyle={{ padding: space.lg, gap: 14, paddingBottom: 120, flexGrow: 1, backgroundColor: colors.paper }} onRefresh={load}>
-        <View style={memberTop ? { backgroundColor: H.bg, marginHorizontal: -space.lg, marginTop: -space.lg, paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: 48, gap: 26 } : undefined}>
+        <View style={greenTop ? { backgroundColor: H.bg, marginHorizontal: -space.lg, marginTop: -space.lg, paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: 48, gap: 26 } : undefined}>
         <View style={styles.header}>
           <Avatar name={profile?.full_name ?? profile?.phone} />
           <View style={{ flex: 1 }}>
-            <Text style={[styles.hello, memberTop && { color: H.cream }]}>{first ? `Habari, ${first}` : 'Habari'}</Text>
-            <Text style={[styles.sub, memberTop && { color: H.soft }]}>{active ? new Date().toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' }) : t('Let’s get you set up')}</Text>
+            <Text style={[styles.hello, greenTop && { color: H.cream }]}>{first ? `Habari, ${first}` : 'Habari'}</Text>
+            <Text style={[styles.sub, greenTop && { color: H.soft }]}>{active ? new Date().toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' }) : t('Let’s get you set up')}</Text>
           </View>
           {(profile?.role === 'admin' || profile?.role === 'operations') && (
             <Pressable onPress={() => router.push('/admin')} accessibilityLabel={t('Open admin')} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
@@ -92,8 +95,10 @@ export default function Home() {
           )}
         </View>
         {memberTop && <MemberHome part="top" summary={summary} requests={requests} instalments={instalments as never} savingsMinor={savings} today={todayIso()} />}
+        {officerTop && <OfficerToday part="top" />}
+        {deskTop && <DeskHome part="top" />}
         </View>
-        {memberTop && <View style={{ backgroundColor: colors.paper, marginHorizontal: -space.lg, marginTop: -46, height: 32, borderTopLeftRadius: 32, borderTopRightRadius: 32 }} />}
+        {greenTop && <View style={{ backgroundColor: colors.paper, marginHorizontal: -space.lg, marginTop: -46, marginBottom: -14, height: 32, borderTopLeftRadius: 32, borderTopRightRadius: 32 }} />}
 
         {canEnableFingerprint && !bioDismissed && (
           <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
@@ -116,9 +121,9 @@ export default function Home() {
           </Card>
         )}
 
-        {staff && profile?.role !== 'officer' && <DeskHome />}
+        {deskTop && <DeskHome part="rest" />}
 
-        {profile?.role === 'officer' && <OfficerToday />}
+        {officerTop && <OfficerToday part="rest" />}
 
 
         {active && showMember && !memberTop && (
@@ -217,7 +222,6 @@ export default function Home() {
                 />
               </Card>
             )}
-            {!staff && <SafetyCard />}
           </>
         )}
       </PullScrollView>

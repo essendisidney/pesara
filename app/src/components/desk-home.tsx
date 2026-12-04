@@ -5,7 +5,7 @@ import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { SoftCard, TaskRow, shillings } from '@/components/premium';
+import { H, SoftCard, TaskRow, shillings } from '@/components/premium';
 import { ErrorText } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
 import { useT } from '@/lib/i18n';
@@ -25,7 +25,7 @@ const TITLE: Record<Desk['desk'], string> = {
   ceo: 'CEO', finance: 'Finance', operations: 'Operations', growth: 'Growth', owner: 'Owner',
 };
 
-export function DeskHome() {
+export function DeskHome({ part }: { part?: 'top' | 'rest' } = {}) {
   const t = useT();
   const [d, setD] = useState<Desk | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -45,12 +45,21 @@ export function DeskHome() {
   const standing = d.jobs.filter((j) => j.count < 0);
   const go = (route: string) => router.push(route as Href);
 
+  if (part === 'top') {
+    const n = due.reduce((a, j) => a + j.count, 0);
+    return (
+      <View style={{ gap: 6 }}>
+        <Text style={{ color: H.soft, fontSize: 15 }}>{t(TITLE[d.desk])}</Text>
+        <Text style={{ color: H.cream, fontFamily: fonts.figure, fontSize: 56, lineHeight: 60 }}>{String(n)}</Text>
+        <Text style={{ color: H.soft, fontSize: 15 }}>{n === 0 ? t('All clear. Nothing is waiting for you.') : n === 1 ? t('thing waiting for you today') : t('things waiting for you today')}</Text>
+      </View>
+    );
+  }
   return (
     <View style={{ gap: 14 }}>
       <SoftCard>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 4 }}>
           <Text style={{ fontFamily: fonts.displayMedium, fontSize: 20, color: colors.ink }}>{t('Your jobs today')}</Text>
-          <Text style={{ fontSize: 12, fontWeight: '700', color: colors.muted, letterSpacing: 0.5 }}>{t(TITLE[d.desk])}</Text>
         </View>
         {due.length === 0 && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14 }}>

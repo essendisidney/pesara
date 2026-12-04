@@ -135,16 +135,12 @@ export function MemberHome({ summary, requests, instalments, savingsMinor, today
 
       <RewardsCard requests={requests} />
 
-      {(last || savingsMinor > 0) && (
+      {last && (
         <SoftCard>
           {last && (
-            <TaskRow icon="checkmark" tone="good" title={t('Payment received')} last={!(savingsMinor > 0)}
+            <TaskRow icon="checkmark" tone="good" title={t('Payment received')} last
               sub={`${day(last.received_at.slice(0, 10), { weekday: 'short', day: 'numeric', month: 'short' })}${last.reference ? ` · ${last.reference}` : ''}`}
               right={<Text style={{ fontWeight: '700', fontSize: 15, color: colors.ink, fontVariant: ['tabular-nums'] }}>{shillings(last.amount_minor)}</Text>} />
-          )}
-          {savingsMinor > 0 && (
-            <TaskRow icon="wallet-outline" tone="gold" title={t('Savings')} sub={t('Withdraw to M-Pesa any time')} last
-              right={<Text style={{ fontWeight: '700', fontSize: 15, color: colors.ink, fontVariant: ['tabular-nums'] }}>{shillings(savingsMinor)}</Text>} />
           )}
         </SoftCard>
       )}

@@ -1509,6 +1509,8 @@ export const SW: Record<string, string> = {
   "the amount you want to pay": "kiasi unachotaka kulipa",
   "then {n} × about {weekly} every week": "kisha {n} × takriban {weekly} kila wiki",
   "then {n} × {weekly} every week": "kisha {n} × {weekly} kila wiki",
+  "thing waiting for you today": "jambo moja linakusubiri leo",
+  "things waiting for you today": "mambo yanakusubiri leo",
   "updated {date}": "imesasishwa {date}",
   "waiting for Pesara to confirm": "inasubiri Pesara kuthibitisha",
   "you": "wewe",
