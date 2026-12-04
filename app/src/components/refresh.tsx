@@ -97,6 +97,11 @@ const TRIGGER = 76; // pull this far (px) and let go to refresh
  * The browser's own pull-to-refresh does not reach inside the app, so on the web we follow the
  * finger ourselves; in the native app the system refresh control is used.
  */
+// The screen's scroll view that is open now, so a screen can bring a confirmation into view after saving.
+let openScroll: { scrollTo: (o: { y: number; animated?: boolean }) => void } | null = null;
+/** Scroll the open screen back to the top (e.g. to show a "Sent" message placed there). */
+export function scrollToTop() { openScroll?.scrollTo({ y: 0, animated: true }); }
+
 export function PullScrollView({ onRefresh, children, contentContainerStyle, style }: {
   onRefresh?: () => unknown | Promise<unknown>;
   children: ReactNode;
@@ -129,7 +134,7 @@ export function PullScrollView({ onRefresh, children, contentContainerStyle, sty
 
   if (native || !onRefresh) {
     return (
-      <ScrollView style={style} contentContainerStyle={contentContainerStyle} keyboardShouldPersistTaps="handled"
+      <ScrollView ref={(r) => { if (r) openScroll = r; }} style={style} contentContainerStyle={contentContainerStyle} keyboardShouldPersistTaps="handled"
         refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={run} tintColor={colors.green} colors={[colors.green]} /> : undefined}>
         {children}
       </ScrollView>
@@ -149,6 +154,7 @@ export function PullScrollView({ onRefresh, children, contentContainerStyle, sty
         {refreshing ? <RestockLoader caption={false} /> : <RestockLoader progress={progress} caption={false} />}
       </Animated.View>
       <ScrollView
+        ref={(r) => { if (r) openScroll = r; }}
         style={{ flex: 1, overscrollBehaviorY: 'contain' } as ViewStyle}
         contentContainerStyle={{ flexGrow: 1 }}
         keyboardShouldPersistTaps="handled"

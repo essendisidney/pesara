@@ -8,7 +8,7 @@ import { useAuth } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
 import { InvestorView, loadInvestorView } from '@/lib/investor';
 import { formatDate, formatKsh } from '@/lib/money';
-import { TopFigure, TopStats, shortKsh } from '@/components/top';
+import { TopFigure, TopSkeleton, TopStats, shortKsh } from '@/components/top';
 import { View } from 'react-native';
 
 export default function InvestorHome() {
@@ -29,7 +29,7 @@ export default function InvestorHome() {
           { label: 'Share of the book', value: a.portion_now == null ? '–' : `${(Number(a.portion_now) * 100).toFixed(1)}%` },
           { label: 'Return a year', value: a.annual_return_pct == null ? '–' : `${a.annual_return_pct}%` },
         ]} />
-      </View> : undefined}>
+      </View> : !v && !err ? <TopSkeleton /> : undefined}>
       {err ? <Body muted>{err}</Body> : !v ? <Loading /> : <InvestorDashboard v={v} hideTop={!!a} />}
       <Body muted>Your capital funds Pesara stock orders under a Mudaraba agreement. Profit is shared only from what Pesara actually earns; it is not guaranteed, and write-offs come off capital in the same share.</Body>
       <Button label="Sign out" variant="ghost" icon="log-out-outline" onPress={signOut} />

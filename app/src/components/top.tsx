@@ -98,3 +98,17 @@ export function TopButton({ label, icon, onPress }: { label: string; icon?: Icon
     </Pressable>
   );
 }
+
+/** While a screen loads: the same green top with soft placeholder bars, so the page never jumps from plain to green. */
+export function TopSkeleton({ lines = 2 }: { lines?: number }) {
+  const bar = (w: number | `${number}%`, h: number) => <View style={{ width: w, height: h, borderRadius: h / 2, backgroundColor: T.chip }} />;
+  return (
+    <View style={{ gap: 14 }} accessibilityLabel="Loading">
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: T.chip }} />
+        <View style={{ flex: 1, gap: 8 }}>{bar('60%', 16)}{bar('85%', 11)}</View>
+      </View>
+      {Array.from({ length: lines }).map((_, i) => <View key={i}>{bar(i ? '45%' : '70%', i ? 12 : 30)}</View>)}
+    </View>
+  );
+}

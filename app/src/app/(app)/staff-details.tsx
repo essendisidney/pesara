@@ -3,11 +3,11 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import { ToggleRow } from '@/components/toggle';
-import { Body, Button, Card, Empty, ErrorText, Field, Loading, ScrollScreen, Segmented } from '@/components/ui';
+import { Body, Button, Card, Empty, ErrorText, Field, Loading, ScrollScreen, Segmented, goBack } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
 import { useT } from '@/lib/i18n';
-import { TopChips, TopTitle } from '@/components/top';
+import { TopChips, TopTitle, TopSkeleton } from '@/components/top';
 import { View } from 'react-native';
 import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
@@ -47,10 +47,10 @@ export default function StaffDetails() {
     const { error: e } = await supabase.rpc('save_my_staff_details', { p: { ...f, consent } });
     setBusy(false);
     if (e) return setError(friendlyError(e));
-    router.back();
+    goBack();
   }
 
-  if (row === undefined) return <ScrollScreen title={t('My staff details')}><Loading /></ScrollScreen>;
+  if (row === undefined) return <ScrollScreen title={t('My staff details')} top={<TopSkeleton />}><Loading /></ScrollScreen>;
   if (!row) return <ScrollScreen title={t('My staff details')}><Empty icon="briefcase-outline" title={t('No staff record')} body={t('Ask Pesara to add you as staff.')} /></ScrollScreen>;
 
   const bank = f.pay_method === 'bank';

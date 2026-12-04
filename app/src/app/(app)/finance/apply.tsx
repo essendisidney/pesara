@@ -11,7 +11,7 @@ import { supabase } from '@/lib/supabase';
 import { GUARANTOR_LABEL, PRODUCT_ICON, type FinancingProduct, type GuarantorRole } from '@/lib/types';
 import { colors } from '@/theme';
 import { useT } from '@/lib/i18n';
-import { TopChips, TopTitle } from '@/components/top';
+import { TopChips, TopTitle, TopSkeleton } from '@/components/top';
 
 type Line = { name: string; qty: string; price: string };
 const blank: Line = { name: '', qty: '1', price: '' };
@@ -52,7 +52,7 @@ export default function Apply() {
     supabase.from('financing_products').select('*').eq('code', code).single().then(({ data }) => setProduct(data as FinancingProduct));
   }, [code]);
 
-  if (!product) return <ScrollScreen title={t('Finance')}><Loading /></ScrollScreen>;
+  if (!product) return <ScrollScreen title={t('Finance')} top={<TopSkeleton />}><Loading /></ScrollScreen>;
   const qard = product.structure === 'qard';
   const school = product.code === 'school_fees';
 

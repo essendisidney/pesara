@@ -1,10 +1,11 @@
+import { TopSkeleton } from '@/components/top';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { H, Hero } from '@/components/premium';
 
-import { Body, Button, Card, ErrorText, Field, Heading, Loading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
+import { Body, Button, Card, ErrorText, Field, Heading, Loading, Pill, Row, ScrollScreen, Segmented, goBack } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
 import { formatDate, formatKsh } from '@/lib/money';
@@ -80,10 +81,10 @@ export default function ReviewMember() {
     const { error: e } = await supabase.rpc('review_member', { p_member: id, p_decision: decision, p_note: note });
     setBusy(null);
     if (e) return setError(friendlyError(e));
-    router.back();
+    goBack();
   }
 
-  if (!m) return <ScrollScreen title="Review member"><Loading /></ScrollScreen>;
+  if (!m) return <ScrollScreen title="Review member" top={<TopSkeleton />}><Loading /></ScrollScreen>;
 
   const photo = (path: string | null, label: string) => (
     <Card key={label}>

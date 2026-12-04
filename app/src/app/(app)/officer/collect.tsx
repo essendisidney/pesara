@@ -1,4 +1,5 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { scrollToTop } from '@/components/refresh';
 import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -53,11 +54,11 @@ export default function Collect() {
   const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [groups, setGroups] = useState<Group[]>([]);
-  const { group: startGroup } = useLocalSearchParams<{ group?: string }>();
+  const { group: startGroup, phone: startPhone } = useLocalSearchParams<{ group?: string; phone?: string }>();
   const [group, setGroup] = useState<string | null>(startGroup ?? null);
   // Each client shows only the order payment; registration, passbook, monthly fee, savings and sadaqah open on tap.
   const [openExtra, setOpenExtra] = useState<Set<string>>(new Set());
-  const [find, setFind] = useState('');
+  const [find, setFind] = useState(startPhone ? String(startPhone).replace(/^\+?254/, '0') : '');
 
   const load = useCallback(async () => {
     const [{ data: p }, { data: h }] = await Promise.all([
@@ -127,6 +128,7 @@ export default function Collect() {
       ? t('No signal: {amount} saved on this phone. It sends itself later.', { amount: formatKsh(sentMinor), n: lines.length })
       : t('Sent for checking: {amount} for {n} member(s).', { amount: formatKsh(sentMinor), n: lines.length }));
     setPicks({}); setPayments([{ ...EMPTY_PAYMENT }]);
+    scrollToTop();
     load();
   }
 
@@ -135,9 +137,17 @@ export default function Collect() {
   return (
     <ScrollScreen title={t('Send collections')} onRefresh={load}>
       <OutboxBanner />
+      {done && (
+        <View style={{ backgroundColor: H.gold, borderRadius: 22, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: H.bg, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: H.gold, fontWeight: '900', fontSize: 18 }}>✓</Text>
+          </View>
+          <Text style={{ color: H.bg, fontWeight: '700', flex: 1, fontSize: 15 }}>{done}</Text>
+        </View>
+      )}
       <Body muted>{t('Pay what you collected to Paybill {p}, Account {a}. Then enter what each member paid and the M-Pesa code.', { p: pay.paybill, a: pay.account })}</Body>
       {people.length === 0 && <Body muted>{t('Only members you registered show here.')}</Body>}
-      {people.length > 5 && <Field label="" value={find} onChangeText={setFind} placeholder={t('Find a client by name or phone')} />}
+      {(people.length > 5 || !!find) && <Field label="" value={find} onChangeText={setFind} placeholder={t('Find a client by name or phone')} />}
       {groups.length > 0 && (
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
@@ -227,14 +237,6 @@ export default function Collect() {
             <ErrorText>{t('Does not match: you collected {a} but the payments add up to {b}, a difference of {d}.', { a: formatKsh(total), b: formatKsh(sentMinor), d: formatKsh(Math.abs(total - sentMinor)) })}</ErrorText>
           )}
           {error && <ErrorText>{error}</ErrorText>}
-          {done && (
-            <View style={{ backgroundColor: H.gold, borderRadius: 22, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: H.bg, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ color: H.gold, fontWeight: '900', fontSize: 18 }}>✓</Text>
-              </View>
-              <Text style={{ color: H.bg, fontWeight: '700', flex: 1, fontSize: 15 }}>{done}</Text>
-            </View>
-          )}
           <Button label={t('Send for checking')} variant="accent" onPress={submit} loading={busy} disabled={total === 0} />
         </Card>
       )}

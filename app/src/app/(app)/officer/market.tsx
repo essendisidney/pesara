@@ -9,7 +9,7 @@ import { formatDate, formatKsh, shillingsToMinor } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
-import { shortKsh, TopStats, TopTitle } from '@/components/top';
+import { shortKsh, TopStats, TopTitle, TopSkeleton } from '@/components/top';
 
 type Listed = { id: string; name: string; phone: string | null; market: string | null; town: string | null; pays_via: string | null; note: string | null; orders: number; paid_minor: number; last_at: string | null };
 type Unlisted = { name: string; pays_via: string | null; orders: number; paid_minor: number; last_at: string | null };
@@ -55,7 +55,7 @@ export default function Market() {
     setMsg(t('Saved. Thank you.')); setP({ ...p, item: '', price: '' }); load();
   }
 
-  if (!list || !prices) return <ScrollScreen title={t('Wholesalers and prices')}><Loading /></ScrollScreen>;
+  if (!list || !prices) return <ScrollScreen title={t('Wholesalers and prices')} top={<TopSkeleton />}><Loading /></ScrollScreen>;
   return (
     <ScrollScreen title={t('Wholesalers and prices')} onRefresh={load} top={<View style={{ gap: 14 }}>
       <TopTitle icon="storefront-outline" title={t('Where our clients buy')} sub={t('Pesara pays wholesalers directly. Log the prices you see.')} />

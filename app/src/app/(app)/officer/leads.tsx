@@ -9,7 +9,7 @@ import { formatDate, formatKsh } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
-import { TopButton, TopStats, TopTitle } from '@/components/top';
+import { TopButton, TopStats, TopTitle, TopSkeleton } from '@/components/top';
 
 type Lead = {
   id: string; full_name: string; phone: string; area: string; business: string; amount_minor: number | null;
@@ -50,7 +50,7 @@ export default function Leads() {
     } });
   }
 
-  if (!rows) return <ScrollScreen title={t('Website leads')}><Loading /></ScrollScreen>;
+  if (!rows) return <ScrollScreen title={t('Website leads')} top={<TopSkeleton />}><Loading /></ScrollScreen>;
   return (
     <ScrollScreen title={t('Website leads')} onRefresh={load} top={<View style={{ gap: 14 }}>
       <TopTitle icon="globe-outline" title={t('Call them the same day.')} sub={link ? t('Everyone who asks through your link comes to you.') : undefined} />

@@ -1,3 +1,4 @@
+import { TopSkeleton } from '@/components/top';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
@@ -38,7 +39,7 @@ export default function Repayments() {
   const load = useCallback(() => supabase.rpc('repayment_watchlist').then(({ data }) => setRows((data as Line[]) ?? [])), []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  if (!rows) return <ScrollScreen title={t('Due and late')}><Loading /></ScrollScreen>;
+  if (!rows) return <ScrollScreen title={t('Due and late')} top={<TopSkeleton />}><Loading /></ScrollScreen>;
   const today = iso(new Date());
   const week = iso(new Date(Date.now() + 7 * 86400000));
   const bucket = (r: Line): Bucket =>

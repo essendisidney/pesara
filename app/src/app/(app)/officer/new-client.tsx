@@ -6,7 +6,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { Body, Button, Card, ErrorText, Field, Row, ScrollScreen, Segmented } from '@/components/ui';
+import { Body, Button, Card, ErrorText, Field, Row, ScrollScreen, Segmented, goBack } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
 import { callOrQueue } from '@/lib/outbox';
 import { supabase } from '@/lib/supabase';
@@ -45,7 +45,7 @@ export default function NewClient() {
   const [referrer, setReferrer] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ ref: string; name: string; registration_unpaid: boolean; queued?: boolean; refNote?: string } | null>(null);
+  const [done, setDone] = useState<{ ref: string; name: string; phone?: string; registration_unpaid: boolean; queued?: boolean; refNote?: string } | null>(null);
 
   const cost = shillingsToMinor(amount || '0') ?? 0;
   const q = cost >= 100000 ? expressQuote(cost, plan) : null;
@@ -80,7 +80,7 @@ export default function NewClient() {
       const { error: ge } = await supabase.rpc('add_group_member', { p_group: groupId, p_name: name.trim(), p_phone: p, p_role: 'member' });
       if (ge) refNote = [refNote, t('Not added to the group: {why}', { why: friendlyError(ge) ?? '' })].filter(Boolean).join(' ');
     }
-    setDone({ ref: r.ref, name: name.trim(), registration_unpaid: r.registration_unpaid, refNote });
+    setDone({ ref: r.ref, name: name.trim(), phone: p, registration_unpaid: r.registration_unpaid, refNote });
   }
 
   if (done) {
@@ -103,8 +103,12 @@ export default function NewClient() {
           </Text>
           {done.refNote && <ErrorText>{done.refNote}</ErrorText>}
         </View>
-        <Button label={t('Enter another client')} icon="person-add-outline" onPress={() => { setDone(null); setGroupId(null); setName(''); setPhone(''); setBusiness(''); setAmount(''); setNote(''); setMpesa(''); }} />
-        <Button label={t('Back to field officer')} variant="ghost" onPress={() => router.back()} />
+        {!done.queued && done.phone && (
+          <Button label={t('Record what they paid')} variant="accent" icon="cash-outline"
+            onPress={() => router.push({ pathname: '/officer/collect', params: { phone: done.phone! } })} />
+        )}
+        <Button label={t('Enter another client')} variant="ghost" icon="person-add-outline" onPress={() => { setDone(null); setGroupId(null); setName(''); setPhone(''); setBusiness(''); setAmount(''); setNote(''); setMpesa(''); }} />
+        <Button label={t('Back to field officer')} variant="ghost" onPress={() => goBack()} />
       </ScrollScreen>
     );
   }

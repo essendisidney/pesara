@@ -20,7 +20,7 @@ import {
   type Duka, type FinancingPlan, type FinancingProduct, type Guarantor, type Instalment, type MemberFee, type StockRequest,
 } from '@/lib/types';
 import { colors } from '@/theme';
-import { TopChips, TopFigure, TopTitle } from '@/components/top';
+import { TopChips, TopFigure, TopTitle, TopSkeleton } from '@/components/top';
 
 type Method = 'cash' | 'bank' | 'mpesa';
 type Payment = { id: string; amount_minor: number; method: string; reference: string; received_at: string };
@@ -149,7 +149,7 @@ export default function AdminStock() {
     run('pay', 'record_stock_payment', { p_request: id, p_amount_minor: a, p_reference: reference.trim(), p_method: payMethod });
   }
 
-  if (!req || !product) return <ScrollScreen title="Request"><Loading /></ScrollScreen>;
+  if (!req || !product) return <ScrollScreen title="Request" top={<TopSkeleton />}><Loading /></ScrollScreen>;
 
   const qard = product.structure === 'qard';
   const limit = savingsLimit(s, product.savings_multiple);

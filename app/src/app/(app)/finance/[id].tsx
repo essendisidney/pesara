@@ -1,3 +1,4 @@
+import { TopButton, TopChips, TopFigure, TopSkeleton, TopTitle } from '@/components/top';
 import { Ionicons } from '@expo/vector-icons';
 import { BRASS } from '@/components/lux';
 import { ContractsCard } from '@/components/contract-view';
@@ -44,16 +45,20 @@ export default function FinanceDetail() {
   const [busy, setBusy] = useState<string | null>(null);
   const [upfront, setUpfront] = useState<MemberFee | null>(null);
   const [guarantors, setGuarantors] = useState<Guarantor[]>([]);
+  const [signed, setSigned] = useState<boolean | null>(null);
   const [refund, setRefund] = useState<{ deposit_minor: number; fee_minor: number; reference: string | null; created_at: string } | null>(null);
 
   const load = useCallback(async () => {
-    const [{ data: r }, { data: i }, { data: f }, { data: g }, { data: x }] = await Promise.all([
+    const [{ data: r }, { data: i }, { data: f }, { data: g }, { data: x }, { data: c }] = await Promise.all([
       supabase.from('stock_requests').select('*').eq('id', id).single(),
       supabase.from('stock_instalments').select('*').eq('request_id', id).order('seq'),
       supabase.from('member_fees').select('*').eq('request_id', id).maybeSingle(),
       supabase.from('request_guarantors').select('role, full_name, phone, relationship').eq('request_id', id),
       supabase.from('order_refunds').select('deposit_minor, fee_minor, reference, created_at').eq('request_id', id).maybeSingle(),
+      supabase.from('contracts').select('status').eq('request_id', id).eq('kind', 'murabaha').neq('status', 'void'),
     ]);
+    const cs = (c as { status: string }[] | null) ?? [];
+    setSigned(cs.length ? cs.every((k) => k.status === 'signed') : null);
     setRefund(x as typeof refund);
     const request = r as StockRequest;
     setReq(request);
@@ -86,7 +91,7 @@ export default function FinanceDetail() {
     );
   }
 
-  if (!req || !product) return <ScrollScreen title={t('Financing')}><Loading /></ScrollScreen>;
+  if (!req || !product) return <ScrollScreen title={t('Financing')} top={<TopSkeleton />}><Loading /></ScrollScreen>;
 
   const qard = product.structure === 'qard';
   const today = todayIso();
@@ -96,9 +101,31 @@ export default function FinanceDetail() {
   const closed = ['declined', 'rejected', 'cancelled', 'expired'].includes(req.status);
   const stepIndex = ORDER.indexOf(req.status === 'delivered' ? 'supplier_paid' : req.status);
 
+  const upfrontMinor = upfront ? upfront.amount_minor : req.deposit_minor + (req.processing_fee_minor ?? 0);
+  const weekly = req.sale_price_minor != null && req.instalment_count ? Math.ceil(req.sale_price_minor / req.instalment_count / 100) * 100 : null;
+  // Every state has a green top, so the page never jumps from green (loading) to plain, and the next step is always first.
+  const stateTop = closed ? <TopTitle icon="close-circle-outline" title={t(STATUS_LABEL[req.status])} sub={req.ref} />
+    : req.status === 'completed' ? <TopTitle icon="checkmark-circle-outline" title={t('Fully paid. Asante!')} sub={t('Paying on time raises how much stock you can order next time.')} />
+    : req.status === 'requested' ? <TopTitle icon="time-outline" title={t('We are getting your price')} sub={t('We are checking with the wholesaler. You will get the price by SMS.')} />
+    : req.status === 'offered' && req.sale_price_minor != null ? <View style={{ gap: 14 }}>
+        <TopFigure label={t('Your fixed price')} value={formatKsh(req.sale_price_minor)}
+          note={weekly ? t('{now} now, then {n} weekly payments of about {w}', { now: formatKsh(upfrontMinor), n: req.instalment_count ?? 0, w: formatKsh(weekly) }) : undefined} />
+        <TopChips items={[{ icon: 'pricetag-outline', label: t('Price never changes') }, { icon: 'close-circle-outline', label: t('No late charges') }]} />
+        <TopButton label={t('Accept offer')} icon="checkmark-circle-outline" onPress={confirmAccept} />
+      </View>
+    : req.status === 'accepted' ? <View style={{ gap: 14 }}>
+        <TopTitle icon="footsteps-outline" title={t('Two steps and we buy your stock')} sub={req.ref} />
+        <TopChips items={[
+          { icon: signed ? 'checkmark-circle' : 'create-outline', label: signed ? t('Agreement signed') : t('1. Sign the agreement'), done: !!signed },
+          { icon: upfront && upfront.status !== 'due' ? 'checkmark-circle' : 'cash-outline',
+            label: upfront && upfront.status !== 'due' ? t('Upfront paid') : t('2. Pay {amount}', { amount: formatKsh(upfrontMinor) }), done: !!upfront && upfront.status !== 'due' },
+        ]} />
+      </View>
+    : undefined;
+
   return (
     <ScrollScreen title={t(product.name)} onRefresh={load}
-      top={req.sale_price_minor != null && req.status !== 'offered' && !closed && req.status !== 'completed' ? <View style={{ gap: 14 }}>
+      top={stateTop ?? (req.sale_price_minor != null ? <View style={{ gap: 14 }}>
           <Text style={{ color: H.soft, fontSize: 14 }}>{`${req.ref} · ${t(STATUS_LABEL[req.status])}`}</Text>
           <View style={{ gap: 4 }}>
             <Text style={{ color: H.soft, fontSize: 15 }}>{t('Left to pay')}</Text>
@@ -117,7 +144,7 @@ export default function FinanceDetail() {
               </Text>
             </View>
           )}
-      </View> : undefined}>
+      </View> : <TopTitle icon="wallet-outline" title={req.ref} sub={t(STATUS_LABEL[req.status])} />)}>
       {!(repaying && req.sale_price_minor != null) && <Card>
         <ListItem icon={PRODUCT_ICON[product.code] ?? 'wallet'} tone={qard ? 'yellow' : 'green'} title={req.ref} subtitle={t(STATUS_LABEL[req.status])} />
         {!closed && (
@@ -139,7 +166,6 @@ export default function FinanceDetail() {
         {refund && refund.deposit_minor + refund.fee_minor > 0 && (
           <Body>{t('We sent {amount} back to you on {date}, ref {ref}.', { amount: formatKsh(refund.deposit_minor + refund.fee_minor), date: formatDate(refund.created_at), ref: refund.reference ?? '' })}</Body>
         )}
-        {req.status === 'requested' && <Body muted>{t('We are checking with the wholesaler. You will get the price by SMS.')}</Body>}
       </Card>}
 
       {req.status === 'completed' && (

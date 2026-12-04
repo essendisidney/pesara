@@ -14,7 +14,7 @@ import { useLang } from '@/lib/i18n';
 import { formatDate, formatKsh } from '@/lib/money';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
-import { shortKsh, TopStats, TopTitle } from '@/components/top';
+import { shortKsh, TopStats, TopTitle, TopSkeleton } from '@/components/top';
 
 type Emp = { id: string; full_name: string; job_title: string; start_date: string; annual_leave_days: number; phone: string };
 type EmpContract = { id: string; status: 'pending' | 'signed' | 'void'; body: string; body_sha256: string; signed_name: string | null; signed_at: string | null; signature_sha256: string | null };
@@ -66,7 +66,7 @@ export default function MyWork() {
 
   const month = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString(locale, { month: 'long', year: 'numeric' });
 
-  if (emp === undefined) return <ScrollScreen title={t('My work')}><Loading /></ScrollScreen>;
+  if (emp === undefined) return <ScrollScreen title={t('My work')} top={<TopSkeleton />}><Loading /></ScrollScreen>;
   if (!emp) return <ScrollScreen title={t('My work')}><Empty icon="briefcase-outline" title={t('No staff record')} body={t('Ask Pesara to add you as staff.')} /></ScrollScreen>;
 
   const c: Contract | null = contract ? { kind: 'employment', status: contract.status, body: contract.body, name: emp.full_name,

@@ -1,3 +1,4 @@
+import { TopSkeleton } from '@/components/top';
 import { useEffect, useState } from 'react';
 import { Platform, Share, Text, View } from 'react-native';
 
@@ -22,7 +23,7 @@ export default function MyRecord() {
     supabase.rpc('my_record').then(({ data }) => setR(data as Rec));
     supabase.rpc('sadaqah_summary').then(({ data }) => setS(data as Sadaqah));
   }, []);
-  if (!r) return <ScrollScreen title={t('My Pesara record')}><Loading /></ScrollScreen>;
+  if (!r) return <ScrollScreen title={t('My Pesara record')} top={<TopSkeleton />}><Loading /></ScrollScreen>;
   const pct = r.payments > 0 ? Math.round((100 * r.on_time) / r.payments) : null;
   const text = [
     t('Pesara record for {name} ({no})', { name: r.name ?? '', no: r.member_no ?? '' }),

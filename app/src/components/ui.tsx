@@ -70,6 +70,11 @@ export function GreenTop({ children, offsetTop = space.lg }: { children: ReactNo
   );
 }
 
+/** Back, or home when the screen was opened directly (a link from an SMS, a refresh) and there is nowhere to go back to. */
+export function goBack() {
+  if (router.canGoBack()) router.back(); else router.replace('/');
+}
+
 export function ScrollScreen({ children, title, back = true, onRefresh, top }: {
   children: ReactNode; title?: string; back?: boolean; onRefresh?: () => unknown | Promise<unknown>;
   /** Content for a full-green top under the title (Direction C). */
@@ -81,7 +86,7 @@ export function ScrollScreen({ children, title, back = true, onRefresh, top }: {
       {(title || back) && (
         <View style={styles.header}>
           {back && (
-            <Pressable accessibilityRole="button" accessibilityLabel={tr('Back')} onPress={() => router.back()} hitSlop={12}
+            <Pressable accessibilityRole="button" accessibilityLabel={tr('Back')} onPress={goBack} hitSlop={12}
               style={[styles.backBtn, top != null && { backgroundColor: 'rgba(255,255,255,0.12)', shadowOpacity: 0 }]}>
               <Ionicons name="chevron-back" size={22} color={top != null ? '#F8F6EF' : colors.ink} />
             </Pressable>
