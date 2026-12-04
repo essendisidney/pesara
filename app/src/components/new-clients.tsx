@@ -16,7 +16,7 @@ import { colors } from '@/theme';
 type Fee = { id: string; amount_minor: number; status: string } | null;
 type Item = {
   id: string; ref: string; status: string; name: string | null; phone: string; member_no: string | null;
-  business: string | null; location: string | null; officer: string | null; amount_minor: number; sale_price_minor: number | null;
+  business: string | null; location: string | null; note?: string | null; officer: string | null; amount_minor: number; sale_price_minor: number | null;
   upfront: (Fee & { reference: string | null }) | null; registration: Fee;
   contract: { id: string; status: string; link_sent: boolean } | null; payout_ref: string | null;
 };
@@ -114,6 +114,7 @@ function ClientCard({ x, finance, onChange }: { x: Item; finance: boolean; onCha
         <Pill label={s.label} tone={s.tone} />
       </View>
       <Body muted>{[x.ref, x.member_no, x.business, x.location, x.officer ? `Officer ${x.officer}` : null].filter(Boolean).join(' · ')}</Body>
+      {!!x.note && <Body>{x.note}</Body>}
       <Row label="Stock" value={formatKsh(x.amount_minor)} />
       {x.sale_price_minor != null && x.status !== 'requested' && <Row label="Price" value={formatKsh(x.sale_price_minor)} />}
       {x.upfront && <Row label="Deposit and fee" value={`${formatKsh(x.upfront.amount_minor)} · ${x.upfront.status === 'due' ? 'not recorded' : 'paid'}`} />}

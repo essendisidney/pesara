@@ -24,16 +24,6 @@ import { useT } from '@/lib/i18n';
 import { usePayTo } from '@/lib/pay-to';
 import { dateLocale } from '@/lib/lang-state';
 
-// Field officer shortcuts: dark tiles so the work tools stand apart from the member's own money.
-function WorkTile({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.workTile, pressed && { transform: [{ scale: 0.95 }] }]}>
-      <Ionicons name={icon} size={22} color={colors.yellow} />
-      <Text style={styles.workLabel} numberOfLines={1}>{label}</Text>
-    </Pressable>
-  );
-}
-
 export default function Home() {
   const { session, profile, refreshProfile } = useAuth();
   const t = useT();
@@ -124,13 +114,6 @@ export default function Home() {
 
         {profile?.role === 'officer' && <OfficerToday />}
 
-        {profile?.role === 'officer' && (
-          <View style={styles.workGrid}>
-            <WorkTile icon="repeat" label={t('Repeat order')} onPress={() => router.push('/officer/express')} />
-            <WorkTile icon="calendar" label={t('Due & late')} onPress={() => router.push('/officer/repayments')} />
-            <WorkTile icon="grid" label={t('More')} onPress={() => router.push('/officer')} />
-          </View>
-        )}
 
         {active && showMember && (
           <Pressable onPress={() => router.push('/pay')} accessibilityRole="button" style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: 16, padding: 14 }, pressed && { opacity: 0.9 }]}>
@@ -245,14 +228,11 @@ const styles = StyleSheet.create({
   quick: { alignItems: 'center', gap: 8, flex: 1 },
   quickTile: { width: '100%', aspectRatio: 1.15, maxHeight: 72, borderRadius: 20, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', ...shadow },
   quickLabel: { fontSize: 12, fontWeight: '700', color: colors.ink },
-  workGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  workTile: { flexBasis: '30%', flexGrow: 1, backgroundColor: colors.green, borderRadius: 20, paddingVertical: 16, alignItems: 'center', gap: 6 },
   today: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.card, borderRadius: 22, padding: 16, ...shadow },
   todayLabel: { fontSize: 12, fontWeight: '700', color: colors.muted, letterSpacing: 0.2 },
   todayMain: { fontSize: 19, fontFamily: fonts.display, color: colors.ink, letterSpacing: -0.3 },
   todaySub: { fontSize: 13, color: colors.muted },
   todayBadge: { width: 46, height: 46, borderRadius: 15, backgroundColor: colors.greenSoft, alignItems: 'center', justifyContent: 'center' },
-  workLabel: { fontSize: 12, fontWeight: '700', color: '#fff' },
   cardTitle: { fontSize: 19, fontFamily: fonts.display, color: colors.ink, letterSpacing: -0.3 },
   cardBody: { fontSize: 15, color: colors.muted, lineHeight: 22 },
   note: { backgroundColor: colors.yellowSoft, borderRadius: 14, padding: 12, gap: 2 },

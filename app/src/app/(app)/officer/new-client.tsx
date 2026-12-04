@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { Body, Button, Card, ErrorText, Field, Heading, Row, ScrollScreen, Segmented } from '@/components/ui';
+import { Body, Button, Card, ErrorText, Field, Row, ScrollScreen, Segmented } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
 import { callOrQueue } from '@/lib/outbox';
 import { supabase } from '@/lib/supabase';
@@ -16,6 +16,10 @@ import { formatKenyanPhone, normalizeKenyanPhone } from '@/lib/phone';
 import { colors } from '@/theme';
 
 const REGISTRATION = 60000;
+const AMOUNTS = ['5000', '10000', '15000'];
+const KINDS = ['Duka', 'Mboga', 'Kiosk'];
+// The officer's last area, so the location is usually already right.
+const lastTown = () => { try { return window.localStorage.getItem('pesara.lastTown') ?? ''; } catch { return ''; } };
 
 export default function NewClient() {
   const t = useT();
@@ -26,7 +30,9 @@ export default function NewClient() {
   const [phone, setPhone] = useState(lead.phone ?? '');
   const [business, setBusiness] = useState(lead.business ?? '');
   const [amount, setAmount] = useState(lead.amount ?? '');
-  const [town, setTown] = useState(lead.town ?? '');
+  const [town, setTown] = useState(lead.town ?? lastTown());
+  const [mpesa, setMpesa] = useState('');
+  const [extra, setExtra] = useState(false);
   const [plan, setPlan] = useState<ExpressPlan>('duka_30');
   const [note, setNote] = useState('');
   const [referrer, setReferrer] = useState('');
@@ -43,9 +49,13 @@ export default function NewClient() {
     const p = normalizeKenyanPhone(phone);
     if (!p) return setError(t('Enter the client’s phone number, e.g. 0712 345 678.'));
     if (!q) return setError(t('Enter the amount of stock, from KSh 1,000.'));
+    const code = mpesa.trim().toUpperCase();
+    if (code && !/^[A-Z0-9]{10}$/.test(code)) return setError(t('The M-Pesa code has 10 letters and numbers, e.g. UL4JA54H0Q.'));
+    try { window.localStorage.setItem('pesara.lastTown', town.trim()); } catch { /* fine */ }
     setBusy(true);
     const res = await callOrQueue('officer_new_client', {
-      p_name: name, p_phone: p, p_business: business, p_town: town, p_amount_minor: cost, p_plan: plan, p_note: note,
+      p_name: name, p_phone: p, p_business: business, p_town: town, p_amount_minor: cost, p_plan: plan,
+      p_note: [code && `Paid: M-Pesa ${code}`, note.trim()].filter(Boolean).join('. '),
     }, `${name.trim()} · ${formatKsh(cost)}`);
     setBusy(false);
     if (res.queued) return setDone({ ref: t('saved on this phone'), name: name.trim(), registration_unpaid: true, queued: true });
@@ -70,43 +80,53 @@ export default function NewClient() {
           <Body muted>{t('Paybill {p}, Account {a}.', { p: pay.paybill, a: pay.account })}</Body>
           {done.refNote && <ErrorText>{done.refNote}</ErrorText>}
         </Card>
-        <Button label={t('Enter another client')} icon="person-add-outline" onPress={() => { setDone(null); setName(''); setPhone(''); setBusiness(''); setAmount(''); setTown(''); setNote(''); }} />
+        <Button label={t('Enter another client')} icon="person-add-outline" onPress={() => { setDone(null); setName(''); setPhone(''); setBusiness(''); setAmount(''); setNote(''); setMpesa(''); }} />
         <Button label={t('Back to field officer')} variant="ghost" onPress={() => router.back()} />
       </ScrollScreen>
     );
   }
 
   return (
-    <ScrollScreen title={t('New client and order')}>
-      <Body muted>{t('Fill this in with the client.')}</Body>
+    <ScrollScreen title={t('New client')}>
       <Card>
-        <Field label={t('Full name')} value={name} onChangeText={setName} autoCapitalize="words" placeholder="Lilian Wangui" />
-        <Field label={t('Phone number')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="0714 553 926"
+        <Field label={t('Name')} value={name} onChangeText={setName} autoCapitalize="words" placeholder="Lilian Wangui" />
+        <Field label={t('Phone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="0714 553 926"
           hint={normalizeKenyanPhone(phone) ? formatKenyanPhone(normalizeKenyanPhone(phone) as string) : undefined} />
-        <Field label={t('Business (what they sell)')} value={business} onChangeText={setBusiness} placeholder={t('Chemist, kuku, samaki, welding…')} />
-        <Field label={t('Stock amount (KSh)')} value={amount} onChangeText={setAmount} keyboardType="numeric" placeholder="5,000" />
-        <Field label={t('Location')} value={town} onChangeText={setTown} placeholder="Bilal" />
-        <Segmented<ExpressPlan> label={t('Plan')} value={plan} onChange={setPlan}
+        <Segmented<string> label={t('Stock amount')} value={AMOUNTS.includes(amount) ? amount : amount ? 'other' : null}
+          onChange={(v) => setAmount(v === 'other' ? '' : v)}
+          options={[...AMOUNTS.map((a) => ({ value: a, label: `${Number(a) / 1000}k` })), { value: 'other', label: t('Other') }]} />
+        {!AMOUNTS.includes(amount) && <Field label={t('Amount (KSh)')} value={amount} onChangeText={setAmount} keyboardType="numeric" placeholder="7,000" />}
+        <Segmented<string> label={t('What they sell')} value={KINDS.includes(business) ? business : business ? 'other' : null}
+          onChange={(v) => setBusiness(v === 'other' ? '' : v)}
+          options={[...KINDS.map((k) => ({ value: k, label: t(k) })), { value: 'other', label: t('Other') }]} />
+        {!KINDS.includes(business) && <Field label={t('Business (what they sell)')} value={business} onChangeText={setBusiness} placeholder={t('Chemist, kuku, samaki, welding…')} />}
+        <Segmented<ExpressPlan> label={t('Pay back in')} value={plan} onChange={setPlan}
           options={OPEN_PLANS.map((k) => ({ value: k, label: t(EXPRESS_PLANS[k].label) }))} />
-        <Field label={t('Referred by another member? Their phone (optional)')} value={referrer} onChangeText={setReferrer} keyboardType="phone-pad" placeholder="0712 345 678" />
-        <Field label={t('Note for finance (optional)')} value={note} onChangeText={setNote} />
+        <Field label={t('Location')} value={town} onChangeText={setTown} placeholder="Bilal" />
+        <Field label={t('Already paid? M-Pesa code (optional)')} value={mpesa} onChangeText={setMpesa} autoCapitalize="characters" placeholder="UL4JA54H0Q" />
+        {extra ? (
+          <>
+            <Field label={t('Referred by another member? Their phone (optional)')} value={referrer} onChangeText={setReferrer} keyboardType="phone-pad" placeholder="0712 345 678" />
+            <Field label={t('Note for finance (optional)')} value={note} onChangeText={setNote} />
+          </>
+        ) : (
+          <Button label={t('Add a note or referrer')} variant="ghost" onPress={() => setExtra(true)} />
+        )}
       </Card>
 
       {q && (
-        <>
-          <Heading>{t('What the client pays')}</Heading>
-          <Card>
-            <Row label={t('Deposit (15%)')} value={formatKsh(q.deposit)} />
-            <Row label={t('Processing fee')} value={formatKsh(fee)} />
-            <Row label={t('Registration (if not paid before)')} value={formatKsh(REGISTRATION)} />
-            <Row label={t('Pay now, new client')} value={formatKsh(q.deposit + fee + REGISTRATION)} strong />
-            <View style={{ height: 6 }} />
-            <Row label={t('Price of the stock')} value={formatKsh(q.price)} />
-            <Row label={t('Weekly payments')} value={`${q.weeks} × ${formatKsh(q.weekly[q.weekly.length - 1])}`} strong />
-          </Card>
-          <Body muted>{t('No interest, no late charges.')}</Body>
-        </>
+        <View style={{ backgroundColor: colors.green, borderRadius: 18, padding: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <View>
+            <Text style={{ color: '#C9D6D2', fontSize: 13 }}>{t('Pays today, new client')}</Text>
+            <Text style={{ color: colors.yellow, fontSize: 22, fontWeight: '800' }}>{formatKsh(q.deposit + fee + REGISTRATION)}</Text>
+          </View>
+          <View style={{ alignItems: 'flex-end' }}>
+            <Text style={{ color: '#C9D6D2', fontSize: 13 }}>{t('Then weekly')}</Text>
+            <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>{`${q.weeks} × ${formatKsh(q.weekly[q.weekly.length - 1])}`}</Text>
+          </View>
+        </View>
       )}
+      {q && <Body muted>{t('Deposit {d} + fee {f} + registration {r}. No interest, no late charges.', { d: formatKsh(q.deposit), f: formatKsh(fee), r: formatKsh(REGISTRATION) })}</Body>}
       {error && <ErrorText>{error}</ErrorText>}
       <Button label={t('Send to finance')} variant="accent" icon="send-outline" loading={busy} onPress={save} />
     </ScrollScreen>

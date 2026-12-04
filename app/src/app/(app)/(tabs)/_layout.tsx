@@ -21,6 +21,7 @@ export default function TabsLayout() {
   const { profile } = useAuth();
   // Investors have their own read-only home; the member tabs are not for them.
   if (profile?.role === 'investor') return <Redirect href="/investor" />;
+  const officer = profile?.role === 'officer';
   return (
     <Tabs
       screenOptions={{
@@ -40,8 +41,10 @@ export default function TabsLayout() {
         tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
       }}>
       <Tabs.Screen name="index" options={tab(t('Home'), 'home-outline', 'home')} />
-      <Tabs.Screen name="finance" options={tab(t('Finance'), 'wallet-outline', 'wallet')} />
-      <Tabs.Screen name="activity" options={tab(t('Activity'), 'receipt-outline', 'receipt')} />
+      {/* Field officers: Home, Clients, Profile. Everyone else: Home, Finance, Activity, Profile. */}
+      <Tabs.Screen name="clients" options={{ ...tab(t('Clients'), 'people-outline', 'people'), href: officer ? undefined : null }} />
+      <Tabs.Screen name="finance" options={{ ...tab(t('Finance'), 'wallet-outline', 'wallet'), href: officer ? null : undefined }} />
+      <Tabs.Screen name="activity" options={{ ...tab(t('Activity'), 'receipt-outline', 'receipt'), href: officer ? null : undefined }} />
       <Tabs.Screen name="profile" options={tab(t('Profile'), 'person-circle-outline', 'person-circle')} />
     </Tabs>
   );

@@ -26,7 +26,7 @@ const STATUS: Record<string, { label: string; tone: 'green' | 'yellow' | 'red' }
   suspended: { label: 'On hold', tone: 'red' },
 };
 
-export default function OfficerHome() {
+export default function OfficerHome({ inTab = false }: { inTab?: boolean }) {
   const t = useT();
   const [rows, setRows] = useState<Registration[] | null>(null);
   const [more, setMore] = useState(false);
@@ -38,7 +38,7 @@ export default function OfficerHome() {
   const unpaid = rows?.filter((r) => !['paid', 'waived', 'checking'].includes(r.starter_pack)).length ?? 0;
 
   return (
-    <ScrollScreen title={t('Field work')} onRefresh={load}>
+    <ScrollScreen title={inTab ? t('Clients') : t('Field work')} back={!inTab} onRefresh={load}>
       <OutboxBanner />
       <Leaderboard />
       <Button label={t('New client')} variant="accent" icon="person-add-outline" onPress={() => router.push('/officer/new-client')} />

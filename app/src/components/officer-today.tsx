@@ -5,7 +5,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 
-import { Chip, DarkButton, GoldButton, H, Hero, IconButton, Money, SoftCard, shillings } from '@/components/premium';
+import { Chip, GoldButton, H, Hero, IconButton, Money, SoftCard, shillings } from '@/components/premium';
 import { OrderNotes } from '@/components/order-notes';
 import { OutboxBanner } from '@/components/outbox-banner';
 import { ErrorText } from '@/components/ui';
@@ -38,7 +38,6 @@ const nextFriday = (iso: string) => { const d = new Date(iso + 'T00:00'); const 
 export function OfficerToday({ showOfficer = false }: { showOfficer?: boolean }) {
   const t = useT();
   const [day, setDay] = useState<Day | null>(null);
-  const [filter, setFilter] = useState<'all' | 'late' | 'today'>('all');
   const [promising, setPromising] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -92,7 +91,7 @@ export function OfficerToday({ showOfficer = false }: { showOfficer?: boolean })
   if (!day) return null;
   const total = day.collected_today_minor + day.to_collect_minor;
   const share = total > 0 ? day.collected_today_minor / total : 0;
-  const filtered = day.visits.filter((v) => filter === 'all' || (filter === 'late' ? v.late : !v.late));
+  const filtered = day.visits;
   const at = (v: Visit) => { const l = locs[v.member_phone]; return l && l.lat != null && l.lng != null ? { lat: Number(l.lat), lng: Number(l.lng) } : null; };
   // Nearest first: from where the officer stands, always go to the closest client not yet visited.
   const list = (() => {
@@ -129,6 +128,16 @@ export function OfficerToday({ showOfficer = false }: { showOfficer?: boolean })
         </Text>
       </Hero>
 
+      <GoldButton label={t('New client')} icon="person-add-outline" onPress={() => router.push('/officer/new-client')} />
+      <Pressable onPress={() => router.push('/officer/collect')} accessibilityRole="button"
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, minHeight: 64, borderRadius: 18, backgroundColor: colors.card, opacity: pressed ? 0.85 : 1 })}>
+        <Ionicons name="cash-outline" size={24} color={colors.green} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 17, fontWeight: '700', color: colors.ink }}>{t('Record a payment')}</Text>
+          <Text style={{ fontSize: 13, color: colors.muted }}>{t('Client paid you? Add the M-Pesa code')}</Text>
+        </View>
+      </Pressable>
+
       <OutboxBanner />
 
       {paperwork > 0 && (
@@ -154,10 +163,8 @@ export function OfficerToday({ showOfficer = false }: { showOfficer?: boolean })
 
       {day.visits.length > 0 && (
         <>
-          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-            <Chip label={t('All')} count={day.visits.length} on={filter === 'all'} onPress={() => setFilter('all')} />
-            <Chip label={t('Late')} count={day.late} danger on={filter === 'late'} onPress={() => setFilter('late')} />
-            <Chip label={t('Today')} count={day.due_today} on={filter === 'today'} onPress={() => setFilter('today')} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <Text style={{ fontSize: 18, fontWeight: '700', color: colors.ink }}>{t("Today's visits")}</Text>
             <Chip label={t('Nearest first')} on={nearest} onPress={goNearest} />
           </View>
           {locMsg && <Text style={{ color: colors.muted, fontSize: 13 }}>{locMsg}</Text>}
@@ -187,13 +194,13 @@ export function OfficerToday({ showOfficer = false }: { showOfficer?: boolean })
                   {/* Buttons get their own row, so the name and amount keep the full width on a small phone. */}
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 50, flexWrap: 'wrap' }}>
                     <IconButton icon="call-outline" label={t('Call {name}', { name })} onPress={() => Linking.openURL(`tel:+${v.member_phone}`)} />
-                    {!showOfficer && <IconButton icon="cash-outline" label={t('Hand in a repayment from {name}', { name })} onPress={() => router.push('/officer/collect')} />}
-                    <DarkButton label={t('Promise')} ghost onPress={() => setPromising(promising === v.request_id ? null : v.request_id)} />
                     <IconButton icon="ellipsis-horizontal" label={t('More for {name}', { name })} onPress={() => setMore(more === v.request_id ? null : v.request_id)} />
                   </View>
                   {more === v.request_id && (
                     <View style={{ gap: 10, padding: 12, borderRadius: 14, backgroundColor: '#F4F7F3' }}>
                       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                        {!showOfficer && <Chip label={t('Record a payment')} onPress={() => router.push('/officer/collect')} />}
+                        <Chip label={t('Promise')} on={promising === v.request_id} onPress={() => setPromising(promising === v.request_id ? null : v.request_id)} />
                         {at(v) && <Chip label={t('Directions')} onPress={() => Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${at(v)!.lat},${at(v)!.lng}`)} />}
                         <Chip label={at(v) ? t('Update duka location') : t('Save duka location here')} onPress={() => saveHere(v)} />
                       </View>
@@ -223,7 +230,9 @@ export function OfficerToday({ showOfficer = false }: { showOfficer?: boolean })
           </SoftCard>
         </>
       )}
-      <GoldButton label={t('New client')} icon="person-add-outline" onPress={() => router.push('/officer/new-client')} />
+      <Pressable onPress={() => router.push('/officer')} accessibilityRole="button" style={{ paddingVertical: 8 }}>
+        <Text style={{ color: colors.green, fontWeight: '700', fontSize: 15 }}>{t('More tools')}</Text>
+      </Pressable>
     </>
   );
 }
