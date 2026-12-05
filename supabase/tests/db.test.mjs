@@ -817,7 +817,8 @@ await service(`update express_settings set contracts_required_from = null`);
 
 // ---------- HR and payroll
 {
-  const calc = async (ksh) => (await one(admin2, `select payroll_calc(${ksh * 100}) r`)).r;
+  // payroll_calc and gross_for_net are internal (locked from signed-in users), so the maths is checked with the service key
+  const calc = async (ksh) => (await service(`select payroll_calc(${ksh * 100}) r`)).rows[0].r;
   // KSh 100,000: NSSF 6,000 (6% of 100,000 < UEL 108,000), SHIF 2,750, AHL 1,500, taxable 89,750
   // PAYE: 2,400 + 2,083.25 + 30% x 57,416.75 = 21,708.28 -> 21,708, less relief 2,400 = 19,308
   const a = await calc(100000);
@@ -1213,9 +1214,9 @@ const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coales
   await denied(bz, `select staff_scorecard('2026-12-01')`, 'hr: members cannot see scorecards', 'Staff only');
 
   // Take-home pay: the gross is worked out so the take-home is exact.
-  const g = Number((await one(admin2, `select gross_for_net(2000000) r`)).r);
-  const gn = (await one(admin2, `select payroll_calc(${g}) r`)).r;
-  Number(gn.net_minor) >= 2000000 && Number(gn.net_minor) <= 2000001 && Number((await one(admin2, `select payroll_calc(${g - 1}) r`)).r.net_minor) < 2000000
+  const g = Number((await service(`select gross_for_net(2000000) r`)).rows[0].r);
+  const gn = (await service(`select payroll_calc(${g}) r`)).rows[0].r;
+  Number(gn.net_minor) >= 2000000 && Number(gn.net_minor) <= 2000001 && Number((await service(`select payroll_calc(${g - 1}) r`)).rows[0].r.net_minor) < 2000000
     ? pass(`payroll: KSh 20,000 take-home needs gross ${g / 100}`) : fail('gross_for_net ' + g + ' ' + gn.net_minor);
   const st = (await one(admin2, `select pay_calc('stipend', 3000000, 0) r`)).r;
   Number(st.net_minor) === 3000000 && Number(st.paye_minor) === 0 ? pass('payroll: stipend paid in full') : fail('stipend ' + JSON.stringify(st));
@@ -1667,6 +1668,20 @@ tb.d === tb.c ? pass('books still balance') : fail('trial balance ' + JSON.strin
   const tr = (await service(`set local role anon; select public_track_record() r`).catch(async () => (await service(`select public_track_record() r`)))) ;
   const rec = (await service(`select public_track_record() r`)).rows[0].r;
   rec && rec.paid_in_full >= 1 && rec.shops >= 1 && !JSON.stringify(rec).includes('Track') ? pass('website: track record shows totals only, once a client has paid in full') : fail('track ' + JSON.stringify(rec));
+}
+
+// ---------- weekly security review: no security-definer function leaves search_path open, internal money helpers locked
+{
+  const open = (await service(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.prosecdef
+      and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c in ('search_path=""', 'search_path='))`)).rows.map((r) => r.proname);
+  open.length === 0 ? pass('security: every security-definer function has an empty search_path') : fail('search_path not empty: ' + open.join(', '));
+  const helpers = (await service(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname in ('investor_book_minor','investor_capital_minor','investor_matures_on','payroll_calc','gross_for_net')
+      and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))`)).rows.map((r) => r.proname);
+  helpers.length === 0 ? pass('security: investor and payroll helpers are not callable by signed-in members') : fail('helpers callable: ' + helpers.join(', '));
+  const ownerAfter = await one(admin, `select jsonb_typeof(public.admin_overview()) = 'object' ok`).catch((e) => ({ err: e.message }));
+  ownerAfter && ownerAfter.ok === true ? pass('security: admin overview still works with the empty search_path') : fail('admin_overview ' + JSON.stringify(ownerAfter));
 }
 
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');

@@ -3,7 +3,7 @@
 
 Checks:
   1. Every new public table in a migration turns on row-level security in the same file.
-  2. Every security-definer function pins search_path (stops search-path hijacks).
+  2. Every security-definer function pins search_path, and after all migrations run it is empty ('').
   3. No function is granted to anon unless it is on the allow-list.
   4. No secret-looking strings in the app, website or migrations (service-role keys, M-Pesa/SMS keys, private keys).
   5. The app never uses the service-role key or a secret env var on the client.
@@ -14,12 +14,25 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ANON_OK = {"submit_web_lead", "ke_mobile", "contract_by_token", "send_code_by_token", "sign_by_token", "ksh", "maintenance_fee_minor", "nairobi_today",
-           "report_client_error"}  # trimmed, rate-limited problem reports from phones not yet signed in
+           "report_client_error",  # trimmed, rate-limited problem reports from phones not yet signed in
+           # confirmed deliberate by Sidney on 5 Dec 2026: refused sign-in log and the website track-record panel
+           "log_refused_signin", "public_track_record"}
 problems: list[str] = []
 
+final_path: dict[str, tuple[str, str]] = {}  # function -> (search_path after the latest migration, file)
 for f in sorted((ROOT / "supabase/migrations").glob("*.sql")):
     sql = f.read_text()
     low = sql.lower()
+    for m in re.finditer(r"create (?:or replace )?function public\.(\w+)\s*\((.*?)\$\$|alter function public\.(\w+)\s*\([^;]*?set search_path\s*(?:=|to)\s*([^;\n]*)", low, re.S):
+        if m.group(1):
+            header = m.group(0)
+            if "security definer" in header:
+                sp = re.search(r"search_path\s*(?:=|to)\s*('[^']*'|\"[^\"]*\"|\w+(?:\s*,\s*\w+)*)", header)
+                final_path[m.group(1)] = ((sp.group(1).strip() if sp else "none"), f.name)
+            else:
+                final_path.pop(m.group(1), None)
+        elif m.group(3) in final_path:
+            final_path[m.group(3)] = (m.group(4).strip(), f.name)
     for t in re.findall(r"create table (?:if not exists )?public\.(\w+)", low):
         if not re.search(rf"alter table (?:only )?public\.{t}\s+enable row level security", low):
             problems.append(f"{f.name}: table public.{t} created without row-level security")
@@ -41,6 +54,10 @@ SECRET_PATTERNS = [
     (r"ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}", "GitHub token"),
     (r"vercel_[A-Za-z0-9]{20,}", "Vercel token"),
 ]
+for fn, (path, fname) in sorted(final_path.items()):
+    if path not in ("''", '""'):
+        problems.append(f"{fname}: security-definer function {fn} ends with search_path {path}; use set search_path = ''")
+
 SCAN_DIRS = ["app/src", "app/public", "web", "supabase/migrations", "supabase/functions", "tools"]
 for d in SCAN_DIRS:
     base = ROOT / d
