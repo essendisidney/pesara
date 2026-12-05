@@ -14,7 +14,9 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ANON_OK = {"submit_web_lead", "ke_mobile", "contract_by_token", "send_code_by_token", "sign_by_token", "ksh", "maintenance_fee_minor", "nairobi_today",
-           "report_client_error"}  # trimmed, rate-limited problem reports from phones not yet signed in
+           "report_client_error",  # trimmed, rate-limited problem reports from phones not yet signed in
+           "log_refused_signin",  # records a refused sign-in for a valid KE number; capped at 300/day, returns nothing
+           "public_track_record"}  # read-only aggregate counts for the website; no names, phones or amounts
 problems: list[str] = []
 
 for f in sorted((ROOT / "supabase/migrations").glob("*.sql")):
