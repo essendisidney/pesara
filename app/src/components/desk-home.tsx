@@ -84,6 +84,7 @@ export function DeskHome({ part }: { part?: 'top' | 'rest' } = {}) {
         {(d.desk === 'operations') && <Shortcut icon="alarm-outline" label={t('Due and late')} onPress={() => go('/officer/repayments')} />}
         {(d.desk === 'growth') && <Shortcut icon="globe-outline" label={t('Leads')} onPress={() => go('/officer/leads')} />}
         <Shortcut icon="people-outline" label={t('Members')} onPress={() => go('/admin?tab=members')} />
+        <Shortcut icon="calculator-outline" label={t('Calculator')} onPress={() => go('/calculator')} />
         <Shortcut icon="grid-outline" label={t('All tools')} onPress={() => go('/admin')} />
       </View>
 
