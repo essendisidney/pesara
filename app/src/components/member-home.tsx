@@ -6,6 +6,7 @@ import { Linking, Modal, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { RewardsCard } from '@/components/rewards-card';
+import { SavingsCard } from '@/components/savings-card';
 import { BigMoney, Bar, HideButton, PaidScreen, Shortcut, useKsh } from '@/components/fx';
 import { GoldButton, H, Hero, StatusPill } from '@/components/premium';
 import type { Summary } from '@/lib/financing';
@@ -20,8 +21,9 @@ type Entry = { at: string; kind: 'financed' | 'payment' | 'fee' | 'savings' | 'r
 
 const day = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(iso + 'T00:00').toLocaleDateString(dateLocale(), opts);
 
-export function MemberHome({ summary, requests, instalments, savingsMinor, today, part }: {
+export function MemberHome({ summary, requests, instalments, savingsMinor, today, part, memberId, onChanged }: {
   summary: Summary; requests: StockRequest[]; instalments: Inst[]; savingsMinor: number; today: string;
+  memberId?: string; onChanged?: () => void;
   /** 'top' is the green part only, for the full-green top of Home; 'rest' is everything under it. */
   part?: 'top' | 'rest';
 }) {
@@ -30,6 +32,7 @@ export function MemberHome({ summary, requests, instalments, savingsMinor, today
   const [officer, setOfficer] = useState<{ name: string; phone: string } | null>(null);
   const [last, setLast] = useState<{ amount_minor: number; reference: string | null; received_at: string } | null>(null);
   const [feed, setFeed] = useState<Entry[]>([]);
+  const [savingsOpen, setSavingsOpen] = useState(false);
 
   useEffect(() => {
     if (part === 'top') return;
@@ -127,6 +130,14 @@ export function MemberHome({ summary, requests, instalments, savingsMinor, today
           note={next ? t('Paying on time raises how much stock you can order next time.') : t('Your order is fully paid. You can get more stock.')}
           onDone={closeCelebrate} />}
       </Modal>
+      {!!memberId && (
+        <Modal visible={savingsOpen} transparent animationType="slide" onRequestClose={() => setSavingsOpen(false)}>
+          <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={() => setSavingsOpen(false)} />
+          <View style={{ backgroundColor: colors.paper, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 36 }}>
+            <SavingsCard memberId={memberId} balance={savingsMinor} onChanged={() => { onChanged?.(); }} />
+          </View>
+        </Modal>
+      )}
 
       <View style={{ flexDirection: 'row', gap: 6, paddingTop: 2 }}>
         <Shortcut icon="arrow-down" label={t('Pay')} primary onPress={payNow} />
@@ -155,10 +166,12 @@ export function MemberHome({ summary, requests, instalments, savingsMinor, today
 
       {(order || savingsMinor > 0) && (
         <View style={{ flexDirection: 'row', gap: 12 }}>
-          <View style={{ flex: 1, backgroundColor: H.gold, borderRadius: 20, padding: 14, gap: 4 }}>
+          <Pressable accessibilityRole="button" disabled={!memberId || savingsMinor <= 0} onPress={() => setSavingsOpen(true)}
+            style={({ pressed }) => ({ flex: 1, backgroundColor: H.gold, borderRadius: 20, padding: 14, gap: 4, opacity: pressed ? 0.9 : 1 })}>
             <Text style={{ fontSize: 13, color: colors.green }}>{t('Savings')}</Text>
             <Text style={{ fontFamily: fonts.figure, fontSize: 22, color: colors.green, fontVariant: ['tabular-nums'] }}>{ksh(savingsMinor)}</Text>
-          </View>
+            {!!memberId && savingsMinor > 0 && <Text style={{ fontSize: 12.5, color: colors.green, fontWeight: '700' }}>{t('Withdraw')} ›</Text>}
+          </Pressable>
           {order && (
             <View style={{ flex: 1, backgroundColor: colors.card, borderRadius: 20, padding: 14, gap: 4 }}>
               <Text style={{ fontSize: 13, color: colors.muted }}>{t('Paid so far')}</Text>

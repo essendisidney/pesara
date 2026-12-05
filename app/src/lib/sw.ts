@@ -244,6 +244,7 @@ export const SW: Record<string, string> = {
   "Closed as a loss": "Imefungwa kama hasara",
   "Code sent again": "Nambari imetumwa tena",
   "Code sent to {phone}": "Nambari imetumwa kwa {phone}",
+  "Collect": "Kusanya",
   "Collect for this group": "Kusanya kwa kikundi hiki",
   "Collected": "Yaliyokusanywa",
   "Collected today": "Zilizokusanywa leo",

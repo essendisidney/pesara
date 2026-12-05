@@ -39,10 +39,10 @@ const FEE: Record<string, string> = { registration: 'Registration', upfront: 'De
 function describe(e: Entry, t: ReturnType<typeof useT>): { icon: IconName; tone: 'green' | 'yellow' | 'red'; title: string; subtitle: string; right: string } {
   const amt = formatKsh(e.amount_minor);
   switch (e.kind) {
-    case 'payment': return { icon: 'arrow-up-circle-outline', tone: 'green', title: t('Payment'), subtitle: `${e.ref} · ${how(e.counterparty, t)}`, right: `− ${amt}` };
-    case 'financed': return { icon: 'cube-outline', tone: 'yellow', title: t('Stock bought'), subtitle: t('{ref} · paid to {name} · your price', { ref: e.ref, name: e.counterparty }), right: amt };
-    case 'fee': return { icon: 'receipt-outline', tone: 'green', title: t(FEE[e.counterparty] ?? 'Fee'), subtitle: e.ref, right: `− ${amt}` };
-    case 'savings': return { icon: 'wallet-outline', tone: 'green', title: t('Saved'), subtitle: e.counterparty ?? '', right: amt };
+    case 'payment': return { icon: 'arrow-down', tone: 'yellow', title: t('Payment'), subtitle: `${e.ref} · ${how(e.counterparty, t)}`, right: `− ${amt}` };
+    case 'financed': return { icon: 'cube-outline', tone: 'green', title: t('Stock bought'), subtitle: t('{ref} · paid to {name} · your price', { ref: e.ref, name: e.counterparty }), right: amt };
+    case 'fee': return { icon: 'receipt-outline', tone: 'yellow', title: t(FEE[e.counterparty] ?? 'Fee'), subtitle: e.ref, right: `− ${amt}` };
+    case 'savings': return { icon: 'add', tone: 'green', title: t('Saved'), subtitle: e.counterparty ?? '', right: amt };
     case 'refund': return { icon: 'arrow-down-circle-outline', tone: 'yellow', title: t('Refund'), subtitle: `${e.ref} · ${e.counterparty}`, right: `+ ${amt}` };
     default: return { icon: 'ellipse-outline', tone: 'yellow', title: e.kind, subtitle: e.ref, right: amt };
   }
@@ -100,5 +100,5 @@ export default function Activity() {
 
 const styles = StyleSheet.create({
   sub: { fontSize: 14, color: colors.muted, lineHeight: 20 },
-  day: { fontSize: 13, fontWeight: '800', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6 },
+  day: { fontSize: 15, fontFamily: fonts.displayMedium, color: colors.ink },
 });

@@ -122,7 +122,7 @@ export default function Repayments() {
             <View style={s.actions}>
               <Action icon="call" label={t('Call')} onPress={() => Linking.openURL(`tel:+${r.member_phone}`)} />
               <Action icon="logo-whatsapp" label={t('Remind')} onPress={() => remind(r)} />
-              <Action icon="cash" label={t('Record pay')} onPress={() => router.push({ pathname: '/officer/express', params: { phone: r.member_phone } })} primary />
+              <Action icon="cash" label={t('Collect')} onPress={() => router.push({ pathname: '/officer/express', params: { phone: r.member_phone } })} primary />
             </View>
           </Card>
         );
@@ -134,9 +134,9 @@ export default function Repayments() {
 
 function Action({ icon, label, onPress, primary }: { icon: IconName; label: string; onPress: () => void; primary?: boolean }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [s.action, primary && { backgroundColor: colors.green }, pressed && { transform: [{ scale: 0.96 }] }]}>
-      <Ionicons name={icon} size={18} color={primary ? colors.yellow : colors.green} />
-      <Text style={[s.actionText, primary && { color: '#fff' }]}>{label}</Text>
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [s.action, primary && { backgroundColor: colors.yellow }, pressed && { transform: [{ scale: 0.96 }] }]}>
+      <Ionicons name={icon} size={18} color={primary ? '#0A322E' : colors.green} />
+      <Text style={[s.actionText, primary && { color: '#0A322E' }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -166,6 +166,6 @@ const s = StyleSheet.create({
   status: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
   statusText: { fontSize: 13, fontWeight: '700' },
   actions: { flexDirection: 'row', gap: 8 },
-  action: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 11, borderRadius: 14, backgroundColor: colors.fill },
+  action: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 11, borderRadius: 999, backgroundColor: colors.fill },
   actionText: { fontWeight: '700', color: colors.green, fontSize: 13 },
 });

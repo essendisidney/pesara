@@ -175,7 +175,7 @@ export default function Home() {
             </Text>
           </Card>
         )}
-        {savings > 0 && session && <SavingsCard memberId={session.user.id} balance={savings} onChanged={load} />}
+        {savings > 0 && session && !(active && showMember) && <SavingsCard memberId={session.user.id} balance={savings} onChanged={load} />}
         {dueFees.length > 1 && <AllFeesCard fees={dueFees} onPaid={load} />}
         {dueFees.length <= 1 && starter?.status === 'due' && (
           <FeeCard fee={starter} intro={t('A one-off KSh 600 to join Pesara.')} onPaid={load} />
@@ -194,7 +194,7 @@ export default function Home() {
 
         {active && showMember && (
           <>
-            <MemberHome part={memberTop ? 'rest' : undefined} summary={summary} requests={requests} instalments={instalments as never} savingsMinor={savings} today={todayIso()} />
+            <MemberHome part={memberTop ? 'rest' : undefined} summary={summary} requests={requests} instalments={instalments as never} savingsMinor={savings} today={todayIso()} memberId={session?.user.id} onChanged={load} />
 
             {open.length > 0 && <Heading action={t('See all')} onAction={() => router.push('/finance')}>{t('My orders')}</Heading>}
             {open.length > 0 && <Card>

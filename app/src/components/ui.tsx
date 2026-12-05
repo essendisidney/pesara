@@ -81,20 +81,23 @@ export function ScrollScreen({ children, title, back = true, onRefresh, top }: {
   top?: ReactNode;
 }) {
   return (
-    <SafeAreaView style={[styles.screen, top != null && { backgroundColor: TOP_GREEN }]} edges={['top', 'left', 'right']}>
+    // Every screen opens the same way: green header, light sheet curving up under it. A screen with a
+    // `top` puts its glass card in the green; one without just gets the green header and the curve.
+    <SafeAreaView style={[styles.screen, { backgroundColor: TOP_GREEN }, TOP_GRADIENT]} edges={['top', 'left', 'right']}>
       <View style={[{ flex: 1 }, enter]}>
       {(title || back) && (
         <View style={styles.header}>
           {back && (
             <Pressable accessibilityRole="button" accessibilityLabel={tr('Back')} onPress={goBack} hitSlop={12}
-              style={[styles.backBtn, top != null && { backgroundColor: 'rgba(255,255,255,0.12)', shadowOpacity: 0 }]}>
-              <Ionicons name="chevron-back" size={22} color={top != null ? '#F8F6EF' : colors.ink} />
+              style={[styles.backBtn, { backgroundColor: 'rgba(255,255,255,0.12)', shadowOpacity: 0 }]}>
+              <Ionicons name="chevron-back" size={22} color="#F8F6EF" />
             </Pressable>
           )}
-          {title && <Text style={[styles.headerTitle, top != null && { color: '#F8F6EF' }]} numberOfLines={1} accessibilityRole="header">{title}</Text>}
+          {title && <Text style={[styles.headerTitle, { color: '#F8F6EF' }]} numberOfLines={1} accessibilityRole="header">{title}</Text>}
         </View>
       )}
-      <PullScrollView contentContainerStyle={[styles.scroll, top != null && { flexGrow: 1, backgroundColor: colors.paper }]} onRefresh={onRefresh}>
+      <PullScrollView style={top == null ? { backgroundColor: colors.paper, borderTopLeftRadius: 32, borderTopRightRadius: 32, marginTop: space.sm } : undefined}
+        contentContainerStyle={[styles.scroll, { flexGrow: 1, backgroundColor: colors.paper }, top == null && { paddingTop: space.lg, borderTopLeftRadius: 32, borderTopRightRadius: 32 }]} onRefresh={onRefresh}>
         {top != null && <GreenTop offsetTop={space.sm}><GlassCard>{top}</GlassCard></GreenTop>}
         {children}
       </PullScrollView>
@@ -338,7 +341,7 @@ export function Pill({ label, tone = 'neutral' }: { label: string; tone?: 'neutr
 export function IconCircle({ name, tone = 'green', size = 44 }: { name: IconName; tone?: 'green' | 'yellow' | 'red' | 'light'; size?: number }) {
   const t = {
     green: { bg: colors.greenSoft, fg: colors.green },
-    yellow: { bg: colors.yellowSoft, fg: '#A86A00' },
+    yellow: { bg: colors.yellow, fg: '#0A322E' },
     red: { bg: colors.dangerSoft, fg: colors.danger },
     light: { bg: 'rgba(255,255,255,0.14)', fg: '#fff' },
   }[tone];
