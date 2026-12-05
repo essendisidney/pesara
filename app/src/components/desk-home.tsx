@@ -7,6 +7,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { H, SoftCard, TaskRow, shillings } from '@/components/premium';
+import { Shortcut } from '@/components/fx';
 import { ErrorText, Loading } from '@/components/ui';
 import { friendlyError } from '@/lib/errors';
 import { useT } from '@/lib/i18n';
@@ -77,6 +78,15 @@ export function DeskHome({ part }: { part?: 'top' | 'rest' } = {}) {
   }
   return (
     <View style={{ gap: 14 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 }}>
+        <Shortcut icon="speedometer-outline" label={t('At a glance')} onPress={() => go('/glance')} primary />
+        {(d.desk === 'finance' || d.desk === 'ceo' || d.desk === 'owner') && <Shortcut icon="book-outline" label={t('Books')} onPress={() => go('/admin/books')} />}
+        {(d.desk === 'operations') && <Shortcut icon="alarm-outline" label={t('Due and late')} onPress={() => go('/officer/repayments')} />}
+        {(d.desk === 'growth') && <Shortcut icon="globe-outline" label={t('Leads')} onPress={() => go('/officer/leads')} />}
+        <Shortcut icon="people-outline" label={t('Members')} onPress={() => go('/admin?tab=members')} />
+        <Shortcut icon="grid-outline" label={t('All tools')} onPress={() => go('/admin')} />
+      </View>
+
       <SoftCard>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 4 }}>
           <Text style={{ fontFamily: fonts.displayMedium, fontSize: 20, color: colors.ink }}>{t('Your jobs today')}</Text>
@@ -115,16 +125,6 @@ export function DeskHome({ part }: { part?: 'top' | 'rest' } = {}) {
         </View>
       )}
 
-      <Pressable onPress={() => go('/glance')} accessibilityRole="button"
-        style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 14, backgroundColor: colors.green }, pressed && { opacity: 0.85 }]}>
-        <Ionicons name="speedometer-outline" size={18} color="#fff" />
-        <Text style={{ fontWeight: '700', color: '#fff' }}>{t('At a glance')}</Text>
-      </Pressable>
-      <Pressable onPress={() => go('/admin')} accessibilityRole="button"
-        style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card }, pressed && { opacity: 0.85 }]}>
-        <Ionicons name="grid-outline" size={18} color={colors.ink} />
-        <Text style={{ fontWeight: '700', color: colors.ink }}>{t('All tools')}</Text>
-      </Pressable>
     </View>
   );
 }

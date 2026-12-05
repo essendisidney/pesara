@@ -98,7 +98,7 @@ export function SoftCard({ children, style }: { children: ReactNode; style?: Vie
 }
 
 const TONES = {
-  green: ['#E6F3EC', '#0A322E'], gold: ['#FFF3DA', '#8A5A00'], good: ['#E6F3EC', '#1E7A4C'], grey: ['#EEF1EC', '#5E6B66'], red: ['#FCE9E6', '#B3261E'],
+  green: ['#E6F3EC', '#0A322E'], gold: ['#C8F169', '#0A322E'], good: ['#E6F3EC', '#1E7A4C'], grey: ['#EEF1EC', '#5E6B66'], red: ['#FCE9E6', '#B3261E'],
 } as const;
 
 export function TaskRow({ icon, tone = 'green', title, sub, count, action, onPress, right, last }: {
@@ -107,7 +107,7 @@ export function TaskRow({ icon, tone = 'green', title, sub, count, action, onPre
   const [bg, fg] = TONES[tone];
   return (
     <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 8 }, !last && { borderBottomWidth: 1, borderBottomColor: colors.line }]}>
-      <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
         <Ionicons name={icon} size={19} color={fg} />
         {!!count && (
           <View style={s.badge}><Text style={{ color: H.gold, fontSize: 10.5, fontWeight: '800' }}>{count}</Text></View>
@@ -120,7 +120,7 @@ export function TaskRow({ icon, tone = 'green', title, sub, count, action, onPre
       {right}
       {action && onPress && (
         <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s.dark, pressed && { opacity: 0.85 }]}>
-          <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13.5 }}>{action}</Text>
+          <Text style={{ color: H.gold, fontWeight: '800', fontSize: 13.5 }}>{action}</Text>
         </Pressable>
       )}
     </View>
