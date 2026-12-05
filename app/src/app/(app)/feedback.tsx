@@ -7,6 +7,7 @@ import { Body, Button, Card, ErrorText, Field, Heading, ScrollScreen } from '@/c
 import { useAuth } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
 import { useT } from '@/lib/i18n';
+import { plain } from '@/lib/words';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 import { T, TopTitle } from '@/components/top';
@@ -73,7 +74,7 @@ export default function Feedback() {
           {items.length === 0 && <Body muted>{t('None yet.')}</Body>}
           {items.map((i) => (
             <Card key={i.id}>
-              <Body muted>{`${i.name ?? '—'} · ${t(i.role)} · ${new Date(i.at).toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}${i.read ? '' : ` · ${t('new')}`}`}</Body>
+              <Body muted>{`${i.name ?? '—'} · ${t(plain(i.role))} · ${new Date(i.at).toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}${i.read ? '' : ` · ${t('new')}`}`}</Body>
               <Body>{`${i.rating ? FACES.find((f) => f.key === i.rating)!.face + ' ' : ''}${i.body}`}</Body>
             </Card>
           ))}

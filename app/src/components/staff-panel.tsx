@@ -13,6 +13,7 @@ import { formatAmount, formatDate, formatKsh, shillingsToMinor } from '@/lib/mon
 import { formatKenyanPhone, normalizeKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
+import { plain } from '@/lib/words';
 
 type Employee = {
   id: string; profile_id: string | null; full_name: string; phone: string; job_title: string; employment_type: string; start_date: string;
@@ -315,7 +316,7 @@ function PayrollSection({ staff }: { staff: Employee[] }) {
       {run && (
         <>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            <Stat dark icon="wallet" label="Take-home to pay" value={formatKsh(sum('net_minor'))} note={`${slips.length} payslips · ${run.status}`} />
+            <Stat dark icon="wallet" label="Take-home to pay" value={formatKsh(sum('net_minor'))} note={`${slips.length} payslips · ${plain(run.status)}`} />
             <Stat icon="business" label="Total cost to Pesara" value={formatKsh(sum('gross_minor') + sum('employer_nssf_minor') + sum('employer_ahl_minor') + sum('nita_minor'))} note="Gross plus employer contributions" />
           </View>
           <Card>

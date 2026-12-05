@@ -213,7 +213,7 @@ export function ContractsCard({ requestId, staff }: { requestId: string; staff?:
             style={s.row} accessibilityRole={r.kind === 'murabaha' ? 'button' : undefined}>
             <Ionicons name={r.kind === 'murabaha' ? 'document-text-outline' : 'shield-checkmark-outline'} size={22} color={colors.green} />
             <View style={{ flex: 1 }}>
-              <Text style={s.rowTitle}>{r.kind === 'murabaha' ? t('Stock agreement') : `${t('Guarantee')} · ${r.name ?? r.phone}`}</Text>
+              <Text style={s.rowTitle}>{r.kind === 'murabaha' ? t('Stock agreement') : [t('Guarantee'), r.name ?? r.phone].filter(Boolean).join(' · ')}</Text>
               <Text style={s.rowSub}>{r.kind === 'murabaha' ? (r.name ?? '') : t('Signs from the SMS link sent to their phone')}</Text>
             </View>
             <Pill label={r.status === 'signed' ? t('Signed') : t('Not signed')} tone={r.status === 'signed' ? 'good' : 'warn'} />

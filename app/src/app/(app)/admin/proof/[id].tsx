@@ -9,6 +9,7 @@ import { formatDate, formatKsh } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
+import { plain } from '@/lib/words';
 
 type Proof = {
   ref: string; status: string; plan: string | null; items: { name: string; qty: number; unit_cost_minor: number }[] | null;
@@ -67,12 +68,12 @@ export default function OrderProof() {
       </Card>
       <Card>
         <Heading>Dates</Heading>
-        {Object.entries(p.dates).map(([k, v]) => <Row key={k} label={k.replace('_', ' ')} value={d(v)} />)}
+        {Object.entries(p.dates).map(([k, v]) => <Row key={k} label={plain(k)} value={d(v)} />)}
       </Card>
       <Card>
         <Heading>Agreements</Heading>
         {p.contracts.length === 0 && <Body muted>No agreement prepared yet.</Body>}
-        {p.contracts.map((c, i) => <Row key={i} label={`${c.kind} (${c.version})`} value={c.status === 'signed' ? `Signed ${d(c.signed_at)}` : c.status} />)}
+        {p.contracts.map((c, i) => <Row key={i} label={`${plain(c.kind)} (${c.version})`} value={c.status === 'signed' ? `Signed ${d(c.signed_at)}` : plain(c.status)} />)}
       </Card>
       <Card>
         <Heading>Weekly payments</Heading>
@@ -83,7 +84,7 @@ export default function OrderProof() {
       <Card>
         <Heading>Money received</Heading>
         {p.payments.length === 0 && <Body muted>Nothing received yet.</Body>}
-        {p.payments.map((x) => <Row key={x.reference} label={`${d(x.received_at)} · ${x.reference} · ${x.method}`} value={formatKsh(x.amount_minor)} />)}
+        {p.payments.map((x) => <Row key={x.reference} label={`${d(x.received_at)} · ${x.reference} · ${plain(x.method)}`} value={formatKsh(x.amount_minor)} />)}
       </Card>
       <ReceiptsCard requestId={id} />
       <Body muted>{`Made ${new Date(p.generated_at).toLocaleString()} from Pesara's books.`}</Body>

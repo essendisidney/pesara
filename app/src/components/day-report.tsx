@@ -13,6 +13,7 @@ import { friendlyError } from '@/lib/errors';
 import { formatDate, formatKsh } from '@/lib/money';
 import { downloadDayReport } from '@/lib/pdf';
 import { colors } from '@/theme';
+import { plain } from '@/lib/words';
 
 const KIND: Record<string, string> = { upfront: 'Deposit and fee', registration: 'Registration', passbook: 'Passbook', maintenance: 'Maintenance' };
 const sh = (m: number) => Math.round(Number(m) / 100).toLocaleString('en-KE');
@@ -77,7 +78,7 @@ export function DayReportPanel() {
       {r.collections.length > 0 && (
         <Card>
           <Text style={{ fontWeight: '700', color: colors.ink }}>Officer collections</Text>
-          {r.collections.map((c) => <Row key={c.mpesa_ref} label={`${c.officer} · ${c.mpesa_ref}`} value={`${formatKsh(c.amount_minor)} · ${c.status}`} />)}
+          {r.collections.map((c) => <Row key={c.mpesa_ref} label={`${c.officer} · ${c.mpesa_ref}`} value={`${formatKsh(c.amount_minor)} · ${plain(c.status)}`} />)}
         </Card>
       )}
 

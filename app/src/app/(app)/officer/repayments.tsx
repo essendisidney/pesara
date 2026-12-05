@@ -81,7 +81,7 @@ export default function Repayments() {
         </View>
       </View>}>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filters}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={s.filters}>
         {(['all', ...order] as Filter[]).map((f) => {
           const n = f === 'all' ? rows.length : of(f).length;
           const on = filter === f;

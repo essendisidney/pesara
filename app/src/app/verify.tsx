@@ -22,6 +22,9 @@ export default function Verify() {
   const [wait, setWait] = useState(RESEND_AFTER);
   const busy = useRef(false);
 
+  // Opened without a number (a refresh, an old link): start again at sign-in.
+  useEffect(() => { if (!phone) router.replace('/sign-in'); }, [phone]);
+
   useEffect(() => {
     if (wait <= 0) return;
     const id = setTimeout(() => setWait((w) => w - 1), 1000);
@@ -63,7 +66,7 @@ export default function Verify() {
     <ScrollScreen>
       <View style={{ gap: 8, marginBottom: 8 }}>
         <Title>{t('Enter the code')}</Title>
-        <Body muted>{t('We sent it to {phone}.', { phone: formatKenyanPhone(phone) })}</Body>
+        <Body muted>{t('We sent it to {phone}.', { phone: formatKenyanPhone(phone ?? '') })}</Body>
         <Pressable onPress={() => router.back()} hitSlop={8}>
           <Text style={{ color: colors.green, fontWeight: '700' }}>{t('Wrong number? Change it')}</Text>
         </Pressable>

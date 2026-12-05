@@ -2,7 +2,7 @@ import { Redirect, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 
-import { Body, ErrorText, ScrollScreen } from '@/components/ui';
+import { Body, ErrorText, Loading, ScrollScreen } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
 import { useT } from '@/lib/i18n';
@@ -88,6 +88,7 @@ export default function AtAGlance() {
       );
     })() : undefined}>
       {error && <ErrorText>{error}</ErrorText>}
+      {!g && !error && <Loading />}
       {g && (() => {
         const since = g.sections.find((x) => x.since);
         const paid = find(since?.title ?? '', 'Paid out')?.value;

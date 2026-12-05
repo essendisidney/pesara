@@ -96,8 +96,10 @@ export function ScrollScreen({ children, title, back = true, onRefresh, top }: {
           {title && <Text style={[styles.headerTitle, { color: '#F8F6EF' }]} numberOfLines={1} accessibilityRole="header">{title}</Text>}
         </View>
       )}
-      <PullScrollView style={top == null ? { backgroundColor: colors.paper, borderTopLeftRadius: 32, borderTopRightRadius: 32, marginTop: space.sm } : undefined}
-        contentContainerStyle={[styles.scroll, { flexGrow: 1, backgroundColor: colors.paper }, top == null && { paddingTop: space.lg, borderTopLeftRadius: 32, borderTopRightRadius: 32 }]} onRefresh={onRefresh}>
+      {/* The sheet's colour sits on the scroll view itself (not a stretched content box), so rows of chips
+          that scroll sideways keep their own height on tall screens. */}
+      <PullScrollView style={[{ backgroundColor: colors.paper }, top == null && { borderTopLeftRadius: 32, borderTopRightRadius: 32, marginTop: space.sm }]}
+        contentContainerStyle={[styles.scroll, top == null && { paddingTop: space.lg }]} onRefresh={onRefresh}>
         {top != null && <GreenTop offsetTop={space.sm}><GlassCard>{top}</GlassCard></GreenTop>}
         {children}
       </PullScrollView>

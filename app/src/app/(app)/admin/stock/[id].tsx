@@ -21,6 +21,7 @@ import {
 } from '@/lib/types';
 import { colors } from '@/theme';
 import { TopChips, TopFigure, TopTitle, TopSkeleton } from '@/components/top';
+import { plain } from '@/lib/words';
 
 type Method = 'cash' | 'bank' | 'mpesa';
 type Payment = { id: string; amount_minor: number; method: string; reference: string; received_at: string };
@@ -341,7 +342,7 @@ export default function AdminStock() {
           <Heading>Payments</Heading>
           <Card>
             <Table columns={[{ label: 'Date and reference' }, { label: 'KSh', width: 80 }]}
-              rows={payments.map((p) => ({ key: String(p.id), cells: [formatDate(p.received_at), formatAmount(p.amount_minor)], sub: `${p.method} · ${p.reference}` }))}
+              rows={payments.map((p) => ({ key: String(p.id), cells: [formatDate(p.received_at), formatAmount(p.amount_minor)], sub: `${plain(p.method)} · ${p.reference}` }))}
               total={['Total', formatAmount(payments.reduce((a, p) => a + Number(p.amount_minor), 0))]} />
           </Card>
         </>
