@@ -2,16 +2,18 @@
 // books by hand, and close the month. Every action posts a new balanced entry; nothing is edited or deleted.
 import { Redirect, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { Body, Button, Card, ErrorText, Field, Heading, Pill, Row, ScrollScreen, Segmented } from '@/components/ui';
-import { H, Hero, Money } from '@/components/premium';
+import { Chip, H, shillings } from '@/components/premium';
+import { BigMoney } from '@/components/fx';
 import { useAuth } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
 import { formatDate, formatKsh } from '@/lib/money';
 import { readStatement } from '@/lib/statement';
 import { supabase } from '@/lib/supabase';
-import { colors } from '@/theme';
+import { colors, fonts } from '@/theme';
 
 type View_ = 'bank' | 'nomember' | 'fix' | 'close';
 type Account = { code: string; name: string; type: string; balance_minor: number };
@@ -43,31 +45,57 @@ function BooksScreen() {
   const [view, setView] = useState<View_>((start as View_) || 'bank');
   useEffect(() => { if (start) setView(start as View_); }, [start]);
   const [accounts, setAccounts] = useState<Account[]>([]);
-  const loadAccounts = useCallback(() => {
+  const [rec, setRec] = useState<Rec | null>(null);
+  const [recError, setRecError] = useState<string | null>(null);
+  const [noMember, setNoMember] = useState<number | null>(null);
+  const loadAll = useCallback(() => {
     supabase.rpc('company_accounts').then(({ data }) => setAccounts((data as Account[]) ?? []));
+    supabase.rpc('bank_reconciliation', {}).then(({ data, error: e }) => { setRecError(e ? friendlyError(e) : null); if (!e) setRec(data as Rec); });
+    supabase.rpc('unmatched_payments').then(({ data }) => setNoMember(((data as unknown[]) ?? []).length));
   }, []);
-  useFocusEffect(useCallback(() => { loadAccounts(); }, [loadAccounts]));
+  useFocusEffect(useCallback(() => { loadAll(); }, [loadAll]));
+
+  const bal = (code: string) => Number(accounts.find((a) => a.code === code)?.balance_minor ?? 0);
+  const diff = rec && rec.statement_balance_minor != null ? rec.statement_balance_minor - rec.book_balance_minor : null;
+  const toSort = rec?.to_sort.length ?? 0;
+  const tile = (label: string, value: string, lime: boolean, onPress?: () => void) => (
+    <Pressable accessibilityRole="button" disabled={!onPress} onPress={onPress}
+      style={({ pressed }) => ({ flex: 1, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12, gap: 2, backgroundColor: lime ? H.gold : 'rgba(0,0,0,0.18)', opacity: pressed ? 0.9 : 1 })}>
+      <Text style={{ fontFamily: fonts.figure, fontSize: 20, color: lime ? H.bg : H.cream }} numberOfLines={1}>{value}</Text>
+      <Text style={{ fontSize: 12, color: lime ? H.bg : H.soft }} numberOfLines={1}>{label}</Text>
+    </Pressable>
+  );
 
   return (
-    <ScrollScreen title="The books" onRefresh={loadAccounts}
-      top={accounts.length > 0 ? (() => {
-        const bal = (code: string) => Number(accounts.find((a) => a.code === code)?.balance_minor ?? 0);
-        return (
-          <View style={{ gap: 12 }}>
+    <ScrollScreen title="The books" onRefresh={loadAll}
+      top={accounts.length > 0 ? (
+        <View style={{ gap: 12 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text style={{ color: H.soft, fontSize: 14 }}>In KCB, by the books</Text>
-            <Money minor={bal('1100')} size={46} />
-            <View style={{ flexDirection: 'row', gap: 18 }}>
-              <View><Text style={{ color: H.soft, fontSize: 12.5 }}>No member yet</Text><Text style={{ color: bal('2800') ? H.gold : H.cream, fontWeight: '800', fontSize: 16 }}>{formatKsh(bal('2800'))}</Text></View>
-              <View><Text style={{ color: H.soft, fontSize: 12.5 }}>Owed to staff</Text><Text style={{ color: bal('2400') ? H.gold : H.cream, fontWeight: '800', fontSize: 16 }}>{formatKsh(bal('2400'))}</Text></View>
-            </View>
+            {diff != null && (
+              <Text style={{ fontSize: 12.5, fontWeight: '800', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, overflow: 'hidden',
+                color: diff === 0 ? H.bg : '#FFFFFF', backgroundColor: diff === 0 ? H.gold : 'rgba(179,38,30,0.85)' }}>
+                {diff === 0 ? 'Matches KCB' : `KCB ${diff > 0 ? '+' : '−'}${formatKsh(Math.abs(diff))}`}
+              </Text>
+            )}
           </View>
-        );
-      })() : undefined}>
-      <Segmented<View_> label="" value={view} onChange={setView}
-        options={[{ value: 'bank', label: 'KCB statement' }, { value: 'nomember', label: 'No member yet' }, { value: 'fix', label: 'Corrections' }, { value: 'close', label: 'Month end' }]} />
-      {view === 'bank' && <BankView accounts={accounts} onChanged={loadAccounts} />}
-      {view === 'nomember' && <NoMemberView accounts={accounts} onChanged={loadAccounts} />}
-      {view === 'fix' && <FixView accounts={accounts} onChanged={loadAccounts} />}
+          <BigMoney minor={bal('1100')} size={46} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {tile('To sort', String(toSort), toSort > 0, () => setView('bank'))}
+            {tile('No member', shillings(Math.abs(bal('2800'))), toSort === 0 && bal('2800') !== 0, () => setView('nomember'))}
+            {tile('Staff owed', shillings(Math.abs(bal('2400'))), false)}
+          </View>
+        </View>
+      ) : undefined}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
+        <Chip label="Statement" count={toSort || undefined} on={view === 'bank'} danger={toSort > 0} onPress={() => setView('bank')} />
+        <Chip label="No member" count={noMember || undefined} on={view === 'nomember'} danger={!!noMember} onPress={() => setView('nomember')} />
+        <Chip label="Corrections" on={view === 'fix'} onPress={() => setView('fix')} />
+        <Chip label="Month end" on={view === 'close'} onPress={() => setView('close')} />
+      </ScrollView>
+      {view === 'bank' && <BankView accounts={accounts} rec={rec} recError={recError} onChanged={loadAll} />}
+      {view === 'nomember' && <NoMemberView accounts={accounts} onChanged={loadAll} />}
+      {view === 'fix' && <FixView accounts={accounts} onChanged={loadAll} />}
       {view === 'close' && <CloseView accounts={accounts} />}
     </ScrollScreen>
   );
@@ -80,13 +108,18 @@ function AccountPicker({ accounts, value, onChange, exclude = [], label }: {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const chosen = accounts.find((a) => a.code === value);
-  const list = accounts.filter((a) => !exclude.includes(a.code) && (q === '' || `${a.code} ${a.name}`.toLowerCase().includes(q.toLowerCase()))).slice(0, 8);
+  const list = q.trim() === '' ? [] : accounts.filter((a) => !exclude.includes(a.code) && ( `${a.code} ${a.name}`.toLowerCase().includes(q.toLowerCase()))).slice(0, 8);
   if (chosen && !open) {
     return (
-      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" style={{ gap: 4 }}>
+      <View style={{ gap: 6 }}>
         <Text style={{ fontSize: 13, color: colors.muted, fontWeight: '600' }}>{label}</Text>
-        <Text style={{ fontWeight: '700', color: colors.ink, fontSize: 15 }}>{`${chosen.code} · ${chosen.name}`} <Text style={{ color: colors.green }}>Change</Text></Text>
-      </Pressable>
+        <Pressable onPress={() => setOpen(true)} accessibilityRole="button"
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, backgroundColor: colors.yellowSoft }}>
+          <Text style={{ fontSize: 12, color: colors.muted, fontVariant: ['tabular-nums'] }}>{chosen.code}</Text>
+          <Text style={{ flex: 1, fontWeight: '700', color: colors.ink, fontSize: 15 }}>{chosen.name}</Text>
+          <Text style={{ color: colors.green, fontWeight: '700' }}>Change</Text>
+        </Pressable>
+      </View>
     );
   }
   return (
@@ -94,8 +127,9 @@ function AccountPicker({ accounts, value, onChange, exclude = [], label }: {
       <Field label={label} value={q} onChangeText={(v) => { setQ(v); setOpen(true); }} placeholder="Type a name, e.g. bank charges, cash, owner" />
       {list.map((a) => (
         <Pressable key={a.code} onPress={() => { onChange(a.code); setQ(''); setOpen(false); }} accessibilityRole="button"
-          style={({ pressed }) => [{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.line }, pressed && { opacity: 0.7 }]}>
-          <Text style={{ color: colors.ink }}>{`${a.code} · ${a.name}`}</Text>
+          style={({ pressed }) => [{ flexDirection: 'row', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line }, pressed && { opacity: 0.7 }]}>
+          <Text style={{ width: 40, fontSize: 12, color: colors.muted, fontVariant: ['tabular-nums'] }}>{a.code}</Text>
+          <Text style={{ flex: 1, color: colors.ink }}>{a.name}</Text>
         </Pressable>
       ))}
     </View>
@@ -103,17 +137,13 @@ function AccountPicker({ accounts, value, onChange, exclude = [], label }: {
 }
 
 // ---------------------------------------------------------------- 1. KCB statement
-function BankView({ accounts, onChanged }: { accounts: Account[]; onChanged: () => void }) {
+function BankView({ accounts, rec, recError, onChanged }: { accounts: Account[]; rec: Rec | null; recError: string | null; onChanged: () => void }) {
   const [text, setText] = useState('');
+  const [paste, setPaste] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [rec, setRec] = useState<Rec | null>(null);
   const read = useMemo(() => (text.trim() ? readStatement(text) : null), [text]);
-  const load = useCallback(() => {
-    supabase.rpc('bank_reconciliation', {}).then(({ data, error: e }) => (e ? setError(friendlyError(e)) : setRec(data as Rec)));
-  }, []);
-  useFocusEffect(useCallback(() => { load(); }, [load]));
 
   async function importIt() {
     if (!read?.lines.length) return;
@@ -123,44 +153,77 @@ function BankView({ accounts, onChanged }: { accounts: Account[]; onChanged: () 
     if (e) return setError(friendlyError(e));
     const r = data as { added: number; already_had: number; skipped: number; matched: number };
     setMsg(`Added ${r.added} line${r.added === 1 ? '' : 's'}${r.already_had ? `, ${r.already_had} already in` : ''}. Matched ${r.matched} to the books automatically.`);
-    setText('');
-    load(); onChanged();
+    setText(''); setPaste(false);
+    onChanged();
   }
 
   const diff = rec && rec.statement_balance_minor != null ? rec.statement_balance_minor - rec.book_balance_minor : null;
+  const matched = (rec?.counts?.matched ?? 0) + (rec?.counts?.posted ?? 0);
   return (
     <>
-      <Card>
-        <Heading>Add the KCB statement</Heading>
-        <Body muted>Copy the whole statement table, with headings, and paste it here.</Body>
-        <Field label="Statement" value={text} onChangeText={setText} multiline numberOfLines={6} placeholder="Transaction Date   Narrative   Money Out   Money In   Balance …" />
-        {read?.error && <ErrorText>{read.error}</ErrorText>}
-        {read && !read.error && (
-          <Body>{`Found ${read.lines.length} line${read.lines.length === 1 ? '' : 's'}: ${formatKsh(read.lines.reduce((s, l) => s + l.in_minor, 0))} in, ${formatKsh(read.lines.reduce((s, l) => s + l.out_minor, 0))} out${read.skipped ? ` (${read.skipped} heading or balance row${read.skipped === 1 ? '' : 's'} left out)` : ''}.`}</Body>
-        )}
-        {msg && <Body>{msg}</Body>}
-        {error && <ErrorText>{error}</ErrorText>}
-        <Button label={read?.lines.length ? `Add ${read.lines.length} lines and match` : 'Add and match'} onPress={importIt} loading={busy} disabled={!read?.lines.length} />
-      </Card>
-
+      {recError && <ErrorText>{recError}</ErrorText>}
       {rec && (rec.counts || rec.statement_balance_minor != null) && (
         <Card>
-          <Heading>{`KCB against the books, ${formatDate(rec.from)} to ${formatDate(rec.to)}`}</Heading>
-          {rec.statement_balance_minor != null && <Row label={`KCB balance on ${formatDate(rec.statement_balance_date)}`} value={formatKsh(rec.statement_balance_minor)} />}
-          <Row label="The books say" value={formatKsh(rec.book_balance_minor)} />
-          {diff != null && <Row label="Difference" value={diff === 0 ? 'None' : formatKsh(diff)} strong />}
-          <Row label="Matched" value={String((rec.counts?.matched ?? 0) + (rec.counts?.posted ?? 0))} />
-          <Row label="To sort" value={String(rec.counts?.unmatched ?? 0)} />
-          {!!rec.counts?.ignored && <Row label="Left out" value={String(rec.counts.ignored)} />}
+          <Text style={{ fontSize: 13, color: colors.muted }}>{`KCB against the books · ${formatDate(rec.from)} to ${formatDate(rec.to)}`}</Text>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontSize: 12.5, color: colors.muted }}>{rec.statement_balance_minor != null ? `KCB on ${formatDate(rec.statement_balance_date)}` : 'KCB'}</Text>
+              <Text style={{ fontFamily: fonts.figure, fontSize: 20, color: colors.ink }}>{rec.statement_balance_minor != null ? formatKsh(rec.statement_balance_minor) : '–'}</Text>
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontSize: 12.5, color: colors.muted }}>The books</Text>
+              <Text style={{ fontFamily: fonts.figure, fontSize: 20, color: colors.ink }}>{formatKsh(rec.book_balance_minor)}</Text>
+            </View>
+          </View>
+          {diff != null && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, backgroundColor: diff === 0 ? colors.yellowSoft : colors.dangerSoft }}>
+              <Ionicons name={diff === 0 ? 'checkmark-circle' : 'alert-circle'} size={22} color={diff === 0 ? colors.good : colors.danger} />
+              <Text style={{ flex: 1, fontWeight: '700', color: diff === 0 ? colors.good : colors.danger }}>
+                {diff === 0 ? 'KCB and the books agree' : `Off by ${formatKsh(Math.abs(diff))}. Sort the lines below.`}
+              </Text>
+            </View>
+          )}
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            <Pill label={`${matched} matched`} tone="good" />
+            {!!rec.counts?.unmatched && <Pill label={`${rec.counts.unmatched} to sort`} tone="warn" />}
+            {!!rec.counts?.ignored && <Pill label={`${rec.counts.ignored} left out`} />}
+          </View>
         </Card>
       )}
 
       {rec && rec.to_sort.length > 0 && <Heading>{`To sort (${rec.to_sort.length})`}</Heading>}
-      {rec?.to_sort.map((l) => <SortCard key={l.id} line={l} books={rec.books_only} accounts={accounts} onDone={() => { load(); onChanged(); }} />)}
+      {rec?.to_sort.map((l) => <SortCard key={l.id} line={l} books={rec.books_only} accounts={accounts} onDone={onChanged} />)}
+
+      {msg && <Body>{msg}</Body>}
+      {!paste ? (
+        <Pressable accessibilityRole="button" onPress={() => setPaste(true)}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, opacity: pressed ? 0.85 : 1 })}>
+          <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: H.gold, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="clipboard-outline" size={20} color={H.bg} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: '700', color: colors.ink, fontSize: 15 }}>Paste the KCB statement</Text>
+            <Text style={{ color: colors.muted, fontSize: 13 }}>Copy the whole table, with headings. We match what we can.</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#A9B5AF" />
+        </Pressable>
+      ) : (
+        <Card>
+          <Heading>Paste the KCB statement</Heading>
+          <Field label="Statement" value={text} onChangeText={setText} multiline numberOfLines={6} placeholder="Transaction Date   Narrative   Money Out   Money In   Balance …" />
+          {read?.error && <ErrorText>{read.error}</ErrorText>}
+          {read && !read.error && (
+            <Body>{`Found ${read.lines.length} line${read.lines.length === 1 ? '' : 's'}: ${formatKsh(read.lines.reduce((s, l) => s + l.in_minor, 0))} in, ${formatKsh(read.lines.reduce((s, l) => s + l.out_minor, 0))} out${read.skipped ? ` (${read.skipped} heading or balance row${read.skipped === 1 ? '' : 's'} left out)` : ''}.`}</Body>
+          )}
+          {error && <ErrorText>{error}</ErrorText>}
+          <Button label={read?.lines.length ? `Add ${read.lines.length} lines and match` : 'Add and match'} onPress={importIt} loading={busy} disabled={!read?.lines.length} />
+          <Button label="Close" variant="ghost" onPress={() => { setPaste(false); setText(''); }} />
+        </Card>
+      )}
 
       {rec && rec.books_only.length > 0 && (
         <>
-          <Heading>{`In the books, not on the statement (${rec.books_only.length})`}</Heading>
+          <Heading>{`In the books, not yet at KCB (${rec.books_only.length})`}</Heading>
           <Body muted>Usually money still on its way. If it never reaches KCB, fix it under Corrections.</Body>
           <Card>
             {rec.books_only.slice(0, 30).map((b) => (
@@ -458,20 +521,27 @@ function CloseView({ accounts }: { accounts: Account[] }) {
 
   return (
     <>
-      <Segmented<string> label="Month" value={month} onChange={setMonth} options={months.map((m) => ({ value: m, label: label(m) }))} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
+        {months.map((m) => <Chip key={m} label={label(m)} on={m === month} onPress={() => setMonth(m)} />)}
+      </ScrollView>
       {check && (
         <Card>
           <Heading>{label(check.month)}</Heading>
           {check.closed && <Pill label="Closed" tone="good" />}
           {check.checks.map((c) => (
-            <View key={c.key} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingVertical: 6 }}>
-              <Text style={{ fontWeight: '800', color: c.ok ? colors.green : c.hard ? '#B3261E' : '#8A5A00' }}>{c.ok ? '✓' : c.hard ? '✗' : '!'}</Text>
-              <Text style={{ flex: 1, color: colors.ink }}>{c.label}</Text>
+            <View key={c.key} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 6 }}>
+              <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: c.ok ? H.gold : c.hard ? colors.dangerSoft : colors.yellowSoft }}>
+                <Ionicons name={c.ok ? 'checkmark' : c.hard ? 'close' : 'alert'} size={16} color={c.ok ? H.bg : c.hard ? colors.danger : colors.warnText} />
+              </View>
+              <Text style={{ flex: 1, color: colors.ink, fontSize: 14.5 }}>{c.label}</Text>
             </View>
           ))}
           <Row label="Income" value={formatKsh(check.profit.income_minor)} />
           <Row label="Costs" value={formatKsh(check.profit.costs_minor)} />
-          <Row label={profit >= 0 ? 'Profit' : 'Loss'} value={formatKsh(Math.abs(profit))} strong />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 14, borderRadius: 16, backgroundColor: profit >= 0 ? H.gold : colors.dangerSoft }}>
+            <Text style={{ fontWeight: '800', color: profit >= 0 ? H.bg : colors.danger }}>{profit >= 0 ? 'Profit' : 'Loss'}</Text>
+            <Text style={{ fontFamily: fonts.figure, fontSize: 20, color: profit >= 0 ? H.bg : colors.danger }}>{formatKsh(Math.abs(profit))}</Text>
+          </View>
           {!check.closed && !check.month_over && <Body muted>The month is not over yet.</Body>}
           {!check.closed && check.month_over && !check.can_close && !owner && <Body muted>Sort the red items, then close. Amber items are reminders.</Body>}
           {!check.closed && check.month_over && !check.can_close && owner && (
@@ -485,11 +555,27 @@ function CloseView({ accounts }: { accounts: Account[] }) {
       )}
 
       <Heading>Balances today</Heading>
-      <Card>
-        {accounts.filter((a) => a.balance_minor !== 0).map((a) => (
-          <Row key={a.code} label={`${a.code} · ${a.name}`} value={formatKsh(['asset', 'expense'].includes(a.type) ? a.balance_minor : -a.balance_minor)} />
-        ))}
-      </Card>
+      {([['asset', 'What we have'], ['liability', 'What we owe'], ['equity', 'Owners'], ['income', 'Earned'], ['expense', 'Spent']] as const).map(([type, title]) => {
+        const list = accounts.filter((a) => a.type === type && a.balance_minor !== 0);
+        if (!list.length) return null;
+        const sign = type === 'asset' || type === 'expense' ? 1 : -1;
+        const total = list.reduce((t, a) => t + sign * a.balance_minor, 0);
+        return (
+          <Card key={type}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <Text style={{ fontFamily: fonts.displayMedium, fontSize: 16, color: colors.ink }}>{title}</Text>
+              <Text style={{ fontFamily: fonts.figure, fontSize: 16, color: colors.ink }}>{formatKsh(total)}</Text>
+            </View>
+            {list.map((a) => (
+              <View key={a.code} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.line }}>
+                <Text style={{ width: 40, fontSize: 12, color: colors.muted, fontVariant: ['tabular-nums'] }}>{a.code}</Text>
+                <Text style={{ flex: 1, color: colors.ink, fontSize: 14 }} numberOfLines={1}>{a.name}</Text>
+                <Text style={{ color: colors.ink, fontWeight: '700', fontSize: 14, fontVariant: ['tabular-nums'] }}>{formatKsh(sign * a.balance_minor)}</Text>
+              </View>
+            ))}
+          </Card>
+        );
+      })}
     </>
   );
 }
