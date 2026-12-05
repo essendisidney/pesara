@@ -11,6 +11,7 @@ Newest first. The weekly security agent adds an entry every Saturday; changes ma
 - Found: every public table has row-level security on; only allowed functions are open to visitors; no public storage buckets, no secrets, no inline scripts, no open redirects, no direct writes to the ledger lines
 - Fixed: a071766 empty search_path on the five functions (applied live), helper lock added to the repo, lint allow-list and search_path rule, new database tests
 - Left for Sidney: get the 17 unsigned agreements signed and stop using the unsigned-payout override; confirm Iman Ochieng and Fatma Mohammed should have operations access; delete the old security/lock-money-helpers branch on GitHub (its change is now in main)
+- Later the same day (asked by Sidney): removed a broken supabase/node_modules link from the repo and made .gitignore cover links too
 
 ## 2026-12-01 set-up
 - Checked: whole codebase and live database at commit 6f98dca.
