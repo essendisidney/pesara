@@ -8,8 +8,8 @@ export type FaqSection = { id: string; en: string; sw: string; staff?: boolean; 
 export const FAQ: FaqSection[] = [
   {
     id: 'about', en: 'About Pesara', sw: 'Kuhusu Pesara', items: [
-      { id: 'what', en: ['What is Pesara?', 'Pesara buys stock and other goods for you and sells them to you at one fixed price, which you pay weekly over M-Pesa. There is no interest and no late charge.'],
-        sw: ['Pesara ni nini?', 'Pesara inakununulia bidhaa na kukuuzia kwa bei moja isiyobadilika, unayolipa kila wiki kwa M-Pesa. Hakuna riba wala faini ya kuchelewa.'] },
+      { id: 'what', en: ['What is Pesara?', 'Pesara buys stock and other goods for you and sells them to you at one fixed price, which you pay weekly over M-Pesa. There is no interest, and Pesara never earns from late payment.'],
+        sw: ['Pesara ni nini?', 'Pesara inakununulia bidhaa na kukuuzia kwa bei moja isiyobadilika, unayolipa kila wiki kwa M-Pesa. Hakuna riba, na Pesara haipati faida yoyote kutokana na kuchelewa.'] },
       { id: 'halal', en: ['Is Pesara halal?', 'We design every product to Shariah principles. Duka Stock is a Murabaha sale of real goods: we buy first, then sell to you at a price fixed on day one. Qard Hasan is repaid at exactly what you received. Our Shariah Supervisory Board is being appointed and its rulings will be published.'],
         sw: ['Je, Pesara ni halali?', 'Kila bidhaa yetu imeundwa kwa misingi ya Sharia. Duka Stock ni mauzo ya Murabaha ya bidhaa halisi: tunanunua kwanza, kisha tunakuuzia kwa bei iliyowekwa siku ya kwanza. Qard Hasan inalipwa sawa na ulichopokea. Bodi yetu ya Sharia inateuliwa na maamuzi yake yatachapishwa.'] },
       { id: 'everyone', en: ['Is Pesara only for Muslims?', 'No. Pesara is open to everyone who wants a fair, fixed price with no interest.'],
@@ -66,8 +66,8 @@ export const FAQ: FaqSection[] = [
         sw: ['Nitajuaje mmepokea malipo yangu?', 'Unapokea risiti ya SMS, na malipo yanaonekana chini ya Shughuli kwenye programu. Kama hayaonekani kufikia kesho yake, piga 0757 241 992 ukiwa na nambari ya M-Pesa.'] },
       { id: 'early', en: ['Can I pay more, or pay early?', 'Yes. Pay any amount any time, up to what is left. Paying off early also opens your next, bigger order sooner.'],
         sw: ['Naweza kulipa zaidi au mapema?', 'Ndiyo. Lipa kiasi chochote wakati wowote, hadi kilichobaki. Ukimaliza mapema, oda yako inayofuata iliyo kubwa zaidi inafunguka haraka.'] },
-      { id: 'late', en: ['What happens if I pay late?', 'We never add a charge. Your officer will call to agree a new date. Late payments slow down how fast your limit grows, and your agreement may let your Pesara savings cover a payment that is overdue.'],
-        sw: ['Nini kinatokea nikichelewa kulipa?', 'Hatuongezi faini kamwe. Afisa wako atakupigia simu mkubaliane tarehe mpya. Kuchelewa kunapunguza kasi ya kikomo chako kuongezeka, na makubaliano yako yanaweza kuruhusu akiba yako ya Pesara kulipia malipo yaliyochelewa.'] },
+      { id: 'late', en: ['What happens if I pay late?', 'If you cannot pay, tell your officer and agree a new date. Hardship is never charged. Like other Shariah-compliant financiers, if a client who can pay keeps delaying, they give KSh 50 for each week late to charity. Pesara keeps none of it. Late payments also slow down how fast your limit grows.'],
+        sw: ['Nini kinatokea nikichelewa kulipa?', 'Kama huwezi kulipa, mwambie afisa wako mkubaliane tarehe mpya. Shida halisi haitozwi kamwe. Kama ilivyo kwa taasisi nyingine za fedha za Kiislamu, mteja anayeweza kulipa lakini anaendelea kuchelewa hutoa KSh 50 kwa kila wiki ya kuchelewa kama sadaka. Pesara haichukui chochote. Kuchelewa pia kunapunguza kasi ya kikomo chako kuongezeka.'] },
     ],
   },
   {
@@ -98,8 +98,8 @@ export const FAQ: FaqSection[] = [
         sw: ['Mteja mpya alipe nini siku ya kwanza?', 'Usajili wa KSh 600, sehemu yake ya 15% na ada ya huduma. Ada ya mwezi ya KSh 200 inaweza kuwa siku hiyo au siku yoyote ya mwezi. Oda za kwanza ni hadi KSh 5,000.'] },
       { id: 'payout', en: ['When can Pesara pay the wholesaler?', 'Only after finance approves, the upfront is in, and the client has signed. If they have not signed, use Sign now with the client or send the link again.'],
         sw: ['Pesara inaweza kumlipa msambazaji lini?', 'Baada tu ya fedha kukubali, malipo ya mwanzo kuingia, na mteja kusaini. Kama hajasaini, tumia Saini sasa pamoja na mteja au tuma kiungo tena.'] },
-      { id: 'late', en: ['A client is late. What do I do?', 'Call the same day and visit if you can. Agree a date and save it as a promise in the app. Never add a charge or take goods. If they miss the promise, tell your Head of Operations.'],
-        sw: ['Mteja amechelewa. Nifanye nini?', 'Piga simu siku hiyo hiyo na mtembelee ukiweza. Kubalianeni tarehe na uihifadhi kama ahadi kwenye programu. Usiongeze faini wala kuchukua bidhaa. Akivunja ahadi, mwambie Mkuu wa Operesheni.'] },
+      { id: 'late', en: ['A client is late. What do I do?', 'Call the same day and visit if you can. Agree a date and save it as a promise in the app. Never charge anything yourself or take goods. If they can pay but keep breaking promises, tell your Head of Operations: finance may apply the KSh 50 a week that goes to charity.'],
+        sw: ['Mteja amechelewa. Nifanye nini?', 'Piga simu siku hiyo hiyo na mtembelee ukiweza. Kubalianeni tarehe na uihifadhi kama ahadi kwenye programu. Usitoze chochote wewe mwenyewe wala kuchukua bidhaa. Akiweza kulipa lakini anaendelea kuvunja ahadi, mwambie Mkuu wa Operesheni: fedha wanaweza kuweka KSh 50 kwa wiki zinazokwenda kwa sadaka.'] },
       { id: 'cash', en: ['A client gave me money. What now?', 'Pay it to Paybill 522533, account 8170860, the same day. Then record who paid what under Send collections with the M-Pesa code. Never keep client money overnight.'],
         sw: ['Mteja amenipa pesa. Sasa?', 'Ilipe kwa Paybill 522533, akaunti 8170860, siku hiyo hiyo. Kisha rekodi nani amelipa nini chini ya Tuma makusanyo pamoja na nambari ya M-Pesa. Usilale na pesa za mteja.'] },
       { id: 'guarantor', en: ['Do I call the guarantor?', 'Yes, before the order goes to finance. Confirm they know the client and agree to stand for them.'],
