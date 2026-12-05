@@ -7,6 +7,11 @@ export type StockItem = { name: string; qty: number; unit_cost_minor: number };
 export type StockRequest = {
   id: string;
   ref: string;
+  offered_at?: string | null;
+  accepted_at?: string | null;
+  supplier_paid_at?: string | null;
+  delivered_at?: string | null;
+  completed_at?: string | null;
   member_id: string;
   product_code: string;
   supplier_name: string;

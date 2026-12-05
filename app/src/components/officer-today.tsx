@@ -5,7 +5,8 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 
-import { Chip, GoldButton, H, Hero, IconButton, Money, SoftCard, shillings } from '@/components/premium';
+import { Chip, H, Hero, IconButton, SoftCard, shillings } from '@/components/premium';
+import { Bar, BigMoney } from '@/components/fx';
 import { OrderNotes } from '@/components/order-notes';
 import { OutboxBanner } from '@/components/outbox-banner';
 import { ErrorText } from '@/components/ui';
@@ -107,24 +108,27 @@ export function OfficerToday({ showOfficer = false, part }: { showOfficer?: bool
   const shown = showAll ? list : list.slice(0, 5);
   const fmt = (iso: string) => new Date(iso + 'T00:00').toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
 
+  const tile = (n: string, label: string, lime?: boolean) => (
+    <View style={{ flex: 1, backgroundColor: lime ? H.gold : 'rgba(0,0,0,0.18)', borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12, gap: 2 }}>
+      <Text style={{ fontFamily: fonts.figure, fontSize: 22, color: lime ? H.bg : H.cream, fontVariant: ['tabular-nums'] }}>{n}</Text>
+      <Text style={{ fontSize: 12, color: lime ? H.bg : H.soft }} numberOfLines={1}>{label}</Text>
+    </View>
+  );
   const top = (
     <>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-          <View style={{ gap: 6 }}>
-            <Text style={{ fontSize: 13, color: H.soft }}>{t('Collected today')}</Text>
-            <Money minor={day.collected_today_minor} size={34} />
-          </View>
-          <View style={{ alignItems: 'flex-end', gap: 4 }}>
-            <Text style={{ fontSize: 12.5, color: H.soft }}>{t('Still to collect')}</Text>
-            <Text style={{ fontFamily: fonts.display, fontSize: 19, color: H.gold, fontVariant: ['tabular-nums'] }}>{shillings(day.to_collect_minor)}</Text>
-          </View>
+        <View style={{ gap: 6 }}>
+          <Text style={{ fontSize: 14, color: H.soft }}>{t('Collected today')}</Text>
+          <BigMoney minor={day.collected_today_minor} size={46} />
+          <Text style={{ fontSize: 14, color: H.gold }}>
+            {day.visits.length === 0 ? t('Nobody due or late today.') : t('KSh {amount} still to collect', { amount: shillings(day.to_collect_minor) })}
+          </Text>
         </View>
-        <View style={{ height: 8, borderRadius: 99, backgroundColor: 'rgba(248,246,239,0.14)' }}>
-          <View style={{ width: `${Math.round(share * 100)}%`, height: 8, borderRadius: 99, backgroundColor: H.gold }} />
+        <Bar done={share} total={1} />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {tile(String(day.visits.length), t('To visit'), day.visits.length > 0)}
+          {tile(String(day.due_today), t('Due today'))}
+          {tile(String(day.late), t('Late'))}
         </View>
-        <Text style={{ fontSize: 12.5, color: H.soft }}>
-          {day.visits.length === 0 ? t('Nobody due or late today.') : t('{late} late · {today} due today', { late: day.late, today: day.due_today })}
-        </Text>
     </>
   );
 
@@ -133,15 +137,18 @@ export function OfficerToday({ showOfficer = false, part }: { showOfficer?: bool
       {part !== 'rest' && (part === 'top' ? <View style={{ gap: 16 }}>{top}</View> : <Hero>{top}</Hero>)}
       {part !== 'top' && <>
 
-      <GoldButton label={t('New client')} icon="person-add-outline" onPress={() => router.push('/officer/new-client')} />
-      <Pressable onPress={() => router.push('/officer/collect')} accessibilityRole="button"
-        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, minHeight: 64, borderRadius: 18, backgroundColor: colors.card, opacity: pressed ? 0.85 : 1 })}>
-        <Ionicons name="cash-outline" size={24} color={colors.green} />
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 17, fontWeight: '700', color: colors.ink }}>{t('Record a payment')}</Text>
-          <Text style={{ fontSize: 13, color: colors.muted }}>{t('Client paid you? Add the M-Pesa code')}</Text>
-        </View>
-      </Pressable>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Pressable accessibilityRole="button" onPress={() => router.push('/officer/new-client')}
+          style={({ pressed }) => ({ flex: 1, height: 54, borderRadius: 27, backgroundColor: H.gold, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: pressed ? 0.9 : 1 })}>
+          <Ionicons name="person-add-outline" size={19} color={H.bg} />
+          <Text style={{ color: H.bg, fontWeight: '800', fontSize: 15 }}>{t('New client')}</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={() => router.push('/officer/collect')}
+          style={({ pressed }) => ({ flex: 1, height: 54, borderRadius: 27, backgroundColor: colors.green, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: pressed ? 0.9 : 1 })}>
+          <Ionicons name="cash-outline" size={19} color={H.gold} />
+          <Text style={{ color: H.gold, fontWeight: '800', fontSize: 15 }}>{t('Record payment')}</Text>
+        </Pressable>
+      </View>
 
       <OutboxBanner />
 

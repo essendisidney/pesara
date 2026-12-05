@@ -4,13 +4,14 @@ import { BRASS } from '@/components/lux';
 import { ContractsCard } from '@/components/contract-view';
 import { DownloadButton } from '@/components/download-button';
 import { downloadStatement } from '@/lib/pdf';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { dateLocale } from '@/lib/lang-state';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { FeeCard } from '@/components/fee-card';
 import { H, Hero, Money } from '@/components/premium';
-import { PayToBank } from '@/components/pay-to-bank';
+import { Timeline, type Step } from '@/components/fx';
 import { Body, Button, Card, ErrorText, Heading, ListItem, Loading, Pill, Row, ScrollScreen } from '@/components/ui';
 import { confirmAction } from '@/lib/confirm';
 import { useAuth } from '@/lib/auth';
@@ -24,15 +25,6 @@ import { colors, fonts } from '@/theme';
 import { useT } from '@/lib/i18n';
 
 
-// The steps every request goes through, shown as a simple tracker.
-const STEPS = [
-  { key: 'requested', label: 'Requested' },
-  { key: 'offered', label: 'Offer' },
-  { key: 'accepted', label: 'Accepted' },
-  { key: 'supplier_paid', label: 'Paid out' },
-  { key: 'completed', label: 'Fully paid' },
-] as const;
-const ORDER = ['requested', 'offered', 'accepted', 'supplier_paid', 'delivered', 'completed'];
 
 export default function FinanceDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -99,10 +91,24 @@ export default function FinanceDetail() {
   const nextDue = nextPaymentMinor(inst, today);
   const repaying = req.status === 'supplier_paid' || req.status === 'delivered';
   const closed = ['declined', 'rejected', 'cancelled', 'expired'].includes(req.status);
-  const stepIndex = ORDER.indexOf(req.status === 'delivered' ? 'supplier_paid' : req.status);
 
   const upfrontMinor = upfront ? upfront.amount_minor : req.deposit_minor + (req.processing_fee_minor ?? 0);
   const weekly = req.sale_price_minor != null && req.instalment_count ? Math.ceil(req.sale_price_minor / req.instalment_count / 100) * 100 : null;
+  const when = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' }) : undefined);
+  const upPaid = !!upfront && upfront.status !== 'due';
+  const raw: { title: string; when?: string; done: boolean }[] = [
+    { title: t('Order sent'), when: when(req.created_at), done: true },
+    { title: t('Price offered'), when: when(req.offered_at), done: !!req.offered_at },
+    { title: t('Accepted and signed'), when: when(req.accepted_at), done: !!req.accepted_at && signed !== false },
+    { title: qard ? t('Fee paid') : t('Upfront paid'), done: upPaid || !!req.supplier_paid_at },
+    { title: qard ? t('Pesara sent the money') : t('Pesara paid the supplier'), when: when(req.supplier_paid_at), done: !!req.supplier_paid_at },
+    { title: qard ? t('Money received') : t('Stock received'), when: when(req.delivered_at), done: !!req.delivered_at || req.status === 'completed' },
+    req.status === 'completed'
+      ? { title: t('Fully paid'), when: when(req.completed_at), done: true }
+      : { title: t('Weekly payments'), when: req.first_due_date ? t('From {date}', { date: when(req.first_due_date) ?? '' }) : undefined, done: false },
+  ];
+  const firstOpen = raw.findIndex((x) => !x.done);
+  const tracker: Step[] = raw.map((x, i) => ({ title: x.title, when: x.when, state: x.done ? 'done' : i === firstOpen ? 'now' : 'later' }));
   // Every state has a green top, so the page never jumps from green (loading) to plain, and the next step is always first.
   const stateTop = closed ? <TopTitle icon="close-circle-outline" title={t(STATUS_LABEL[req.status])} sub={req.ref} />
     : req.status === 'completed' ? <TopTitle icon="checkmark-circle-outline" title={t('Fully paid. Asante!')} sub={t('Paying on time raises how much stock you can order next time.')} />
@@ -145,22 +151,9 @@ export default function FinanceDetail() {
             </View>
           )}
       </View> : <TopTitle icon="wallet-outline" title={req.ref} sub={t(STATUS_LABEL[req.status])} />)}>
-      {!(repaying && req.sale_price_minor != null) && <Card>
+      {<Card>
         <ListItem icon={PRODUCT_ICON[product.code] ?? 'wallet'} tone={qard ? 'yellow' : 'green'} title={req.ref} subtitle={t(STATUS_LABEL[req.status])} />
-        {!closed && (
-          <View style={styles.steps}>
-            {STEPS.map((s, i) => {
-              const done = stepIndex >= ORDER.indexOf(s.key);
-              return (
-                <View key={s.key} style={styles.step}>
-                  <View style={[styles.stepDot, done && styles.stepDotOn]} />
-                  <Text style={[styles.stepText, done && { color: colors.ink }]}>{t(s.label)}</Text>
-                  {i < STEPS.length - 1 && <View style={[styles.stepLine, stepIndex > ORDER.indexOf(s.key) && styles.stepLineOn]} />}
-                </View>
-              );
-            })}
-          </View>
-        )}
+        {!closed && <View style={{ marginTop: 12 }}><Timeline steps={tracker} /></View>}
         {closed && <Pill label={t(STATUS_LABEL[req.status])} tone="bad" />}
         {req.status === 'rejected' && req.admin_note && <Body>{req.admin_note}</Body>}
         {refund && refund.deposit_minor + refund.fee_minor > 0 && (
@@ -240,7 +233,7 @@ export default function FinanceDetail() {
         <Card>
           <Heading>{t('Make a payment')}</Heading>
           <Body muted>{t('Next payment {next}. You can pay more, up to {max}.', { next: formatKsh(nextDue), max: formatKsh(outstanding) })}</Body>
-          <PayToBank target={{ request_id: id }} amountMinor={nextDue} onSubmitted={load} />
+          <Button label={t('Pay now')} variant="accent" icon="arrow-forward" onPress={() => router.push({ pathname: '/pay-now', params: { id } })} />
         </Card>
       )}
 

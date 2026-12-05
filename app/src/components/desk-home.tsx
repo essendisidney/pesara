@@ -49,11 +49,29 @@ export function DeskHome({ part }: { part?: 'top' | 'rest' } = {}) {
 
   if (part === 'top') {
     const n = due.reduce((a, j) => a + j.count, 0);
+    const job = (k: string) => d.jobs.find((j) => j.key === k);
+    const inJob = job('confirm'), outJob = job('payout');
+    const tile = (label: string, j: Job | undefined, sub: string, lime: boolean) => (
+      <Pressable accessibilityRole="button" onPress={() => j && go(j.route)}
+        style={({ pressed }) => ({ flex: 1, borderRadius: 20, padding: 14, gap: 4, backgroundColor: lime ? H.gold : 'rgba(0,0,0,0.18)', opacity: pressed ? 0.9 : 1 })}>
+        <Text style={{ fontSize: 14, fontWeight: '700', color: lime ? H.bg : H.cream }}>{label}</Text>
+        <Text style={{ fontFamily: fonts.figure, fontSize: 34, lineHeight: 38, color: lime ? H.bg : H.cream }}>{String(Math.max(0, j?.count ?? 0))}</Text>
+        <Text style={{ fontSize: 13, color: lime ? H.bg : H.soft }}>{sub}</Text>
+      </Pressable>
+    );
     return (
-      <View style={{ gap: 6 }}>
-        <Text style={{ color: H.soft, fontSize: 15 }}>{t(TITLE[d.desk])}</Text>
-        <Text style={{ color: H.cream, fontFamily: fonts.figure, fontSize: 56, lineHeight: 60 }}>{String(n)}</Text>
-        <Text style={{ color: H.soft, fontSize: 15 }}>{n === 0 ? t('All clear. Nothing is waiting for you.') : n === 1 ? t('thing waiting for you today') : t('things waiting for you today')}</Text>
+      <View style={{ gap: 14 }}>
+        <View style={{ gap: 4 }}>
+          <Text style={{ color: H.soft, fontSize: 15 }}>{t(TITLE[d.desk])}</Text>
+          <Text style={{ color: H.cream, fontFamily: fonts.figure, fontSize: 52, lineHeight: 56 }}>{String(n)}</Text>
+          <Text style={{ color: H.soft, fontSize: 15 }}>{n === 0 ? t('All clear. Nothing is waiting for you.') : n === 1 ? t('thing waiting for you today') : t('things waiting for you today')}</Text>
+        </View>
+        {(inJob || outJob) && (
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            {inJob && tile(t('Money in'), inJob, t('to confirm'), (inJob.count ?? 0) > 0)}
+            {outJob && tile(t('Money out'), outJob, t('to pay'), !((inJob?.count ?? 0) > 0) && (outJob.count ?? 0) > 0)}
+          </View>
+        )}
       </View>
     );
   }
