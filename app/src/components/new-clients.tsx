@@ -11,7 +11,7 @@ import { formatKsh } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
 import { parsePayout, parseReceipts } from '@/lib/sms-receipts';
 import { supabase } from '@/lib/supabase';
-import { colors } from '@/theme';
+import { colors, fonts } from '@/theme';
 
 type Fee = { id: string; amount_minor: number; status: string } | null;
 type Item = {
@@ -114,16 +114,30 @@ function ClientCard({ x, finance, onChange }: { x: Item; finance: boolean; onCha
   const readyToPay = x.status === 'accepted' && x.upfront?.status !== 'due' && !unsigned;
   return (
     <Card>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-        <Text style={{ fontWeight: '800', color: colors.ink, flex: 1 }}>{x.name ?? formatKenyanPhone(x.phone)}</Text>
-        <Pill label={s.label} tone={s.tone} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: colors.greenSoft, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontFamily: fonts.display, color: colors.green, fontSize: 15 }}>{(x.name ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || '?'}</Text>
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ fontWeight: '800', color: colors.ink, fontSize: 15 }} numberOfLines={1}>{x.name ?? formatKenyanPhone(x.phone)}</Text>
+          <Text style={{ color: colors.muted, fontSize: 13 }} numberOfLines={2}>{[x.ref, x.member_no, x.business, x.location, x.officer ? `Officer ${x.officer}` : null].filter(Boolean).join(' · ')}</Text>
+        </View>
       </View>
-      <Body muted>{[x.ref, x.member_no, x.business, x.location, x.officer ? `Officer ${x.officer}` : null].filter(Boolean).join(' · ')}</Body>
+      <Pill label={s.label} tone={s.tone} />
       {!!x.note && <Body>{x.note}</Body>}
-      <Row label="Stock" value={formatKsh(x.amount_minor)} />
-      {x.sale_price_minor != null && x.status !== 'requested' && <Row label="Price" value={formatKsh(x.sale_price_minor)} />}
-      {x.upfront && <Row label="Deposit and fee" value={`${formatKsh(x.upfront.amount_minor)} · ${x.upfront.status === 'due' ? 'not recorded' : 'paid'}`} />}
-      {x.registration?.status === 'due' && <Row label="Registration" value={`${formatKsh(x.registration.amount_minor)} · owed`} />}
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {([
+          [x.sale_price_minor != null && x.status !== 'requested' ? 'Price' : 'Stock', x.sale_price_minor != null && x.status !== 'requested' ? x.sale_price_minor : x.amount_minor, null],
+          x.upfront ? ['Deposit and fee', x.upfront.amount_minor, x.upfront.status === 'due' ? 'not paid' : 'paid'] : null,
+          x.registration?.status === 'due' ? ['Registration', x.registration.amount_minor, 'owed'] : null,
+        ].filter(Boolean) as [string, number, string | null][]).map(([l, v, note]) => (
+          <View key={l} style={{ flex: 1, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 8, gap: 2, backgroundColor: note === 'not paid' || note === 'owed' ? colors.yellowSoft : colors.fill }}>
+            <Text style={{ fontSize: 12, color: colors.muted }} numberOfLines={1}>{l}</Text>
+            <Text style={{ fontFamily: fonts.figure, fontSize: 14, color: colors.ink }}>{formatKsh(Number(v))}</Text>
+            {note && <Text style={{ fontSize: 11.5, fontWeight: '700', color: note === 'paid' ? colors.good : colors.warnText }}>{note}</Text>}
+          </View>
+        ))}
+      </View>
       {x.payout_ref && <Row label="Paid out" value={x.payout_ref} />}
 
       {finance && x.status === 'requested' && <Button label="Approve" icon="checkmark-circle-outline" loading={busy} onPress={approve} />}

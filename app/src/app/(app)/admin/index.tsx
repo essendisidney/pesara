@@ -21,7 +21,7 @@ import { parseReceipts } from '@/lib/sms-receipts';
 import { formatKenyanPhone, normalizeKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
 import { STATUS_LABEL, type StockRequest, type StockStatus } from '@/lib/types';
-import { colors } from '@/theme';
+import { colors, fonts } from '@/theme';
 import { ScorecardPanel } from '@/components/scorecard';
 import { SecurityPanel } from '@/components/security-panel';
 import { StaffPanel } from '@/components/staff-panel';
@@ -116,6 +116,7 @@ function AdminScreen() {
   const [smsText, setSmsText] = useState('');
   const [smsMsg, setSmsMsg] = useState<string | null>(null);
   const [smsBusy, setSmsBusy] = useState(false);
+  const [smsOpen, setSmsOpen] = useState(false);
   const parsed = parseReceipts(smsText);
 
   async function saveReceipts() {
@@ -300,20 +301,32 @@ function AdminScreen() {
   const pick = (t: Tab) => (t === 'books' ? router.push('/admin/books') : setTab(t));
   // One order row, the same in Money in and Money out.
   const upReady = (o: (typeof orders)[number]) => { const up = o.member_fees?.find((f) => f.kind === 'upfront'); return !up || up.status === 'paid' || up.status === 'waived'; };
-  const orderCard = (o: (typeof orders)[number]) => (
-    <Pressable key={o.id} onPress={() => router.push({ pathname: '/admin/stock/[id]', params: { id: o.id } })}>
-      <Card>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <Text style={{ fontWeight: '800', color: colors.ink }}>{o.profiles?.full_name ?? 'Member'}</Text>
-          <Text style={{ color: colors.muted }}>{o.ref}</Text>
-        </View>
-        <Body muted>{({ duka_stock: 'Duka Stock', asset: 'Asset Finance', boda: 'Boda Finance', school_fees: 'School Fees', qard: 'Qard Hassan' } as Record<string, string>)[o.product_code] ?? o.product_code} · {o.supplier_name} · {formatKsh(o.sale_price_minor ?? o.requested_total_minor)}</Body>
-        {o.status === 'requested' && <Pill label="Make the offer" tone="warn" />}
-        {o.express && <Pill label="Express" tone="good" />}
-        {o.status === 'accepted' && <Pill label={upReady(o) ? (o.express ? 'Upfront confirmed: pay the wholesaler today' : 'Pay the supplier') : 'Waiting for the upfront payment'} tone={upReady(o) ? 'warn' : 'neutral'} />}
-      </Card>
-    </Pressable>
-  );
+  const orderCard = (o: (typeof orders)[number]) => {
+    const name = o.profiles?.full_name ?? 'Member';
+    const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('');
+    const product = ({ duka_stock: 'Duka Stock', asset: 'Asset Finance', boda: 'Boda Finance', school_fees: 'School Fees', qard: 'Qard Hassan' } as Record<string, string>)[o.product_code] ?? o.product_code;
+    return (
+      <Pressable key={o.id} onPress={() => router.push({ pathname: '/admin/stock/[id]', params: { id: o.id } })}>
+        <Card>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: colors.greenSoft, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontFamily: fonts.display, color: colors.green, fontSize: 15 }}>{initials}</Text>
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ fontWeight: '800', color: colors.ink, fontSize: 15 }} numberOfLines={1}>{name}</Text>
+              <Text style={{ color: colors.muted, fontSize: 13 }} numberOfLines={1}>{[o.ref, product, o.supplier_name].filter(Boolean).join(' · ')}</Text>
+            </View>
+            <Text style={{ fontFamily: fonts.figure, fontSize: 16, color: colors.ink }}>{formatKsh(o.sale_price_minor ?? o.requested_total_minor)}</Text>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+            {o.status === 'requested' && <Pill label="Make the offer" tone="warn" />}
+            {o.express && <Pill label="Express" tone="good" />}
+            {o.status === 'accepted' && <Pill label={upReady(o) ? (o.express ? 'Upfront confirmed: pay the wholesaler today' : 'Pay the supplier') : 'Waiting for the upfront payment'} tone={upReady(o) ? 'warn' : 'neutral'} />}
+          </View>
+        </Card>
+      </Pressable>
+    );
+  };
   const sortX = (l: typeof orders) => [...l].sort((a, b) => Number(!!b.express) - Number(!!a.express));
   const needOffer = sortX(orders.filter((o) => o.status === 'requested' && !inQueue(o)));
   const toPay = sortX(orders.filter((o) => o.status === 'accepted' && !inQueue(o) && upReady(o)));
@@ -371,24 +384,37 @@ function AdminScreen() {
       {v === 'investors' && finance && <InvestorsAdmin />}
 
       {v === 'members' && (
-      <Card>
-        <Field label="Find a member by phone" value={find} onChangeText={setFind} keyboardType="phone-pad" placeholder="0712 345 678" />
-        {findError && <ErrorText>{findError}</ErrorText>}
-        <Button label="Find" variant="ghost" icon="search" onPress={findMember} />
-      </Card>
-
+        <Pressable accessibilityRole="button" onPress={() => router.push('/members')}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: 999, paddingHorizontal: 16, height: 50, borderWidth: 1, borderColor: colors.line, opacity: pressed ? 0.85 : 1 })}>
+          <Ionicons name="search" size={18} color={colors.muted} />
+          <Text style={{ flex: 1, color: '#9AA8A2', fontSize: 16 }}>Find any member</Text>
+        </Pressable>
       )}
       {v === 'members' && (
         <>
+          <Heading>{`Waiting for review (${members.length})`}</Heading>
           {members.length === 0 && <Body muted>Nobody is waiting for review.</Body>}
-          {members.map((m) => (
-            <Pressable key={m.id} onPress={() => router.push({ pathname: '/admin/member/[id]', params: { id: m.id } })}>
-              <Card>
-                <Text style={{ fontWeight: '800', color: colors.ink }}>{m.full_name ?? 'No name'}</Text>
-                <Body muted>{formatKenyanPhone(m.phone)} · submitted {formatDate(m.submitted_at)}</Body>
-              </Card>
-            </Pressable>
-          ))}
+          {members.length > 0 && (
+            <Card>
+              {members.map((m, i) => {
+                const initials = (m.full_name ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || '?';
+                return (
+                  <Pressable key={m.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/admin/member/[id]', params: { id: m.id } })}
+                    style={({ pressed }) => [{ paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }, i > 0 && { borderTopWidth: 1, borderTopColor: colors.line }, pressed && { opacity: 0.7 }]}>
+                    <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: colors.greenSoft, alignItems: 'center', justifyContent: 'center' }}>
+                      <Text style={{ fontFamily: fonts.display, color: colors.green, fontSize: 15 }}>{initials}</Text>
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={{ fontWeight: '700', color: colors.ink, fontSize: 15 }} numberOfLines={1}>{m.full_name ?? 'No name'}</Text>
+                      <Text style={{ color: colors.muted, fontSize: 13 }} numberOfLines={1}>{[formatKenyanPhone(m.phone), m.submitted_at ? `sent ${formatDate(m.submitted_at)}` : null].filter(Boolean).join(' · ')}</Text>
+                    </View>
+                    <Pill label="Review" tone="warn" />
+                    <Ionicons name="chevron-forward" size={18} color="#A9B5AF" />
+                  </Pressable>
+                );
+              })}
+            </Card>
+          )}
         </>
       )}
 
@@ -396,14 +422,29 @@ function AdminScreen() {
         <>
           {!finance && <OpsCollections />}
           {!finance && remits.length > 0 && <Heading>{`Officer collections waiting for finance (${remits.length})`}</Heading>}
-          {finance && <Card>
+          {finance && !smsOpen && !smsText && (
+            <Pressable accessibilityRole="button" onPress={() => setSmsOpen(true)}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, opacity: pressed ? 0.85 : 1 })}>
+              <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: '#C8F169', alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="chatbox-ellipses-outline" size={20} color="#0A322E" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontWeight: '700', color: colors.ink, fontSize: 15 }}>Paste bank SMS</Text>
+                <Text style={{ color: colors.muted, fontSize: 13 }}>Matching payments are confirmed at once.</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color="#A9B5AF" />
+            </Pressable>
+          )}
+          {smsMsg && !smsOpen && <Body>{smsMsg}</Body>}
+          {finance && (smsOpen || !!smsText) && <Card>
             <Heading>Paste bank SMS</Heading>
             <Body muted>{`Payments whose code and amount match are confirmed at once. From ${formatKsh(dualMin)}, a second admin also approves.`}</Body>
-            <Field label="" value={smsText} onChangeText={setSmsText} multiline numberOfLines={smsText ? 5 : 2}
+            <Field label="" value={smsText} onChangeText={setSmsText} multiline numberOfLines={5}
               placeholder="Paste KCB or M-Pesa messages here" />
             {parsed.map((r) => <Row key={r.mpesa_ref} label={`${r.mpesa_ref} · ${r.account === 'gab' ? 'old GAB account' : 'KCB'}`} value={formatKsh(r.amount_minor)} />)}
             {smsMsg && <Body>{smsMsg}</Body>}
-            {parsed.length > 0 && <Button label={`Save ${parsed.length} and match`} onPress={saveReceipts} loading={smsBusy} />}
+            {parsed.length > 0 && <Button label={`Save ${parsed.length} and match`} onPress={async () => { await saveReceipts(); setSmsOpen(false); }} loading={smsBusy} />}
+            <Button label="Close" variant="ghost" onPress={() => { setSmsOpen(false); setSmsText(''); }} />
           </Card>}
           {finance && <NewClients finance stage="in" title="New clients to approve" />}
           {finance && needOffer.length > 0 && <Heading>{`Make the offer (${needOffer.length})`}</Heading>}
@@ -529,8 +570,28 @@ function AdminScreen() {
   return wide
     ? <AdminDesk tabs={adminTabs} value={tab} onChange={pick} name={profile?.full_name ?? 'Pesara'} role={owner ? 'Owner' : finance ? 'Finance' : 'Operations'} onRefresh={loadAll}>{body}</AdminDesk>
     : <ScrollScreen title={owner ? 'Pesara' : finance ? 'Finance' : 'Operations'} onRefresh={() => { board.load(); return loadAll(); }}
-        top={owner ? <OwnerNumbers b={board.b} /> : <View style={{ gap: 2 }}>
-          <Text style={{ color: '#F8F6EF', fontSize: 52, lineHeight: 56, fontWeight: '800' }}>{String(topCount)}</Text>
-          <Text style={{ color: '#9FC4B9', fontSize: 15 }}>{topLabel}</Text>
-        </View>}>{body}</ScrollScreen>;
+        top={owner ? <OwnerNumbers b={board.b} /> : (
+          <View style={{ gap: 14 }}>
+            <View style={{ gap: 2 }}>
+              <Text style={{ color: '#F8F6EF', fontSize: 52, lineHeight: 56, fontFamily: fonts.figure }}>{String(topCount)}</Text>
+              <Text style={{ color: '#9FC4B9', fontSize: 15 }}>{finance ? (topCount === 1 ? 'thing to do' : 'things to do') : topLabel}</Text>
+            </View>
+            {finance && (
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                {([['in', 'Money in', waitingIn, 'to confirm or approve'], ['out', 'Money out', waitingOut, 'to pay']] as const).map(([k, l, n, sub], i) => {
+                  const lime = n > 0 && (i === 0 || waitingIn === 0);
+                  return (
+                    <Pressable key={k} accessibilityRole="button" onPress={() => setTab(k)}
+                      style={({ pressed }) => ({ flex: 1, borderRadius: 20, padding: 14, gap: 2, backgroundColor: lime ? '#C8F169' : 'rgba(0,0,0,0.18)', opacity: pressed ? 0.9 : 1,
+                        borderWidth: tab === k ? 2 : 0, borderColor: '#F8F6EF' })}>
+                      <Text style={{ fontSize: 14, fontWeight: '700', color: lime ? '#0A322E' : '#F8F6EF' }}>{l}</Text>
+                      <Text style={{ fontFamily: fonts.figure, fontSize: 30, lineHeight: 34, color: lime ? '#0A322E' : '#F8F6EF' }}>{String(n)}</Text>
+                      <Text style={{ fontSize: 12.5, color: lime ? '#0A322E' : '#9FC4B9' }}>{sub}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
+          </View>
+        )}>{body}</ScrollScreen>;
 }

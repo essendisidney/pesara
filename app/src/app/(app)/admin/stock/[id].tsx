@@ -2,7 +2,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { DownloadButton } from '@/components/download-button';
 import { downloadStatement } from '@/lib/pdf';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { CancelRefundCard } from '@/components/cancel-refund';
 import { ContractsCard } from '@/components/contract-view';
@@ -19,7 +19,8 @@ import {
   GUARANTOR_LABEL, STATUS_LABEL,
   type Duka, type FinancingPlan, type FinancingProduct, type Guarantor, type Instalment, type MemberFee, type StockRequest,
 } from '@/lib/types';
-import { colors } from '@/theme';
+import { colors, fonts } from '@/theme';
+import { H } from '@/components/premium';
 import { TopChips, TopFigure, TopTitle, TopSkeleton } from '@/components/top';
 import { plain } from '@/lib/words';
 
@@ -170,7 +171,33 @@ export default function AdminStock() {
       ]} />
     </View>}>
 
-      <Heading>Request</Heading>
+      {req.sale_price_minor != null && (
+        <Card>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {([
+              [qard ? 'Amount' : 'Stock cost', req.cost_minor, false],
+              ...(!qard ? [['Deposit', req.deposit_minor, false]] : []),
+              [qard ? 'Processing fee' : 'Markup and fee', Number(req.markup_minor ?? 0) + Number(req.processing_fee_minor ?? 0), false],
+              ['Member owes', req.sale_price_minor, true],
+            ] as [string, number | null, boolean][]).map(([l, v, lime]) => (
+              <View key={l} style={{ flexBasis: '47%', flexGrow: 1, borderRadius: 16, padding: 12, gap: 2, backgroundColor: lime ? H.gold : colors.fill }}>
+                <Text style={{ fontSize: 12.5, color: lime ? H.bg : colors.muted }}>{l}</Text>
+                <Text style={{ fontFamily: fonts.figure, fontSize: 18, color: lime ? H.bg : colors.ink }}>{formatKsh(v)}</Text>
+              </View>
+            ))}
+          </View>
+          {!qard && <Row label="Markup" value={formatKsh(req.markup_minor)} />}
+          <Row label="Processing fee" value={formatKsh(req.processing_fee_minor)} />
+          <Row label="Paid" value={formatKsh(req.paid_minor)} />
+          <Row label="Outstanding" value={formatKsh(outstanding)} strong />
+          {req.eligibility && (
+            <Row label="Savings checked" value={`${formatKsh(req.eligibility.savings_minor)}${req.eligibility.saved_3_months ? ' · 3 months' : ''}`} />
+          )}
+          {req.offer_expires_at && req.status === 'offered' && <Row label="Offer expires" value={formatDate(req.offer_expires_at)} />}
+        </Card>
+      )}
+
+      <Heading>What they asked for</Heading>
       <Card>
         {!qard && <Row label="Supplier" value={req.supplier_name} />}
         {req.supplier_phone && <Row label="Supplier phone" value={req.supplier_phone} />}
@@ -247,21 +274,6 @@ export default function AdminStock() {
         </>
       )}
 
-      {req.sale_price_minor != null && (
-        <Card>
-          <Row label={qard ? 'Amount' : 'Stock cost'} value={formatKsh(req.cost_minor)} />
-          {!qard && <Row label="Deposit" value={formatKsh(req.deposit_minor)} />}
-          {!qard && <Row label="Markup" value={formatKsh(req.markup_minor)} />}
-          <Row label="Processing fee" value={formatKsh(req.processing_fee_minor)} />
-          <Row label="Member owes" value={formatKsh(req.sale_price_minor)} strong />
-          <Row label="Paid" value={formatKsh(req.paid_minor)} />
-          <Row label="Outstanding" value={formatKsh(outstanding)} strong />
-          {req.eligibility && (
-            <Row label="Savings checked" value={`${formatKsh(req.eligibility.savings_minor)}${req.eligibility.saved_3_months ? ' · 3 months' : ''}`} />
-          )}
-          {req.offer_expires_at && req.status === 'offered' && <Row label="Offer expires" value={formatDate(req.offer_expires_at)} />}
-        </Card>
-      )}
 
       {upfront && (
         <>

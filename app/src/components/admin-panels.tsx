@@ -85,22 +85,25 @@ export function AdminHero({ name, role, counts, onOpen }: {
 export function AdminTabs<T extends string>({ tabs, value, onChange }: {
   tabs: { value: T; label: string; count?: number }[]; value: T; onChange: (v: T) => void;
 }) {
+  // Pill tabs, the same as the chips on every other page; a count shows what waits in each.
   return (
-    <View style={{ borderBottomWidth: 1, borderBottomColor: colors.line }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 22, paddingHorizontal: 2 }}>
-        {tabs.map((t) => {
-          const on = t.value === value;
-          return (
-            <Pressable key={t.value} onPress={() => onChange(t.value)} accessibilityRole="tab" accessibilityState={{ selected: on }}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 10, paddingBottom: 11,
-                borderBottomWidth: 2, borderBottomColor: on ? colors.brass : 'transparent', marginBottom: -1 }}>
-              <Text style={{ fontWeight: on ? '700' : '600', fontSize: 14.5, color: on ? colors.ink : colors.muted }}>{t.label}</Text>
-              {!!t.count && <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.brass, fontVariant: ['tabular-nums'] }}>{t.count}</Text>}
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-    </View>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
+      {tabs.map((t) => {
+        const on = t.value === value;
+        return (
+          <Pressable key={t.value} onPress={() => onChange(t.value)} accessibilityRole="tab" accessibilityState={{ selected: on }}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 16, borderRadius: 999,
+              backgroundColor: on ? '#0A322E' : colors.card, borderWidth: 1, borderColor: on ? '#0A322E' : colors.line, opacity: pressed ? 0.85 : 1 })}>
+            <Text style={{ fontWeight: '700', fontSize: 14, color: on ? '#FFFFFF' : colors.ink }}>{t.label}</Text>
+            {!!t.count && (
+              <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: '#C8F169' }}>
+                <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#0A322E', fontVariant: ['tabular-nums'] }}>{t.count}</Text>
+              </View>
+            )}
+          </Pressable>
+        );
+      })}
+    </ScrollView>
   );
 }
 

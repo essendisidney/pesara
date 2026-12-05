@@ -7,12 +7,13 @@ import { Body, Button, Card, ErrorText, Field, Heading, Loading, Pill, ScrollScr
 import { friendlyError } from '@/lib/errors';
 import { callOrQueue } from '@/lib/outbox';
 import { OutboxBanner } from '@/components/outbox-banner';
-import { H, Hero, Money } from '@/components/premium';
+import { Chip, H } from '@/components/premium';
+import { BigMoney } from '@/components/fx';
 import { MAINTENANCE_MINOR, PASSBOOK_MINOR, REGISTRATION_MINOR } from '@/lib/joining-fees';
 import { formatDate, formatKsh, shillingsToMinor } from '@/lib/money';
 import { formatKenyanPhone } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
-import { colors } from '@/theme';
+import { colors, fonts } from '@/theme';
 import { useT } from '@/lib/i18n';
 import { usePayTo } from '@/lib/pay-to';
 
@@ -135,7 +136,14 @@ export default function Collect() {
   if (!people) return <ScrollScreen title={t('Send collections')}><Loading /></ScrollScreen>;
 
   return (
-    <ScrollScreen title={t('Send collections')} onRefresh={load}>
+    <ScrollScreen title={t('Send collections')} onRefresh={load}
+      top={
+        <View style={{ gap: 8 }}>
+          <Text style={{ color: H.soft, fontSize: 14 }}>{t('Total collected')}</Text>
+          <BigMoney minor={total} size={46} />
+          <Text style={{ color: H.gold, fontSize: 14 }}>{t('Pay it to Paybill {p}, Account {a}', { p: pay.paybill, a: pay.account })}</Text>
+        </View>
+      }>
       <OutboxBanner />
       {done && (
         <View style={{ backgroundColor: H.gold, borderRadius: 22, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -145,20 +153,14 @@ export default function Collect() {
           <Text style={{ color: H.bg, fontWeight: '700', flex: 1, fontSize: 15 }}>{done}</Text>
         </View>
       )}
-      <Body muted>{t('Pay what you collected to Paybill {p}, Account {a}. Then enter what each member paid and the M-Pesa code.', { p: pay.paybill, a: pay.account })}</Body>
+      <Body muted>{t('Enter what each client paid. Then pay the total and add the M-Pesa code at the bottom.')}</Body>
       {people.length === 0 && <Body muted>{t('Only members you registered show here.')}</Body>}
       {(people.length > 5 || !!find) && <Field label="" value={find} onChangeText={setFind} placeholder={t('Find a client by name or phone')} />}
       {groups.length > 0 && (
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-            <Pressable onPress={() => setGroup(null)} style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99, backgroundColor: group ? colors.fill : colors.green }}>
-              <Text style={{ color: group ? colors.ink : '#fff', fontWeight: '700' }}>{t('Everyone')}</Text>
-            </Pressable>
-            {groups.map((g) => (
-              <Pressable key={g.id} onPress={() => setGroup(g.id)} style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99, backgroundColor: group === g.id ? colors.green : colors.fill }}>
-                <Text style={{ color: group === g.id ? '#fff' : colors.ink, fontWeight: '700' }}>{g.name}</Text>
-              </Pressable>
-            ))}
+            <Chip label={t('Everyone')} on={!group} onPress={() => setGroup(null)} />
+            {groups.map((g) => <Chip key={g.id} label={g.name} on={group === g.id} onPress={() => setGroup(g.id)} />)}
           </View>
           {group && (
             <Button label={t('Fill each member\'s weekly payment')} variant="ghost" icon="flash-outline" onPress={fillDues} />
@@ -174,17 +176,21 @@ export default function Collect() {
         const extraOpen = openExtra.has(k) || !p.open_order || !!(x.registration || x.passbook || x.months || x.savings || x.sadaqah);
         return (
           <Card key={k}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text style={{ fontWeight: '800', color: colors.ink }}>{p.full_name ?? formatKenyanPhone(p.phone)}</Text>
-              {lineTotal(k) > 0 && <Text style={{ fontWeight: '800', color: colors.green }}>{formatKsh(lineTotal(k))}</Text>}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: lineTotal(k) > 0 ? H.gold : colors.greenSoft, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontFamily: fonts.display, color: colors.green, fontSize: 15 }}>{(p.full_name ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || '?'}</Text>
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ fontWeight: '800', color: colors.ink, fontSize: 15 }} numberOfLines={1}>{p.full_name ?? formatKenyanPhone(p.phone)}</Text>
+                {p.open_order && <Text style={{ fontSize: 13, color: p.open_order.late_minor > 0 ? colors.danger : colors.muted }} numberOfLines={1}>
+                  {p.open_order.late_minor > 0 ? t('{amount} is late', { amount: formatKsh(p.open_order.late_minor) }) : p.open_order.next_due_date && p.open_order.next_due_minor != null ? t('Next: {amount} due {date}', { amount: formatKsh(p.open_order.next_due_minor), date: formatDate(p.open_order.next_due_date) }) : p.open_order.ref}
+                </Text>}
+              </View>
+              {lineTotal(k) > 0 && <Text style={{ fontFamily: fonts.figure, fontSize: 16, color: colors.green }}>{formatKsh(lineTotal(k))}</Text>}
             </View>
             {p.open_order && (
-              <View style={{ gap: 8, padding: 12, borderRadius: 14, backgroundColor: p.open_order.late_minor > 0 ? colors.dangerSoft : colors.greenSoft }}>
-                <Text style={{ fontWeight: '800', color: colors.ink }}>{t('Order {ref}: {amount} left to pay', { ref: p.open_order.ref, amount: formatKsh(p.open_order.owed_minor) })}</Text>
-                {p.open_order.late_minor > 0 && <Text style={{ color: colors.danger, fontWeight: '700' }}>{t('{amount} is late', { amount: formatKsh(p.open_order.late_minor) })}</Text>}
-                {p.open_order.next_due_date && p.open_order.next_due_minor != null && (
-                  <Text style={{ color: colors.muted }}>{t('Next: {amount} due {date}', { amount: formatKsh(p.open_order.next_due_minor), date: formatDate(p.open_order.next_due_date) })}</Text>
-                )}
+              <View style={{ gap: 8, padding: 12, borderRadius: 16, backgroundColor: colors.fill }}>
+                <Text style={{ color: colors.muted, fontSize: 13 }}>{t('Order {ref}: {amount} left to pay', { ref: p.open_order.ref, amount: formatKsh(p.open_order.owed_minor) })}</Text>
                 {p.open_order.checking_minor > 0 && <Text style={{ color: colors.muted }}>{t('{amount} handed in, waiting to be checked', { amount: formatKsh(p.open_order.checking_minor) })}</Text>}
                 {p.open_order.owed_minor > 0 && (
                   <Field label={t('Repayment collected (KSh)')} value={x.repay} onChangeText={(v) => setPick(k, { repay: v })} keyboardType="number-pad"
@@ -216,11 +222,11 @@ export default function Collect() {
       })}
       {people.length > 0 && (
         <Card style={{ gap: 12 }}>
-          <Hero>
-            <Text style={{ color: H.soft, fontSize: 14 }}>{t('Total collected')}</Text>
-            <Money minor={total} size={48} />
-            <Text style={{ color: H.soft, fontSize: 13.5 }}>{t('Pay it to Paybill {p}, Account {a}, then enter the M-Pesa code below.', { p: pay.paybill, a: pay.account })}</Text>
-          </Hero>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <Text style={{ fontFamily: fonts.displayMedium, fontSize: 18, color: colors.ink }}>{t('Pay it in')}</Text>
+            <Text style={{ fontFamily: fonts.figure, fontSize: 20, color: colors.ink }}>{formatKsh(total)}</Text>
+          </View>
+          <Body muted>{t('Pay it to Paybill {p}, Account {a}, then enter the M-Pesa code below.', { p: pay.paybill, a: pay.account })}</Body>
           {payments.map((x, i) => (
             <View key={i} style={{ gap: 10, paddingTop: i ? 12 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>
               <Field label={payments.length > 1 ? t('Payment {n}: M-Pesa code', { n: i + 1 }) : t('M-Pesa code')} value={x.ref} onChangeText={(v) => setPayment(i, { ref: v })}
