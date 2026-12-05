@@ -193,6 +193,8 @@ details summary::-webkit-details-marker { display: none; }
 details summary::after { content: "+"; color: var(--brass); font-family: var(--sans); font-size: 24px; line-height: 1.1; transition: transform .2s; }
 details[open] summary::after { transform: rotate(45deg); }
 details p { margin: 12px 0 0; color: var(--slate); }
+.faq-h { margin: 44px 0 4px; font-size: 15px; font-family: var(--sans); font-weight: 700; color: var(--brass); letter-spacing: .02em; }
+.faq-h:first-child { margin-top: 0; }
 
 /* Forms */
 form { display: grid; gap: 18px; max-width: 480px; }
