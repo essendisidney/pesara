@@ -1191,7 +1191,16 @@ const tb = (await service(`select coalesce(sum(debit_minor),0)::bigint d, coales
     kcbBefore === kcbAfter ? pass('payroll: a salary booked earlier with the same reference is linked, not taken from KCB again') : fail('linked ' + kcbBefore + ' ' + kcbAfter);
     (await as(emp, `select count(*)::int n from payslip_payments`)).rows[0].n === 2 ? pass('payroll: staff see what has been paid on their payslip') : fail('own payments');
   }
-  await one(admin2, `select mark_payroll_paid('${run}', 'staff', 'UL1PAYROLL1') r`);
+  // Marking paid with the whole bank SMS pasted: a salary already booked under a reference in it is linked, not paid twice.
+  {
+    await service(`select post_journal_entry('salary_payment','BAGTESTOLD2','paid before payroll','[{"account_code":"5300","debit_minor":100000},{"account_code":"1100","credit_minor":100000}]'::jsonb)`);
+    const kcb = async () => Number((await service(`select coalesce(sum(l.debit_minor - l.credit_minor),0)::bigint b from journal_lines l join ledger_accounts a on a.id=l.account_id where a.code='1100'`)).rows[0].b);
+    const left = Number((await service(`select (select sum(net_minor) from payslips where run_id=$1) - coalesce((select sum(pp.amount_minor) from payslip_payments pp join payslips ps on ps.id=pp.payslip_id where ps.run_id=$1),0) n`, [run])).rows[0].n);
+    const ded = Number((await service(`select coalesce(sum(deductions_minor),0) n from payslips where run_id=$1`, [run])).rows[0].n);
+    const before = await kcb();
+    await one(admin2, `select mark_payroll_paid('${run}', 'kcb', 'Dear SIDNEY, Transaction Ref: 1 of KES 1,000.00 is Completed Bank Ref: BAGTESTOLD2.') r`);
+    before - (await kcb()) === left - Math.min(100000, left) + ded ? pass('payroll: pasting the bank SMS links a salary already booked, so KCB pays it once') : fail('mark paid linked ' + before + ' ' + (await kcb()) + ' ' + left);
+  }
   (await service(`select status from payroll_runs where id = $1`, [run])).rows[0].status === 'paid' ? pass('payroll: marked paid') : fail('paid');
   { const owed = (await service(`select coalesce(sum(l.credit_minor - l.debit_minor),0)::bigint b from journal_lines l join ledger_accounts a on a.id=l.account_id where a.code='2500'`)).rows[0].b;
     Number(owed) === 0 ? pass('payroll: after one-person payments and the payroll, nothing is left owed in net salaries') : fail('2500 left ' + owed); }

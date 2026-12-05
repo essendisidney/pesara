@@ -256,7 +256,7 @@ function PayrollSection({ staff }: { staff: Employee[] }) {
   const [slips, setSlips] = useState<Slip[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [paidFrom, setPaidFrom] = useState<'kcb' | 'staff'>('staff');
+  const [paidFrom, setPaidFrom] = useState<'kcb' | 'staff'>('kcb');
   const [ref, setRef] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [paidBy, setPaidBy] = useState<Record<string, number>>({});
@@ -380,15 +380,16 @@ function PayrollSection({ staff }: { staff: Employee[] }) {
           )}
           {run.status === 'approved' && (
             <Card>
+              <Text style={{ fontWeight: '800', color: colors.ink }}>Mark salaries paid</Text>
+              <Body muted>Paste the bank or M-Pesa messages for the salaries you sent. Payments already in the books are matched by their reference, so nothing is counted twice.</Body>
+              <Field label="" value={ref} onChangeText={setRef} multiline numberOfLines={ref ? 5 : 2} placeholder="Paste the messages, or type the reference" />
               <Segmented<'kcb' | 'staff'> label="Paid from" value={paidFrom} onChange={setPaidFrom}
-                options={[{ value: 'staff', label: 'My own M-Pesa' }, { value: 'kcb', label: 'Pesara KCB' }]} />
-              <Field label="M-Pesa or bank reference" value={ref} onChangeText={setRef} autoCapitalize="characters" />
+                options={[{ value: 'kcb', label: 'Pesara KCB' }, { value: 'staff', label: 'My own M-Pesa' }]} />
               {Object.keys(paidBy).length > 0 && <Body muted>{`Already paid person by person: ${formatKsh(Object.values(paidBy).reduce((a, b) => a + b, 0))}. This pays the rest: ${formatKsh(sum('net_minor') - Object.values(paidBy).reduce((a, b) => a + b, 0))}.`}</Body>}
               <Button label="Mark salaries paid" variant="accent" onPress={() => call('mark_payroll_paid', { p_run: run.id, p_paid_from: paidFrom, p_ref: ref })} loading={busy} />
-              <Body muted>Staff Duka Stock deductions are then applied to their orders as payments.</Body>
             </Card>
           )}
-          {run.status === 'paid' && <Pill label={`Paid ${formatDate(run.paid_at)} · ${run.paid_ref ?? ''}`} tone="good" />}
+          {run.status === 'paid' && <Pill label={`Paid ${formatDate(run.paid_at)} from ${run.paid_from === 'kcb' ? 'Pesara KCB' : 'own M-Pesa'}`} tone="good" />}
         </>
       )}
       {error && <ErrorText>{error}</ErrorText>}
